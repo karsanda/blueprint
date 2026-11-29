@@ -1,5 +1,5 @@
 import type { IDockviewPanelProps } from 'dockview-react'
-import { useEffect, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { Change, ReviewRange } from '../../../shared/api'
 import { useShallow } from 'zustand/react/shallow'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -21,7 +21,8 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   const shownName = useReview((s) => (s.shownTab === null ? '' : (s.names[s.shownTab] ?? s.shownTab)))
   const visible = useVisible(api)
   const arrangement = useArrangement(api)
-  const moves = useMoves(api)
+  const root = useRef<HTMLDivElement>(null)
+  const pages = usePageChanges(api, root)
   const size = readListSize(params)[arrangement]
   useEffect(() => {
     window.blueprint.setReviewView({ range, visible, tabId: shownTab })
@@ -36,11 +37,11 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   )
 
   return (
-    <div className="bp-changes" data-tab="changes" data-arrangement={arrangement}>
-      {/* Rebuilt for each arrangement, so it takes that arrangement's size, and after each move, so the
-          divider listens to the window the pane now lives in. */}
+    <div ref={root} className="bp-changes" data-tab="changes" data-arrangement={arrangement}>
+      {/* Rebuilt for each arrangement, so it takes that arrangement's size, and each time the pane lands in
+          another window's page, so the divider listens to that page. */}
       <ResizablePanelGroup
-        key={`${arrangement}-${moves}`}
+        key={`${arrangement}-${pages}`}
         orientation={arrangement === 'beside' ? 'horizontal' : 'vertical'}
         onLayoutChanged={(layout, meta) => {
           // Only the Developer's drags and keys are saved, once each ends.
@@ -93,23 +94,48 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   )
 }
 
-/** Counts the pane's moves to another pane or window. */
-function useMoves(api: IDockviewPanelProps['api']): number {
-  const [moves, setMoves] = useState(0)
+/**
+ * Counts the times the pane lands in another window's page. dockview moves a pane between the main window and
+ * pop-outs, and keeps a hidden tab out of any page until it shows, so the page is checked once the pane shows
+ * or moves, and only a pane that is in its page counts.
+ */
+function usePageChanges(api: IDockviewPanelProps['api'], root: RefObject<HTMLDivElement | null>): number {
+  const [pages, setPages] = useState(0)
   useEffect(() => {
-    const bump = () => setMoves((n) => n + 1)
-    const subs = [api.onDidLocationChange(bump), api.onDidGroupChange(bump)]
-    return () => subs.forEach((sub) => sub.dispose())
-  }, [api])
-  return moves
+    let page = root.current?.ownerDocument
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // Checked once dockview has finished moving the pane's element.
+    const check = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const el = root.current
+        if (!el?.isConnected || el.ownerDocument === page) return
+        page = el.ownerDocument
+        setPages((n) => n + 1)
+      }, 0)
+    }
+    const subs = [
+      api.onDidVisibilityChange(check),
+      api.onDidLocationChange(check),
+      api.onDidGroupChange(check),
+      api.onDidDimensionsChange(check),
+    ]
+    return () => {
+      clearTimeout(timer)
+      subs.forEach((sub) => sub.dispose())
+    }
+  }, [api, root])
+  return pages
 }
 
-/** Beside or above, by the width dockview gives the pane; a pane with no width keeps what it has. */
+/** Beside or above, by the width dockview gives the pane; a pane with no size keeps what it has. */
 function useArrangement(api: IDockviewPanelProps['api']): Arrangement {
-  const [arrangement, setArrangement] = useState<Arrangement>(() => arrangementFor(api.width, 'above'))
+  const [arrangement, setArrangement] = useState<Arrangement>(() =>
+    arrangementFor(api.width, api.height, 'above'),
+  )
   useEffect(() => {
-    const sub = api.onDidDimensionsChange(({ width }) =>
-      setArrangement((current) => arrangementFor(width, current)),
+    const sub = api.onDidDimensionsChange(({ width, height }) =>
+      setArrangement((current) => arrangementFor(width, height, current)),
     )
     return () => sub.dispose()
   }, [api])

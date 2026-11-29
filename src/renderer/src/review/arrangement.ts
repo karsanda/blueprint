@@ -15,9 +15,12 @@ export interface ListSize {
 
 export const DEFAULT_LIST_SIZE: ListSize = { beside: 30, above: 35 }
 
-/** The arrangement for a pane `width` px wide. A pane with no width, such as one behind a zoom, keeps `current`. */
-export function arrangementFor(width: number, current: Arrangement): Arrangement {
-  if (width <= 0) return current
+/**
+ * The arrangement for a pane `width` by `height` px. A pane with no size keeps `current`: dockview hides a pane
+ * behind a zoomed one by giving it no size along its parent's axis, which is its height in a column.
+ */
+export function arrangementFor(width: number, height: number, current: Arrangement): Arrangement {
+  if (width <= 0 || height <= 0) return current
   return width >= BESIDE_MIN_WIDTH ? 'beside' : 'above'
 }
 

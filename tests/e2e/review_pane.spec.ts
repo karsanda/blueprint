@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { gitFolder, launch, probeText, typeInto } from './launch'
+import { dropTab, gitFolder, launch, probeText, typeInto } from './launch'
 
 const pane = (page: Page) => page.locator('[data-tab="changes"]')
 const listPart = (page: Page) => pane(page).locator('[data-part="list"]')
@@ -121,5 +121,40 @@ test('the arrow keys on the line resize the list', async () => {
   await separator(page).focus()
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await expect.poll(async () => (await box(page, 'list')).height).toBeGreaterThanOrEqual(before + 10)
+  await app.close()
+})
+
+test('a Changes pane in a column keeps its arrangement and its difference behind a zoom', async () => {
+  const { app, page } = await pickedNotes()
+  const groupOf = (title: string) =>
+    page.locator('.dv-groupview', {
+      has: page.locator('.dv-tab', { hasText: new RegExp(`^\\s*${title}\\s*$`) }),
+    })
+  const middle = async (title: string, down = 0.5) => {
+    const b = (await groupOf(title).locator('.dv-content-container').boundingBox())!
+    return [b.x + b.width / 2, b.y + b.height * down] as const
+  }
+  // Shell into the Changes pane, then Changes under Claude: Changes shares the left column with Claude.
+  await dropTab(page, 'Shell', ...(await middle('Changes')))
+  await expect(page.locator('.dv-groupview')).toHaveCount(2)
+  await dropTab(page, 'Changes', ...(await middle('Claude', 0.95)))
+  await expect(page.locator('.dv-groupview')).toHaveCount(3)
+  await expect(pane(page)).toHaveAttribute('data-arrangement', 'above')
+  // dockview hides a pane in a column behind a zoom by giving it no height. Record any flip, and mark the
+  // difference part, which a flip would rebuild.
+  await page.evaluate(() => {
+    const root = document.querySelector('[data-tab="changes"]')!
+    new MutationObserver(() => {
+      document.body.dataset['flips'] =
+        `${document.body.dataset['flips'] ?? ''} ${root.getAttribute('data-arrangement')}`
+    }).observe(root, { attributes: true, attributeFilter: ['data-arrangement'] })
+    root.querySelector('[data-part="difference"]')?.setAttribute('data-mark', 'kept')
+  })
+  await groupOf('Claude').getByRole('button', { name: 'Zoom pane' }).click()
+  await page.waitForTimeout(300)
+  await groupOf('Claude').getByRole('button', { name: 'Zoom out' }).click()
+  await page.waitForTimeout(300)
+  await expect(page.locator('body')).not.toHaveAttribute('data-flips')
+  await expect(diffPart(page)).toHaveAttribute('data-mark', 'kept')
   await app.close()
 })

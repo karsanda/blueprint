@@ -394,6 +394,64 @@ test('the line between the list and the difference drags in a popped-out Changes
   await app.close()
 })
 
+/** Drags the line between the list and the difference 60 px along its axis in `win`; gives how far the list grew. */
+async function dragLine(win: Page): Promise<number> {
+  const pane = win.locator('[data-tab="changes"]')
+  const list = pane.locator('[data-part="list"]')
+  const line = pane.locator('[role="separator"]')
+  await expect(line).toBeVisible()
+  const beside = (await pane.getAttribute('data-arrangement')) === 'beside'
+  const size = async (): Promise<number> => {
+    const b = (await list.boundingBox())!
+    return beside ? b.width : b.height
+  }
+  const before = await size()
+  const b = (await line.boundingBox())!
+  await win.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+  await win.mouse.down()
+  await win.mouse.move(b.x + b.width / 2 + (beside ? 60 : 0), b.y + b.height / 2 + (beside ? 0 : 60), {
+    steps: 10,
+  })
+  await win.mouse.up()
+  await win.waitForTimeout(300)
+  return (await size()) - before
+}
+
+/** Moves Claude into the Changes pane, so Changes is that pane's background tab. */
+async function claudeIntoChanges(page: Page): Promise<void> {
+  await focusTerminal(page, 'claude-1')
+  await page.keyboard.press('Control+Shift+Alt+KeyL')
+  await expect(groupWith(page, 'Changes').locator('.dv-tab.dv-active-tab')).toHaveText('Claude')
+}
+
+test('the line drags once a pane popped out with Changes behind another tab shows it', async () => {
+  const { app, page } = await launch()
+  await ready(page)
+  await claudeIntoChanges(page)
+  const pop = await popOut(app, page, 'Changes')
+  await tab(pop, 'Changes').click()
+  expect(Math.abs((await dragLine(pop)) - 60)).toBeLessThanOrEqual(8)
+  await app.close()
+})
+
+test('the line drags in the main window after a pop-out closes with Changes behind another tab', async () => {
+  const { app, page } = await launch()
+  await ready(page)
+  await claudeIntoChanges(page)
+  const pop = await popOut(app, page, 'Changes')
+  await tab(pop, 'Changes').click()
+  await expect(pop.locator('[data-tab="changes"] [role="separator"]')).toBeVisible()
+  await tab(pop, 'Claude').click()
+  // Let dockview take Changes out of the pop-out's page, and later notice the closed window, before going on.
+  await pop.waitForTimeout(300)
+  await closePopouts(app)
+  await expect.poll(() => app.windows().length).toBe(1)
+  await page.waitForTimeout(1000)
+  await tab(page, 'Changes').click()
+  expect(Math.abs((await dragLine(page)) - 60)).toBeLessThanOrEqual(8)
+  await app.close()
+})
+
 test('a tab in a pop-out can be renamed', async () => {
   const { app, page } = await launch()
   await ready(page)

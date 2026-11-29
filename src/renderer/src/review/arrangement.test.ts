@@ -3,15 +3,19 @@ import { arrangementFor, readListSize } from './arrangement'
 
 describe('arrangementFor', () => {
   it('puts the list beside from 800 px', () => {
-    expect(arrangementFor(800, 'above')).toBe('beside')
-    expect(arrangementFor(1200, 'above')).toBe('beside')
+    expect(arrangementFor(800, 600, 'above')).toBe('beside')
+    expect(arrangementFor(1200, 600, 'above')).toBe('beside')
   })
   it('puts the list above below 800 px', () => {
-    expect(arrangementFor(799, 'beside')).toBe('above')
+    expect(arrangementFor(799, 600, 'beside')).toBe('above')
+  })
+  it('keeps the arrangement at height 0, as for a pane in a column behind a zoom', () => {
+    expect(arrangementFor(1200, 0, 'above')).toBe('above')
+    expect(arrangementFor(600, 0, 'beside')).toBe('beside')
   })
   it('keeps the arrangement at width 0', () => {
-    expect(arrangementFor(0, 'beside')).toBe('beside')
-    expect(arrangementFor(0, 'above')).toBe('above')
+    expect(arrangementFor(0, 600, 'beside')).toBe('beside')
+    expect(arrangementFor(0, 600, 'above')).toBe('above')
   })
 })
 
