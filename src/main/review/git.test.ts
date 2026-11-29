@@ -16,12 +16,15 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createReviewDir, GitTimeout, parseChanges, SnapshotStore } from './git'
 
 const dirs: string[] = []
+/** Stores the test opened. A snapshot returns before its copy into the store ends, so cleanup waits for that. */
+const stores: SnapshotStore[] = []
 function temp(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix))
   dirs.push(dir)
   return dir
 }
-afterEach(() => {
+afterEach(async () => {
+  await Promise.all(stores.splice(0).map((s) => s.idle()))
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
@@ -57,6 +60,7 @@ function blob(content: string | Buffer): string {
 async function open(folder: string): Promise<SnapshotStore> {
   const store = await SnapshotStore.open(folder, temp('bp-store-'))
   if (!(store instanceof SnapshotStore)) throw new Error(`open failed: ${store.problem}`)
+  stores.push(store)
   return store
 }
 
@@ -259,6 +263,7 @@ describe('SnapshotStore', () => {
     const fake = hangingGit()
     const store = await SnapshotStore.open(repo, temp('bp-store-'), { git: fake.git, timeoutMs: 200 })
     if (!(store instanceof SnapshotStore)) throw new Error(`open failed: ${store.problem}`)
+    stores.push(store)
     const started = Date.now()
     await expect(store.snapshot()).rejects.toThrow('git add gave no answer in 200 ms')
     expect(Date.now() - started).toBeLessThan(1000)
@@ -357,6 +362,7 @@ describe("SnapshotStore with the Developer's git config", () => {
     const storeDir = temp('bp-store-')
     const store = await SnapshotStore.open(repo, storeDir)
     if (!(store instanceof SnapshotStore)) throw new Error(`open failed: ${store.problem}`)
+    stores.push(store)
     const first = await store.snapshot()
     expect(readdirSync(marks)).toEqual([])
     expect(gitListing(repo)).toEqual(before)
