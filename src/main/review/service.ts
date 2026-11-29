@@ -487,6 +487,11 @@ export class ReviewService {
     this.poll = undefined
   }
 
+  /** Resolves when the store's queued Git work is done, including the copy a snapshot leaves running. */
+  idle(): Promise<void> {
+    return this.store?.idle() ?? Promise.resolve()
+  }
+
   private baseOf(session: Session): Base | undefined {
     return this.view.range === 'turn' ? session.turnBase : session.base
   }
