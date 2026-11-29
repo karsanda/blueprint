@@ -369,6 +369,31 @@ test("direction keys skip a popped-out pane's empty place", async () => {
   await app.close()
 })
 
+test('the line between the list and the difference drags in a popped-out Changes pane', async () => {
+  const { app, page } = await launch()
+  await ready(page)
+  const pop = await popOut(app, page, 'Changes')
+  const pane = pop.locator('[data-tab="changes"]')
+  const list = pane.locator('[data-part="list"]')
+  const line = pane.locator('[role="separator"]')
+  await expect(line).toBeVisible()
+  const beside = (await pane.getAttribute('data-arrangement')) === 'beside'
+  const size = async (): Promise<number> => {
+    const b = (await list.boundingBox())!
+    return beside ? b.width : b.height
+  }
+  const before = await size()
+  const b = (await line.boundingBox())!
+  await pop.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+  await pop.mouse.down()
+  await pop.mouse.move(b.x + b.width / 2 + (beside ? 60 : 0), b.y + b.height / 2 + (beside ? 0 : 60), {
+    steps: 10,
+  })
+  await pop.mouse.up()
+  await expect.poll(async () => Math.abs((await size()) - before - 60)).toBeLessThanOrEqual(8)
+  await app.close()
+})
+
 test('a tab in a pop-out can be renamed', async () => {
   const { app, page } = await launch()
   await ready(page)

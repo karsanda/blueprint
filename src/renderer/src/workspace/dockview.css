@@ -132,33 +132,15 @@
 /* The Changes pane: the list (a range switch, then one row per Change) and the picked Change's difference,
    side by side when the pane is wide and stacked when it is narrow. */
 .bp-changes {
-  display: flex;
   height: 100%;
   font-family: var(--bp-font-ui);
   font-size: 12px;
   color: var(--bp-ink);
 }
-.bp-changes[data-arrangement='above'] {
-  flex-direction: column;
-}
 .bp-review-part {
-  min-width: 0;
-  min-height: 0;
+  height: 100%;
   overflow: auto;
   padding: 6px;
-}
-.bp-changes > [data-part='list'] {
-  flex-grow: 0;
-  flex-shrink: 0;
-}
-.bp-changes[data-arrangement='beside'] > [data-part='list'] {
-  border-right: 1px solid var(--bp-line-faint);
-}
-.bp-changes[data-arrangement='above'] > [data-part='list'] {
-  border-bottom: 1px solid var(--bp-line-faint);
-}
-.bp-changes > [data-part='difference'] {
-  flex: 1;
 }
 .bp-changes-head {
   display: flex;

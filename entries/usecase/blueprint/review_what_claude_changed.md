@@ -107,7 +107,7 @@ Covers: Basic Flow steps 4 to 6, Alternative Flow 7.
 Work items:
 
 - [x] Show the list and the difference in one pane, beside or above by the pane's width ([#35](https://github.com/karsanda/blueprint/issues/35))
-- [ ] Resize the list against the difference, and keep the sizes per Folder ([#35](https://github.com/karsanda/blueprint/issues/35))
+- [x] Resize the list against the difference, and keep the sizes per Folder ([#35](https://github.com/karsanda/blueprint/issues/35))
 - [x] Turn a layout saved with Changes and Difference apart into one pane ([#35](https://github.com/karsanda/blueprint/issues/35))
 
 Test cases:

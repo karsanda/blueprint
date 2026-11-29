@@ -8,7 +8,7 @@ test('build step 1 screens', async () => {
   await page.locator('[data-tab="claude-1"]').click()
   await page.screenshot({ path: '.shots/step-1-default.png' })
   await page
-    .locator('.dv-groupview', { hasText: 'Claude' })
+    .locator('.dv-groupview', { has: page.locator('.dv-tab', { hasText: /^\s*Claude\s*$/ }) })
     .getByRole('button', { name: 'Zoom pane' })
     .click()
   await page.waitForTimeout(300) // let the terminal refit and redraw at the new size
