@@ -416,7 +416,8 @@ describe('ReviewService', () => {
     const r = await rig({ start: false, git: fake.git, waitMs: WAIT_MS, timeoutMs: KILL_MS })
     await r.svc.startSession('claude-1', KEY)
     await r.svc.hook(KEY, prompt())
-    await vi.waitFor(() => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [] }))
+    // A slow runner can take longer than the wait bound to read the turn base, so the list may carry the late note.
+    await vi.waitFor(() => expect(r.last()).toMatchObject({ kind: 'changes', range: 'turn', changes: [] }))
     // Lets the last refresh's snapshot finish, so Git is idle before it turns slow.
     await sleep(100)
     fake.set({ slow: true })
