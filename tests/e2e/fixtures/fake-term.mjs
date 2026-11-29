@@ -78,6 +78,8 @@ const later = (fn) => {
   posting = posting.then(fn).catch((err) => process.stderr.write(`fake ${name}: ${err}\n`))
 }
 let writes = 0
+// Whether the question to trust the Folder shows.
+let asking = false
 let shellCalls = 0
 const postNow = (event, extra = {}) => {
   const target = hook(event)
@@ -139,6 +141,19 @@ const hookKeys = {
       writeFileSync(resolve('bash-made.txt'), 'made by a shell command\n')
       await postNow('PostToolUse', { tool_name: 'Bash', tool_use_id: id, tool_input: input })
     }),
+  // Claude Code asks whether to trust the Folder, as it does before any hook can fire. Enter answers it.
+  T: () => {
+    asking = true
+    process.stdout.write(
+      '\x1b[2J\x1b[H Quick safety check: Is this a project you created or one you trust?\r\n' +
+        ' ❯ 1. No, exit\r\n   2. Yes, I trust this folder\r\n',
+    )
+  },
+  '\r': () => {
+    if (!asking) return
+    asking = false
+    process.stdout.write('\x1b[2J\x1b[Hclaude ready\r\n')
+  },
   // Claude Code's own message, as when a background command ends.
   g: () =>
     post('UserPromptSubmit', { prompt: '<task-notification>\n<task-id>b1</task-id>\n</task-notification>' }),

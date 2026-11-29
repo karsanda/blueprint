@@ -188,3 +188,15 @@ test("a Claude session says when Claude Code's settings turn off its hooks", asy
   await expect(notice).toHaveCount(0)
   await app.close()
 })
+
+test('a session shows Needs you while Claude Code asks to trust the Folder, until the Developer answers', async () => {
+  const { app, page } = await launch()
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  const pane = page.locator('[data-tab="claude-1"]')
+  await expect(pane).toHaveAttribute('data-status', 'idle')
+  await typeInto(page, 'claude-1', 'T')
+  await expect(pane).toHaveAttribute('data-status', 'needs-you')
+  await page.keyboard.press('Enter')
+  await expect(pane).toHaveAttribute('data-status', 'idle')
+  await app.close()
+})

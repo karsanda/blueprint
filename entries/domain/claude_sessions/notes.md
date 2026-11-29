@@ -78,7 +78,7 @@ Built app, real Claude Code 2.1.330 on Haiku, in a scratch Git folder.
 
 ## Learning the status
 
-Status comes from three sources: Claude Code's hooks, the keys the Developer types, and the session's transcript. Hooks alone are not enough, because some answers and every refusal fire no hook (see below).
+Status comes from four sources: Claude Code's hooks, the keys the Developer types, the session's transcript, and, for the questions Claude Code asks before any hook can fire, its screen. Hooks alone are not enough, because some answers and every refusal fire no hook (see below).
 
 The generated settings file adds HTTP hooks (`"type": "http"`) for `UserPromptSubmit`, `PreToolUse` (matcher `Bash`), `PermissionRequest`, `PostToolUse` (matcher `*`), `PostToolUseFailure` (matcher `Bash`), `Notification` and `Stop`. Claude Code POSTs each event's JSON to a local listener on `127.0.0.1` with a random port, and a random token in the `Authorization` header. The timeout is 2 seconds, or 10 for `UserPromptSubmit` and `PreToolUse`: their replies wait for a snapshot (see [Review](../review/notes.md)). The listener answers `204` with no body, so the `PermissionRequest` hook never answers a prompt for the Developer. HTTP hooks need no `curl` and no shell. Blueprint writes one settings file per Claude start. Its hook URL ends in a per-start key (`/hook/<key>`), and that key, not `session_id`, routes hooks to the tab. `session_id` and `transcript_path` only choose the transcript to follow, which changes after `/clear`. The files sit in a private directory, in `$XDG_RUNTIME_DIR` when it is set. They hold the token, so only the Developer can read them, and Blueprint deletes the directory on quit.
 
@@ -131,7 +131,15 @@ Claude Code sometimes asks the Developer in plain text and ends its turn ([#16](
 
 Checked with the real Claude Code 2.1.330 on 2026-11-22 (`claude -p` on Haiku): asked to reply with one question, its `Stop` carried `"last_assistant_message": "Which colour do you prefer?"`.
 
-Not covered: the folder-trust question and the sign-in. Claude Code holds back every hook until the Developer accepts the trust question, and no hook or signal reports either one.
+### Questions before any hook
+
+Claude Code holds back every hook until the Developer accepts the folder-trust question, and no hook reports the sign-in either ([#16](https://github.com/karsanda/blueprint/issues/16)). So Blueprint reads the Claude tab's screen: the rows below the scrollback, as xterm shows them, joined, without whitespace and in lower case, at most every 100 ms after output is parsed. Once the screen shows one of these questions, the session shows Needs you. Once none does, it shows idle: after the trust question or a sign-in, Claude Code waits at its input. A start that lands after the question was drawn checks the screen once more.
+
+- `Is this a project you created or one you trust?`: the folder-trust question.
+- `Choose the text style that looks best with your terminal`: the first screen of a signed-out first run.
+- `Select login method`: the sign-in.
+
+Checked with the real Claude Code 2.1.332 on 2026-11-29, in a pseudo-terminal: the trust question in a new folder, and the two others with `CLAUDE_CONFIG_DIR` set to an empty folder. Claude Code draws their spaces with cursor moves, so the raw output has none; xterm's rows do. If Claude Code rewords a question, that session shows idle again, as before, and the screen test in `status.spec.ts` keeps the fake's copy of the trust question.
 
 ### An MCP server asking for input
 

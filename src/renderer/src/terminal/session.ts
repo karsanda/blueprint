@@ -4,6 +4,7 @@ import { LigaturesAddon } from '@xterm/addon-ligatures'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import type { SavedConversation, TerminalKind } from '../../../shared/api'
+import { asksBeforeHooks } from '../status/screen'
 import { useClaudeStatus } from '../status/store'
 import { xtermTheme } from '../theme/xterm'
 import { terminalKeyAction } from './keys'
@@ -38,6 +39,9 @@ export class TerminalSession {
   private readonly offs: (() => void)[] = []
   /** The saved conversation the first start asks to continue; restarts never do. */
   private resume: SavedConversation | undefined
+  /** Whether the screen shows a question Claude Code asks before any hook can fire. */
+  private asking = false
+  private screenTimer: ReturnType<typeof setTimeout> | undefined
 
   constructor(tabId: string, kind: TerminalKind, resume?: SavedConversation) {
     this.resume = resume
@@ -73,6 +77,7 @@ export class TerminalSession {
         // These keys move through a prompt's options without answering it.
         if (!NAVIGATION_KEYS.has(domEvent.key)) useClaudeStatus.getState().apply(tabId, { kind: 'typed' })
       })
+      this.term.onWriteParsed(() => this.scheduleScreenCheck())
     }
     this.term.onData((data) => window.blueprint.write(tabId, data))
     this.term.onResize(({ cols, rows }) => window.blueprint.resize(tabId, cols, rows))
@@ -113,6 +118,7 @@ export class TerminalSession {
   dispose(): void {
     this.disposed = true
     cancelAnimationFrame(this.frame)
+    clearTimeout(this.screenTimer)
     this.detach()
     for (const off of this.offs) off()
     this.term.dispose()
@@ -154,7 +160,12 @@ export class TerminalSession {
         : {}),
       ...(result.hooksBlocked ? { hooksBlocked: result.hooksBlocked } : {}),
     })
-    if (this.kind === 'claude') useClaudeStatus.getState().set(this.tabId, 'idle')
+    if (this.kind === 'claude') {
+      useClaudeStatus.getState().set(this.tabId, 'idle')
+      // A question drawn while the start was still answering found no status to mark.
+      this.asking = false
+      this.checkScreen()
+    }
     // The pane may have changed size while the program was starting.
     if (this.term.cols !== cols || this.term.rows !== rows) {
       window.blueprint.resize(this.tabId, this.term.cols, this.term.rows)
@@ -189,6 +200,32 @@ export class TerminalSession {
     } catch {
       // No WebGL2 here: the DOM renderer draws the terminal instead.
     }
+  }
+
+  /** Looks at the screen once its output settles, at most every 100 ms. */
+  private scheduleScreenCheck(): void {
+    if (this.screenTimer !== undefined) return
+    this.screenTimer = setTimeout(() => {
+      this.screenTimer = undefined
+      this.checkScreen()
+    }, 100)
+  }
+
+  /**
+   * Marks Needs you while Claude Code asks to trust the Folder or to sign in, and Idle once the question is
+   * gone: no hook tells either. A session that is not running yet is checked again when its start lands.
+   */
+  private checkScreen(): void {
+    if (this.disposed || useClaudeStatus.getState().tabs[this.tabId] === undefined) return
+    const buffer = this.term.buffer.active
+    const lines: string[] = []
+    for (let y = buffer.baseY; y < buffer.baseY + this.term.rows; y++) {
+      lines.push(buffer.getLine(y)?.translateToString(true) ?? '')
+    }
+    const asking = asksBeforeHooks(lines)
+    if (asking === this.asking) return
+    this.asking = asking
+    useClaudeStatus.getState().apply(this.tabId, { kind: asking ? 'asks' : 'stop' })
   }
 
   private scheduleFit(): void {
