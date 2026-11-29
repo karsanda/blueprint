@@ -9,6 +9,8 @@ export interface HookInput {
   session_id: string
   transcript_path?: string
   notification_type?: string
+  /** On `SessionEnd`: why it ended, `clear` for `/clear`. */
+  reason?: string
   prompt?: string
   tool_name?: string
   tool_use_id?: string
@@ -25,6 +27,7 @@ export const HOOK_EVENTS = [
   'PostToolUseFailure',
   'Notification',
   'Stop',
+  'SessionEnd',
 ] as const
 export type HookEvent = (typeof HOOK_EVENTS)[number]
 
@@ -33,7 +36,7 @@ export interface HookMatcher {
   hooks: { type: 'http'; url: string; headers: { Authorization: string }; timeout: number }[]
 }
 
-/** Claude Code settings that send the seven hook events to the listener. */
+/** Claude Code settings that send the eight hook events to the listener. */
 export function hookSettings(url: string, token: string): { hooks: Record<HookEvent, HookMatcher[]> } {
   const hook = (timeout: number) => ({
     type: 'http' as const,
@@ -65,6 +68,7 @@ export function hookSettings(url: string, token: string): { hooks: Record<HookEv
       PostToolUseFailure: [matcher('PostToolUseFailure')],
       Notification: [matcher('Notification')],
       Stop: [matcher('Stop')],
+      SessionEnd: [matcher('SessionEnd')],
     },
   }
 }
