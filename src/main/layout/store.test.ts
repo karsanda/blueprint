@@ -1,9 +1,15 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WindowBounds } from '../../shared/api'
 import { initialWindow, layoutFile, readLayout, writeLayout } from './store'
+
+// Counts the reads, so a test can see a write reads the file once.
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>()
+  return { ...fs, readFileSync: vi.fn<typeof fs.readFileSync>(fs.readFileSync) }
+})
 
 const dirs: string[] = []
 function temp(): string {
@@ -35,6 +41,14 @@ describe('writeLayout and readLayout', () => {
     writeLayout(file, '/f', { window: bounds })
     expect(readLayout(file)).toEqual({ version: 1, folder: '/f', dockview: { a: 1 }, window: bounds })
     expect(readdirSync(dirname(file)).filter((name) => name.endsWith('.tmp'))).toEqual([])
+  })
+
+  it('writeLayout reads the file once, so a file another Blueprint writes meanwhile is not read half old', () => {
+    const file = layoutFile(temp(), '/f')
+    writeLayout(file, '/f', { dockview: { a: 1 } })
+    vi.mocked(readFileSync).mockClear()
+    writeLayout(file, '/f', { window: bounds })
+    expect(vi.mocked(readFileSync).mock.calls.filter(([path]) => path === file)).toHaveLength(1)
   })
 
   it('writeLayout leaves a file written by a newer Blueprint alone', () => {

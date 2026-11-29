@@ -23,6 +23,8 @@ import { TerminalPanel } from '../terminal/TerminalPanel'
 import { addDefaultPanels } from './defaultLayout'
 import { installLayoutSaving, restoreLayout } from './persist'
 import { CloseDialog, requestClose } from './CloseDialog'
+import { installFolderClosing } from './closeFolder'
+import { FolderCloseDialog } from './FolderCloseDialog'
 import { installKeys } from './commands'
 import { installPopoutIsolation } from './isolate'
 import { GroupActions } from './GroupActions'
@@ -185,6 +187,8 @@ export function Workspace() {
         onReady={(e) => {
           // First, so no conversation pushed while the layout loads goes unheard.
           installConversationSaving(e.api)
+          // Before the layout loads, so a close request is never dropped: it answers with the tabs open then.
+          installFolderClosing(e.api)
           installPopoutIsolation(e.api)
           void (async () => {
             try {
@@ -205,6 +209,7 @@ export function Workspace() {
         }}
       />
       <CloseDialog />
+      <FolderCloseDialog />
     </>
   )
 }

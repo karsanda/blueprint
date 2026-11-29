@@ -37,6 +37,17 @@ describe('StatusRelay', () => {
     expect(sent).toEqual([['u', { kind: 'stop' }]])
   })
 
+  it('owns the start keys of its current starts only', () => {
+    const { relay } = setup()
+    relay.register('claude-1', 'k1')
+    expect(relay.owns('k1')).toBe(true)
+    expect(relay.owns('k2')).toBe(false)
+    relay.register('claude-1', 'k2')
+    expect(relay.owns('k1')).toBe(false)
+    relay.unregister('claude-1')
+    expect(relay.owns('k2')).toBe(false)
+  })
+
   it('ignores events from unknown start keys', () => {
     const { relay, sent, calls } = setup()
     relay.hook('zz', { hook_event_name: 'UserPromptSubmit', session_id: 'a', transcript_path: '/x.jsonl' })

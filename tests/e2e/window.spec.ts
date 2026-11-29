@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { launch, probeText } from './launch'
+import { launch, popouts, probeText } from './launch'
 
 test('the window refuses to navigate away from Blueprint', async () => {
   const { app, page } = await launch()
@@ -28,7 +28,7 @@ test('web links open in the browser, and nothing opens an app window', async () 
     window.open('file:///etc/hostname')
   })
   await page.waitForTimeout(500)
-  expect(app.windows().length).toBe(1)
+  expect(popouts(app)).toHaveLength(0)
   expect(await app.evaluate(() => globalThis.openedUrls)).toEqual(['https://example.com/docs'])
   await app.close()
 })

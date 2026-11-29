@@ -44,7 +44,10 @@ test('a Claude pane shows its column width', async () => {
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   const pane = page.locator('[data-tab="claude-1"]')
   const cols = async () => (await probeSize(page, 'claude-1'))!.cols
-  await expect(pane.locator('.bp-dim')).toHaveText(`${await cols()} COL`)
+  // The terminal may refit by a column just after it starts: the label and the terminal agree once it settles.
+  await expect
+    .poll(async () => (await pane.locator('.bp-dim').textContent()) === `${await cols()} COL`)
+    .toBe(true)
   await expect(page.locator('[data-tab="shell-1"] .bp-dim')).toHaveCount(0)
 
   const before = await cols()

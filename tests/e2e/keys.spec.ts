@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, test } from '@playwright/test'
-import { launch, probeCall, probeText, readLog, typeInto } from './launch'
+import { launch, popouts, probeCall, probeText, readLog, typeInto } from './launch'
 
 /** Runs `body`, then puts the Developer's clipboard back as it was. */
 async function keepingClipboard(app: ElectronApplication, body: () => Promise<void>): Promise<void> {
@@ -48,7 +48,7 @@ test('Ctrl+W and Ctrl+R reach the program', async () => {
   await page.keyboard.press('Control+W')
   await page.keyboard.press('Control+R')
   await expect.poll(() => readLog(log, 'claude.input')).toBe('a\x17\x12')
-  expect(app.windows().length).toBe(1)
+  expect(popouts(app)).toHaveLength(0)
   await app.close()
 })
 
@@ -60,7 +60,12 @@ test('Cmd+V pastes into a terminal on macOS', async () => {
     await app.evaluate(({ clipboard }) => clipboard.writeText('echo cmd pasted'))
     await probeCall(page, 'focus', 'shell-1')
     // What the Edit menu's Paste item, and so Cmd+V, does.
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.paste())
+    await app.evaluate(({ webContents }) =>
+      webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().includes('index.html?folder='))
+        ?.paste(),
+    )
     await expect.poll(() => readLog(log, 'fake-shell.input')).toBe('echo cmd pasted')
   })
   await app.close()

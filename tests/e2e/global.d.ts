@@ -10,6 +10,12 @@ declare global {
   var closedNotifications: number | undefined
   /** Calls a test's wrapper of the window's focus saw, in the main process. */
   var windowCalls: string[] | undefined
+  /** How many times a test's stub of dialog.showOpenDialog was called, in the main process. */
+  var openDialogCalls: number | undefined
+  /** When a test's slow wrapper of a Folder page's close was called (epoch ms), in the main process. */
+  var folderClosingSince: number | undefined
+  /** Set when a test's stub of a pop-out window's `hide` ran, in the main process. */
+  var popoutHidden: boolean | undefined
 
   interface Window {
     /** The API the preload script exposes. */

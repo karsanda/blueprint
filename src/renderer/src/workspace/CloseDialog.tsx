@@ -7,7 +7,7 @@ import { useTerminalStatus } from '../terminal/status'
 import { closeTab, tabKind } from './sessions'
 
 /** What the dialog asks about: a Claude session that works or waits, or a shell that runs a program. */
-type Reason = { kind: 'working' } | { kind: 'waiting' } | { kind: 'program'; program: string }
+export type Reason = { kind: 'working' } | { kind: 'waiting' } | { kind: 'program'; program: string }
 
 interface Request {
   api: DockviewApi
@@ -27,32 +27,34 @@ function ask(api: DockviewApi, tabId: string, reason: Reason): void {
   useRequest.setState({ request: { api, tabId, name, reason, container } })
 }
 
+/** Why closing a tab asks first, or null when it closes at once; `requestClose` uses it too. */
+export async function busyReason(tabId: string): Promise<Reason | null> {
+  const kind = tabKind(tabId)
+  if (kind === 'claude') {
+    const status = useClaudeStatus.getState().tabs[tabId]
+    if (status === 'working') return { kind: 'working' }
+    return status === 'needs-you' ? { kind: 'waiting' } : null
+  }
+  if (kind === 'shell') {
+    const state = useTerminalStatus.getState().tabs[tabId]?.state
+    if (state === 'exited' || state === 'failed') return null
+    const program = await window.blueprint.foregroundProgram(tabId).catch(() => null)
+    return program ? { kind: 'program', program } : null
+  }
+  return null
+}
+
 /**
  * Closes a Claude or shell tab. An Idle session closes at once; a Working or Needs-you one first asks,
  * in Blueprint's own dialog. A shell closes at once when it ended or sits at its prompt, and asks first
  * while a program runs in it.
  */
 export function requestClose(api: DockviewApi, tabId: string): void {
-  const kind = tabKind(tabId)
-  if (kind === 'claude') {
-    const status = useClaudeStatus.getState().tabs[tabId]
-    if (status === 'working') ask(api, tabId, { kind: 'working' })
-    else if (status === 'needs-you') ask(api, tabId, { kind: 'waiting' })
+  if (!tabKind(tabId)) return
+  void busyReason(tabId).then((reason) => {
+    if (reason) ask(api, tabId, reason)
     else closeTab(api, tabId)
-  } else if (kind === 'shell') {
-    const state = useTerminalStatus.getState().tabs[tabId]?.state
-    if (state === 'exited' || state === 'failed') {
-      closeTab(api, tabId)
-      return
-    }
-    void window.blueprint
-      .foregroundProgram(tabId)
-      .catch(() => null)
-      .then((program) => {
-        if (program) ask(api, tabId, { kind: 'program', program })
-        else closeTab(api, tabId)
-      })
-  }
+  })
 }
 
 function description(reason: Reason): string {

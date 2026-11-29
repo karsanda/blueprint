@@ -1,0 +1,373 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import {
+  app,
+  type BrowserWindow,
+  dialog,
+  type WebContents,
+  WebContentsView,
+  type WebPreferences,
+} from 'electron'
+import type { FolderArea, FoldersState } from '../../shared/api'
+import { folderLabel } from '../../shared/folders'
+import { guardFolderPage } from '../guard'
+import type { IpcDeps, IpcRoutes } from '../ipc'
+import { folderKey } from '../layout/store'
+import { sendTo } from '../send'
+import { FolderList } from './list'
+import { type FolderRuntime, openRuntime, type RuntimeShared } from './runtime'
+
+/** How long closing waits for a Folder page's `beforeunload`, which saves its layout, before it closes anyway. */
+const CLOSE_WAIT_MS = 3000
+
+/** One open Folder in the window: its runtime, the view that shows its page, and that page's pop-out windows. */
+export interface FolderHost {
+  /** `runtime.id`. */
+  readonly id: string
+  runtime: FolderRuntime
+  view: WebContentsView
+  popouts: Set<BrowserWindow>
+}
+
+/** The preferences of every Blueprint page: the shell page and each Folder page. */
+export function pageWebPreferences(): WebPreferences {
+  return {
+    preload: join(__dirname, '../preload/index.js'),
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false,
+  }
+}
+
+/** F12 opens a page's developer tools in a run that is not packaged. */
+export function devToolsKey(contents: WebContents): void {
+  if (app.isPackaged) return
+  contents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'F12') {
+      contents.toggleDevTools()
+      event.preventDefault()
+    }
+  })
+}
+
+/**
+ * The window's open Folders. Each Folder's page is a view laid over the shell page's Folder area; only the
+ * shown one is visible. It satisfies `IpcRoutes`, and `registerIpc(folders, userData)` takes it.
+ */
+export class FolderWindow implements IpcRoutes {
+  readonly hosts = new FolderList<FolderHost>()
+  private area: FolderArea | undefined
+  /** Folder pages that wait for the first area, so their terminals start at the size they keep. */
+  private waitingForArea: (() => void)[] = []
+  /** Each Folder page's own title, which the window takes while that Folder shows. */
+  private readonly titles = new WeakMap<FolderHost, string>()
+  /** Folders whose runtime is opening, so a second add of one waits for the first. */
+  private readonly opening = new Map<string, Promise<void>>()
+  /** Folders being closed, each with its close: a second request starts no second close, and an add waits. */
+  private readonly closingHosts = new WeakMap<FolderHost, Promise<void>>()
+  /**
+   * Folders whose page listens for close requests, as the page itself said. A page that crashed, failed to
+   * load or has not loaded never said so, and neither does an error page put in its place.
+   */
+  private readonly answering = new WeakSet<FolderHost>()
+  /** The pop-out windows this code hid with their Folder, which it shows again with it. */
+  private readonly hiddenPopouts = new WeakSet<BrowserWindow>()
+  private closing: Promise<void> | undefined
+
+  constructor(
+    private readonly win: BrowserWindow,
+    private readonly shared: RuntimeShared,
+    private readonly pageUrl: (file: string) => string,
+    private problem?: string,
+  ) {
+    // The window's title is the shown Folder's, never the shell page's.
+    win.on('page-title-updated', (e) => e.preventDefault())
+    // The window gives the keyboard to its own page when it comes to the front; the shown Folder should have it.
+    win.on('focus', () => this.focusShown())
+  }
+
+  state(): FoldersState {
+    return {
+      open: this.hosts.entries.map((h) => ({
+        id: h.id,
+        folder: h.runtime.folder,
+        ...folderLabel(h.runtime.folder, homedir()),
+      })),
+      shown: this.hosts.shown?.id ?? null,
+      ...(this.problem === undefined ? {} : { problem: this.problem }),
+    }
+  }
+
+  private hostOf(sender: WebContents): FolderHost | undefined {
+    return this.hosts.entries.find((h) => h.view.webContents === sender)
+  }
+
+  depsFor(sender: WebContents): IpcDeps | undefined {
+    return this.hostOf(sender)?.runtime.deps
+  }
+
+  isShell(sender: WebContents): boolean {
+    return sender === this.win.webContents
+  }
+
+  /** The runtime whose status relay made `startKey`, which a hook names. */
+  runtimeFor(startKey: string): FolderRuntime | undefined {
+    return this.hosts.entries.find((h) => h.runtime.deps.relay.owns(startKey))?.runtime
+  }
+
+  /**
+   * Opens a Folder in a new view and shows it; an open Folder is shown instead, and a closing one reopens.
+   * Once the window closes, nothing opens: a Folder opened then would hold its lock past the quit.
+   */
+  add(folder: string): Promise<void> {
+    if (this.closing) return Promise.resolve()
+    const id = folderKey(folder)
+    const host = this.hosts.find(id)
+    const closing = host && this.closingHosts.get(host)
+    // The add runs again once the close is done, and then sees whether the window began closing meanwhile.
+    if (closing) return closing.then(() => this.add(folder))
+    if (host) {
+      this.show(id)
+      return Promise.resolve()
+    }
+    const pending = this.opening.get(id)
+    if (pending) return pending
+    const opened = this.open(folder, id).finally(() => this.opening.delete(id))
+    this.opening.set(id, opened)
+    return opened
+  }
+
+  /**
+   * Shows an open Folder: only its view and pop-out windows are visible, and it takes the window's title and the keyboard. Its
+   * review may have missed changes made while it was hidden, so it refreshes. An id that is not open does
+   * nothing.
+   */
+  show(id: string): void {
+    if (!this.hosts.show(id)) return
+    this.apply()
+    void this.hosts.shown?.runtime.deps.review.refresh()
+  }
+
+  /**
+   * Asks a Folder's page to close it: it confirms at once when nothing works, else shows itself and asks. A
+   * page that does not listen for the request cannot answer, so its Folder closes at once.
+   */
+  requestClose(id: string): void {
+    const host = this.hosts.find(id)
+    if (!host) return
+    const contents = host.view.webContents
+    if (contents.isDestroyed() || contents.isCrashed() || !this.answering.has(host)) void this.close(id)
+    else contents.send('folder:close-request')
+  }
+
+  /** The Folder page that sent the call listens for close requests from now on. */
+  listensForClose(sender: WebContents): void {
+    const host = this.hostOf(sender)
+    if (host) this.answering.add(host)
+  }
+
+  /** Shows the Folder whose page sent the call. */
+  showFolderOf(sender: WebContents): void {
+    const host = this.hostOf(sender)
+    if (host) this.show(host.id)
+  }
+
+  /** Closes the Folder whose page sent the call. */
+  closeFolderOf(sender: WebContents): void {
+    const host = this.hostOf(sender)
+    if (host) void this.close(host.id)
+  }
+
+  /**
+   * Closes one Folder as `closeAll` does, then shows the Folder that took its place, or the start screen when
+   * none is left. It never rejects.
+   */
+  async close(id: string): Promise<void> {
+    const host = this.hosts.find(id)
+    if (!host || this.closing || this.closingHosts.has(host)) return
+    const closed = this.closeHost(host).then(() => {
+      this.titles.delete(host)
+      if (!this.win.isDestroyed()) this.apply()
+    })
+    this.closingHosts.set(host, closed)
+    await closed
+  }
+
+  /** The folder picker over the window, then `add` of the picked Folder. */
+  async pickFolder(): Promise<void> {
+    const result = await dialog.showOpenDialog(this.win, { properties: ['openDirectory'] })
+    const picked = result.canceled ? undefined : result.filePaths[0]
+    if (picked) await this.add(picked)
+  }
+
+  setArea(area: FolderArea): void {
+    this.area = area
+    for (const host of this.hosts.entries) host.view.setBounds(area)
+    for (const load of this.waitingForArea.splice(0)) load()
+  }
+
+  /**
+   * Closes every Folder page (each saves its layout first), then its pop-outs and runtime. It never rejects:
+   * a Folder that fails to close is logged, and the others still close.
+   */
+  closeAll(): Promise<void> {
+    // A Folder still opening sees `closing` and ends its runtime itself.
+    this.closing ??= Promise.allSettled([
+      ...this.opening.values(),
+      ...[...this.hosts.entries].map((h) => this.closeHost(h)),
+    ]).then((results) => {
+      for (const r of results)
+        if (r.status === 'rejected') console.warn('Blueprint could not close a Folder:', r.reason)
+    })
+    return this.closing
+  }
+
+  private async open(folder: string, id: string): Promise<void> {
+    // The runtime sends to the view's page only, once the view exists.
+    let view: WebContentsView | undefined
+    let runtime: FolderRuntime
+    try {
+      runtime = await openRuntime(folder, this.shared, (channel, ...args) => {
+        const contents = view?.webContents
+        if (contents && !contents.isDestroyed()) contents.send(channel, ...args)
+      })
+    } catch (err) {
+      dialog.showErrorBox(
+        'Blueprint could not open the Folder',
+        err instanceof Error ? err.message : String(err),
+      )
+      return
+    }
+    // The window began closing while the Folder opened: nothing may outlive it.
+    if (this.closing || this.win.isDestroyed()) {
+      runtime.dispose()
+      return
+    }
+    view = new WebContentsView({ webPreferences: pageWebPreferences() })
+    view.setBackgroundColor('#163b6a')
+    const host: FolderHost = { id, runtime, view, popouts: new Set() }
+    const contents = view.webContents
+    guardFolderPage(contents, (child) => {
+      host.popouts.add(child)
+      child.once('closed', () => host.popouts.delete(child))
+      // A minimized pop-out stays in the Dock or taskbar while its Folder is hidden. Brought back from there,
+      // it shows its Folder: its page draws only while the Folder shows.
+      child.on('restore', () => {
+        const open = this.hosts.find(host.id) === host && !this.closing && !this.closingHosts.has(host)
+        if (open && this.hosts.shown !== host) this.show(host.id)
+      })
+      // A pop-out that opens while its Folder is hidden is hidden at once.
+      if (this.hosts.shown !== host) this.hidePopout(child)
+    })
+    devToolsKey(contents)
+    contents.on('page-title-updated', (_e, title) => {
+      this.titles.set(host, title)
+      if (this.hosts.shown === host) this.win.setTitle(title)
+    })
+    // On startup the window is in front before the page has loaded, so its focus went nowhere.
+    contents.on('did-finish-load', () => {
+      if (this.hosts.shown === host && this.win.isFocused()) contents.focus()
+    })
+    // A document that took the page's place has not said it listens yet. Only one that commits counts: the
+    // page guard cancels every navigation the page starts itself, and the page stays as it was.
+    contents.on('did-navigate', () => this.answering.delete(host))
+    contents.on('did-fail-load', (_e, code, _description, _url, isMainFrame) => {
+      // -3 is ERR_ABORTED, a cancelled navigation, which leaves the page as it was.
+      if (isMainFrame && code !== -3) this.answering.delete(host)
+    })
+    this.win.contentView.addChildView(view)
+    this.hosts.add(host)
+    this.problem = undefined
+    this.apply()
+    const load = (): void => {
+      if (!contents.isDestroyed()) void contents.loadURL(this.pageUrl(`index.html?folder=${id}`))
+    }
+    if (this.area) load()
+    else this.waitingForArea.push(load)
+  }
+
+  /** Lays out every view, shows only the shown one, and tells the shell page. */
+  private apply(): void {
+    const shown = this.hosts.shown
+    for (const host of this.hosts.entries) {
+      if (this.area) host.view.setBounds(this.area)
+      host.view.setVisible(host === shown)
+      // The pop-outs follow their Folder.
+      for (const popout of host.popouts) {
+        if (popout.isDestroyed()) continue
+        if (host !== shown) this.hidePopout(popout)
+        else this.showPopout(popout)
+      }
+    }
+    this.win.setTitle((shown && this.titles.get(shown)) || 'Blueprint')
+    this.focusShown()
+    sendTo(this.win, 'folders:update', this.state())
+  }
+
+  /**
+   * Asks the window, not what this code did last: something else may have shown it again since. A minimized
+   * pop-out is out of sight already, and stays as it is: a desktop cannot bring back minimized a window that
+   * was hidden, so it would never come back at all (GNOME, macOS).
+   */
+  private hidePopout(popout: BrowserWindow): void {
+    if (!popout.isVisible() || popout.isMinimized()) return
+    this.hiddenPopouts.add(popout)
+    popout.hide()
+  }
+
+  /**
+   * Shows again only a pop-out this code hid, unless it has been minimized since: something else may have
+   * shown it while its Folder was hidden. Showing never takes the keyboard from the main window.
+   */
+  private showPopout(popout: BrowserWindow): void {
+    if (this.hiddenPopouts.delete(popout) && !popout.isMinimized()) popout.showInactive()
+  }
+
+  private focusShown(): void {
+    const contents = this.hosts.shown?.view.webContents
+    if (contents && !contents.isDestroyed() && this.win.isFocused()) contents.focus()
+  }
+
+  /** Each step runs even when one before it failed, so the Folder's programs always end. */
+  private async closeHost(host: FolderHost): Promise<void> {
+    try {
+      await closePage(host.view.webContents)
+    } catch (err) {
+      console.warn("Blueprint could not close a Folder's page:", err)
+    }
+    for (const popout of host.popouts)
+      attempt(() => {
+        if (!popout.isDestroyed()) popout.close()
+      })
+    attempt(() => host.runtime.dispose())
+    this.hosts.remove(host.id)
+    attempt(() => {
+      if (!this.win.isDestroyed()) this.win.contentView.removeChildView(host.view)
+    })
+  }
+}
+
+/** Closes a Folder page once its `beforeunload` has saved the layout with the pop-outs in place, or after 3 s. */
+async function closePage(contents: WebContents): Promise<void> {
+  if (contents.isDestroyed()) return
+  const destroyed = new Promise<void>((resolve) => contents.once('destroyed', () => resolve()))
+  contents.close({ waitForBeforeUnload: true })
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(true), CLOSE_WAIT_MS)
+  })
+  if (await Promise.race([destroyed.then(() => false), late])) {
+    if (!contents.isDestroyed()) contents.close()
+    await destroyed
+  }
+  clearTimeout(timer)
+}
+
+/** One step of closing a Folder: a failure is logged, and the steps after it still run. */
+function attempt(step: () => void): void {
+  try {
+    step()
+  } catch (err) {
+    console.warn('Blueprint could not close part of a Folder:', err)
+  }
+}

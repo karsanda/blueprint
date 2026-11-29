@@ -1,46 +1,23 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test'
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test'
 import {
   gitFolder,
+  groupWith,
   keepKeyTrails,
   launch,
+  popOut,
+  popouts,
   probeRenders,
   probeText,
   readLog,
+  ready,
+  tab,
   typeInto,
   windowsShow,
 } from './launch'
 
 keepKeyTrails()
-
-/** A tab by its exact title: `Shell` is also part of `Shell 2`. */
-function tab(page: Page, title: string): Locator {
-  return page.locator('.dv-tab', { hasText: new RegExp(`^\\s*${title}\\s*$`) })
-}
-
-function groupWith(page: Page, title: string): Locator {
-  return page.locator('.dv-groupview', { has: tab(page, title) })
-}
-
-async function ready(page: Page): Promise<void> {
-  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
-  await expect.poll(() => probeText(page, 'shell-1')).toContain('ready')
-}
-
-/** Pops out the pane holding `title` from its Pane menu, and gives back the new window. */
-async function popOut(app: ElectronApplication, page: Page, title: string): Promise<Page> {
-  const opened = app.waitForEvent('window')
-  await groupWith(page, title).getByRole('button', { name: 'Pane menu' }).click()
-  await page.getByRole('menuitem', { name: 'Pop out', exact: true }).click()
-  const pop = await opened
-  await pop.waitForLoadState('domcontentloaded')
-  await expect(pop.locator('.dv-tab', { hasText: title }).first()).toBeVisible()
-  // The closed menu stays mounted, and drawn, until the main window's next frame, and no workspace key acts
-  // while it is. On macOS that frame can come after the pop-out window has loaded (#59).
-  await expect(page.locator('[role="menu"]')).toHaveCount(0)
-  return pop
-}
 
 /** Puts the keyboard in a tab's terminal in `win`; a window that has just opened may take a moment to accept it. */
 async function focusTerminal(win: Page, tabId: string): Promise<void> {
@@ -74,7 +51,7 @@ test('Pop out moves a pane into its own window, and closing it brings it back', 
   await expect.poll(() => probeRenders(page, 'shell-1')).toBeGreaterThan(before)
   await closePopouts(app)
   await expect(page.locator('[data-tab="shell-1"]')).toHaveCount(1)
-  await expect.poll(() => app.windows().length).toBe(1)
+  await expect.poll(() => popouts(app).length).toBe(0)
   await app.close()
 })
 
@@ -85,7 +62,7 @@ test('Dock brings a popped-out pane back', async () => {
   await groupWith(pop, 'Shell').getByRole('button', { name: 'Pane menu' }).click()
   await pop.getByRole('menuitem', { name: 'Dock', exact: true }).click()
   await expect(page.locator('[data-tab="shell-1"]')).toHaveCount(1)
-  await expect.poll(() => app.windows().length).toBe(1)
+  await expect.poll(() => popouts(app).length).toBe(0)
   await app.close()
 })
 
@@ -123,9 +100,9 @@ test('a notification click raises the pop-out window holding the session', async
       focus()
     }
   })
-  await app.evaluate(({ BrowserWindow }) => {
-    const main = BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('popout.html'))
-    main?.webContents.send('status:focus', 'claude-1')
+  await app.evaluate(({ webContents }) => {
+    const folderPage = webContents.getAllWebContents().find((w) => w.getURL().includes('index.html?folder='))
+    folderPage?.send('status:focus', 'claude-1')
   })
   await expect.poll(() => pop.evaluate(() => window.focusCalls)).toBeGreaterThan(0)
   await app.close()
@@ -163,7 +140,11 @@ test('focusing a pop-out window refreshes the review', async () => {
   await page.evaluate(() => {
     window.reviewStates = []
     window.blueprint.onReviewUpdate((state) => window.reviewStates?.push(state))
-    window.blueprint.setReviewView({ range: 'turn', visible: false, tabId: null })
+    window.blueprint.setReviewView({
+      range: 'turn',
+      visible: false,
+      tabId: null,
+    })
   })
   await typeInto(page, 'claude-1', 'p')
   await expect.poll(() => readLog(log, 'claude.hooks')).toContain('UserPromptSubmit 204')
@@ -218,10 +199,10 @@ test('a pop-out window comes back after reopening', async () => {
 
   const second = await launch({ folder: first.folder, home: first.home })
   try {
-    await expect.poll(() => second.app.windows().length).toBe(2)
-    const pop = second.app.windows().find((w) => w.url().endsWith('popout.html'))
+    await expect.poll(() => popouts(second.app).length).toBe(1)
+    const pop = popouts(second.app)[0]
     expect(pop).toBeDefined()
-    await expect(pop!.locator('[data-tab="shell-1"]')).toHaveCount(1)
+    await expect(pop.locator('[data-tab="shell-1"]')).toHaveCount(1)
     await expect.poll(() => probeText(second.page, 'shell-1')).toContain('fake-shell ready')
   } finally {
     await second.app.close()
@@ -247,7 +228,7 @@ test('a pop-out window refuses to navigate or open windows', async () => {
   expect(pop.url()).toBe(url)
   expect(await pop.evaluate(() => window.open('https://example.com/docs') === null)).toBe(true)
   await pop.waitForTimeout(300)
-  expect(app.windows().length).toBe(2)
+  expect(popouts(app).length).toBe(1)
   expect(await app.evaluate(() => globalThis.openedUrls)).toEqual(['https://example.com/docs'])
   await app.close()
 })
@@ -445,7 +426,7 @@ test('the line drags in the main window after a pop-out closes with Changes behi
   // Let dockview take Changes out of the pop-out's page, and later notice the closed window, before going on.
   await pop.waitForTimeout(300)
   await closePopouts(app)
-  await expect.poll(() => app.windows().length).toBe(1)
+  await expect.poll(() => popouts(app).length).toBe(0)
   await page.waitForTimeout(1000)
   await tab(page, 'Changes').click()
   expect(Math.abs((await dragLine(page)) - 60)).toBeLessThanOrEqual(8)

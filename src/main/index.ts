@@ -1,29 +1,26 @@
 import { userInfo } from 'node:os'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, Menu, net, protocol, screen, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, Menu, net, protocol, screen } from 'electron'
 import type { WindowBounds } from '../shared/api'
 import { detachedArgs, devUserData, shouldDetach, takeDetachMarker } from './detach'
 import { e2eLog } from './e2e'
 import { loginEnvironment, mergeEnvironment, needsLoginEnvironment } from './environment'
 import { resolveFolder } from './folder'
+import { guardPage } from './guard'
 import { macMenuTemplate } from './menu'
-import { type IpcDeps, registerIpc } from './ipc'
-import { holdFolder, lockFile, releaseFolder } from './layout/lock'
-import { initialWindow, layoutFile, readLayout, writeLayout } from './layout/store'
-import { isPopoutUrl, rendererFile } from './protocol'
-import { NeedsYouNotifier } from './notify'
+import { registerIpc } from './ipc'
+import type { RuntimeShared } from './folders/runtime'
+import { foldersFile, readFoldersFile, writeFoldersFile } from './folders/state'
+import { devToolsKey, FolderWindow, pageWebPreferences } from './folders/window'
+import { initialWindow, layoutFile, readLayout } from './layout/store'
+import { rendererFile } from './protocol'
 import { createReviewDir } from './review/git'
-import { keptReviewDir } from './review/kept'
-import { ReviewService } from './review/service'
-import { sendTo } from './send'
 import { createHookDir, hookSettings, writeHookSettings } from './status/hooks'
 import { type HookListener, startHookListener } from './status/listener'
-import { StatusRelay } from './status/relay'
-import { TerminalManager } from './terminal/manager'
 
-/** Where the window opens: the Folder's saved bounds when they are still on a display, the default otherwise. */
+/** Where the window opens: the saved bounds when they are still on a display, the default otherwise. */
 function createWindow(start: ReturnType<typeof initialWindow>): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -32,66 +29,25 @@ function createWindow(start: ReturnType<typeof initialWindow>): BrowserWindow {
     title: 'Blueprint',
     backgroundColor: '#163b6a',
     show: false,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-    },
+    webPreferences: pageWebPreferences(),
   })
   // Blueprint asks for no browser permissions. Denying them also keeps the ligatures add-on on its built-in list.
+  // The Folder pages share the session, so this covers them too.
   win.webContents.session.setPermissionRequestHandler((_wc, _permission, done) => done(false))
   win.once('ready-to-show', () => {
     if (start.maximized) win.maximize()
     win.show()
   })
-  // The only window Blueprint opens is a pane's pop-out page, guarded like the main window.
-  guardWindow(win.webContents, (url) => isPopoutUrl(url, win.webContents.getURL()))
-  // A pop-out window loads its own page once, and nothing after it.
-  win.webContents.on('did-create-window', (child, { url: page }) => {
-    let loaded = false
-    guardWindow(
-      child.webContents,
-      () => false,
-      (url) => {
-        if (loaded || url !== page) return false
-        loaded = true
-        return true
-      },
-    )
-  })
-  if (!app.isPackaged) {
-    win.webContents.on('before-input-event', (event, input) => {
-      if (input.type === 'keyDown' && input.key === 'F12') {
-        win.webContents.toggleDevTools()
-        event.preventDefault()
-      }
-    })
-  }
-  const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (!app.isPackaged && devUrl) void win.loadURL(devUrl)
-  else void win.loadURL('blueprint://app/index.html')
+  // The shell page opens no window.
+  guardPage(win.webContents, () => false)
+  devToolsKey(win.webContents)
   return win
 }
 
-/**
- * Keeps a window on Blueprint's page: a page it navigated to would get the terminal API. It navigates
- * only where `mayNavigate` allows. Links (such as OSC 8 links in terminal output) open in the Developer's
- * browser instead, and no window opens unless `mayOpen` allows its URL.
- */
-function guardWindow(
-  contents: WebContents,
-  mayOpen: (url: string) => boolean,
-  mayNavigate: (url: string) => boolean = () => false,
-): void {
-  contents.on('will-navigate', (event) => {
-    if (!mayNavigate(event.url)) event.preventDefault()
-  })
-  contents.setWindowOpenHandler(({ url }) => {
-    if (mayOpen(url)) return { action: 'allow', overrideBrowserWindowOptions: { backgroundColor: '#163b6a' } }
-    if (isWebUrl(url)) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
+/** A page of Blueprint's renderer: from the dev server in `pnpm dev`, from blueprint://app/ otherwise. */
+function pageUrl(file: string): string {
+  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  return !app.isPackaged && devUrl ? `${devUrl}/${file}` : `blueprint://app/${file}`
 }
 
 // `blueprint <folder>` from a terminal: hand over to a detached copy and give the prompt back.
@@ -135,97 +91,77 @@ void app.whenReady().then(async () => {
     if (login) process.env = mergeEnvironment(process.env, login)
   }
   const folder = resolveFolder(process.argv, { packaged: app.isPackaged, cwd: process.cwd() })
-  // Another Blueprint that opened the Folder first keeps its conversations, its review and its layout file.
   const userData = app.getPath('userData')
-  const holdsFolder = folder.folder ? holdFolder(userData, folder.folder) : false
   // The window is created after the listener and settings file exist, so every handler is
-  // there before the renderer loads.
+  // there before any page loads.
   let win: BrowserWindow | undefined
-  const send = (channel: string, ...args: unknown[]): void => sendTo(win, channel, ...args)
-  const relay = new StatusRelay(
-    (tabId, signal) => send('status:signal', tabId, signal),
-    undefined,
-    (tabId, conversation) => send('claude:conversation', tabId, conversation),
-  )
+  // Set once the window exists; the hook listener starts before it.
+  let folders: FolderWindow | undefined
   let reviewDir: ReturnType<typeof createReviewDir> | undefined
-  let review: ReviewService
   let listener: HookListener | undefined
   let hookDir: ReturnType<typeof createHookDir> | undefined
+  let shared: RuntimeShared
   try {
     reviewDir = createReviewDir(userData)
-    review = new ReviewService(
-      reviewDir.dir,
-      (state) => send('review:update', state),
-      (overlaps) => send('review:overlaps', overlaps),
-    )
-    // Waits only for the review store to open, at most 8 seconds. The first snapshot runs in the background,
-    // so a slow Git does not hold back the window.
-    await review.setFolder(
-      folder.folder,
-      folder.folder && holdsFolder ? keptReviewDir(userData, folder.folder) : undefined,
-    )
-    listener = await startHookListener((startKey, e) => {
+    const l = (listener = await startHookListener((startKey, e) => {
+      // A hook goes to the Folder whose relay made its start key.
+      const owner = folders?.runtimeFor(startKey)
+      if (!owner) return undefined
       // The status goes out first: the review may hold the reply while it takes a snapshot.
-      relay.hook(startKey, e)
-      return review.hook(startKey, e)
-    })
-    hookDir = createHookDir()
+      owner.deps.relay.hook(startKey, e)
+      return owner.deps.review.hook(startKey, e)
+    }))
+    const hd = (hookDir = createHookDir())
+    // The window's place belongs to the window; a Blueprint that never saved one takes the Folder's old place.
+    const saved =
+      readFoldersFile(foldersFile(userData))?.window ??
+      (folder.folder ? readLayout(layoutFile(userData, folder.folder))?.window : undefined)
+    win = createWindow(
+      initialWindow(
+        saved,
+        screen.getAllDisplays().map((d) => d.workArea),
+      ),
+    )
+    shared = {
+      userData,
+      reviewRoot: reviewDir.dir,
+      win,
+      hookSettingsFor: (startKey) =>
+        writeHookSettings(hd.dir, startKey, hookSettings(shared.hookUrlFor(startKey), l.token)),
+      hookUrlFor: (startKey) => `${l.url}/${startKey}`,
+    }
   } catch (err) {
     // A window without status would show Idle while Claude waits, which is worse than no window.
     dialog.showErrorBox('Blueprint could not start', err instanceof Error ? err.message : String(err))
     // The cleanup below is not registered yet, so remove what was already made.
+    win?.destroy()
     void listener?.close()
     hookDir?.remove()
     reviewDir?.remove()
     app.quit()
     return
   }
-  const saved = folder.folder ? readLayout(layoutFile(userData, folder.folder))?.window : undefined
-  win = createWindow(
-    initialWindow(
-      saved,
-      screen.getAllDisplays().map((d) => d.workArea),
-    ),
-  )
-  const manager = new TerminalManager({
-    data: (tabId, data) => send('terminal:data', tabId, data),
-    exit: (tabId, exit) => send('terminal:exit', tabId, exit),
-  })
-  const deps: IpcDeps = {
-    folder,
-    holdsFolder,
-    manager,
-    relay,
-    sendConversation: (tabId, conversation) => send('claude:conversation', tabId, conversation),
-    review,
-    // The ipc module swaps in the Folder the Developer picks, so the notifier reads it through deps.
-    notifier: new NeedsYouNotifier(
-      win,
-      () => basename(deps.folder.folder ?? ''),
-      (tabId) => send('status:focus', tabId),
-    ),
-    hookSettingsFor: (startKey) =>
-      writeHookSettings(hookDir.dir, startKey, hookSettings(deps.hookUrlFor(startKey), listener.token)),
-    hookUrlFor: (startKey) => `${listener.url}/${startKey}`,
-  }
-  registerIpc(win, deps, userData)
-  // Bounds go with the layout: only the Blueprint that holds the Folder saves them.
-  keepWindowBounds(win, () => (deps.holdsFolder ? deps.folder.folder : null), userData)
+  const window = win
+  const folderWindow = new FolderWindow(window, shared, pageUrl, folder.problem)
+  folders = folderWindow
+  registerIpc(folderWindow, userData)
+  // The shell page loads once the Folder's runtime is open, as the window's page did, so it never shows the
+  // start screen for a Folder that is opening. The Folder's page loads once the shell page gives it its area.
+  if (folder.folder) await folderWindow.add(folder.folder)
+  void window.loadURL(pageUrl('shell.html'))
+  keepWindowBounds(window, userData)
   // Any Blueprint window coming to the front refreshes the review: a pop-out may hold the Changes pane.
-  app.on('browser-window-focus', () => void review.refresh())
+  app.on('browser-window-focus', () => void folderWindow.hosts.shown?.runtime.deps.review.refresh())
   // Both events fire on quit, so the cleanup runs once.
   let cleaned = false
   const cleanUp = (): void => {
-    manager.close()
+    // closeAll ended every runtime already, unless the window went without closing.
+    for (const host of folderWindow.hosts.entries) host.runtime.dispose()
     if (cleaned) return
     cleaned = true
-    if (deps.folder.folder && deps.holdsFolder)
-      releaseFolder(lockFile(userData, deps.folder.folder), process.pid)
-    void listener.close()
-    relay.close()
-    hookDir.remove()
-    review.close()
-    reviewDir.remove()
+    void listener?.close()
+    hookDir?.remove()
+    reviewDir?.remove()
   }
   // No terminal outlives the window: quitting ends every Claude session and shell.
   app.on('window-all-closed', () => {
@@ -233,23 +169,38 @@ void app.whenReady().then(async () => {
     cleanUp()
     app.quit()
   })
-  // Quit (Cmd+Q on macOS) closes the windows in the system's order, pop-outs first there. A pop-out that
-  // closes docks its pane back before the main window saves the layout, so the pop-out would not come back.
-  // So the main window closes first; it closes its pop-outs, and the last window to close quits.
-  let closingMain = false
+  // Each Folder page saves its layout, with its pop-outs still in place, before anything else closes: a
+  // pop-out that closed first would dock its pane back, and not come back. So closing the window and quitting
+  // both wait for closeAll first.
+  let foldersClosed = false
+  // Whatever fails while the Folders close, the window still closes and the app still quits.
+  const closeFolders = (): Promise<void> =>
+    folderWindow
+      .closeAll()
+      .catch((err: unknown) => console.warn('Blueprint could not close every Folder:', err))
+      .then(() => {
+        foldersClosed = true
+      })
+  window.on('close', (event) => {
+    if (foldersClosed) return
+    event.preventDefault()
+    void closeFolders().then(() => {
+      if (!window.isDestroyed()) window.close()
+    })
+  })
+  let quitting = false
   app.on('will-quit', () => e2eLog('will quit'))
   // On macOS CI the process sometimes stays after will-quit: these show how far its exit got (#74).
   app.on('quit', (_event, code) => e2eLog(`quit, code ${code}`))
   process.on('exit', (code) => e2eLog(`exit, code ${code}`))
   app.on('before-quit', (event) => {
-    e2eLog('before quit')
-    if (!closingMain && win && !win.isDestroyed() && BrowserWindow.getAllWindows().length > 1) {
-      closingMain = true
+    if (!quitting) {
+      quitting = true
+      e2eLog('before quit')
+    }
+    if (!foldersClosed) {
       event.preventDefault()
-      win.once('closed', () => {
-        for (const other of BrowserWindow.getAllWindows()) other.close()
-      })
-      win.close()
+      void closeFolders().then(() => app.quit())
       return
     }
     cleanUp()
@@ -257,20 +208,15 @@ void app.whenReady().then(async () => {
 })
 
 /** Saves the window's normal bounds 500 ms after the last move or resize, and at once on close. */
-function keepWindowBounds(
-  win: BrowserWindow,
-  folder: () => string | null | undefined,
-  userData: string,
-): void {
+function keepWindowBounds(win: BrowserWindow, userData: string): void {
   let timer: NodeJS.Timeout | undefined
   const save = (): void => {
     clearTimeout(timer)
     timer = undefined
-    const open = folder()
-    if (!open || win.isDestroyed()) return
+    if (win.isDestroyed()) return
     const bounds: WindowBounds = { ...win.getNormalBounds(), maximized: win.isMaximized() }
     try {
-      writeLayout(layoutFile(userData, open), open, { window: bounds })
+      writeFoldersFile(foldersFile(userData), { window: bounds })
     } catch (err) {
       console.warn('Blueprint could not save the window bounds:', err)
     }
@@ -282,13 +228,4 @@ function keepWindowBounds(
   win.on('move', later)
   win.on('resize', later)
   win.on('close', save)
-}
-
-function isWebUrl(url: string): boolean {
-  try {
-    const { protocol: scheme } = new URL(url)
-    return scheme === 'https:' || scheme === 'http:'
-  } catch {
-    return false
-  }
 }
