@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import {
   chmodSync,
@@ -464,5 +464,36 @@ describe('createReviewDir', () => {
     review.remove()
     expect(() => review.remove()).not.toThrow()
     expect(existsSync(review.dir)).toBe(false)
+  })
+
+  it('a Git still writing into the dir does not make its removal throw', async () => {
+    const base = temp('bp-user-')
+    const review = createReviewDir(base)
+    // Enough files that the removal takes a while.
+    for (let i = 0; i < 2000; i++) writeFileSync(join(review.dir, `f${i}`), '')
+    // Like a snapshot's git at quit: each temp file it makes recreates the folders that lead to it.
+    const writer = spawn(
+      process.execPath,
+      [
+        '-e',
+        `const fs = require('node:fs'), path = require('node:path')
+         const pack = path.join(process.argv[1], 'objects', 'pack'), end = Date.now() + 300
+         for (let i = 0; Date.now() < end; i++) {
+           fs.mkdirSync(pack, { recursive: true })
+           fs.writeFileSync(path.join(pack, 'tmp_' + i), '')
+           if (i === 0) process.stdout.write('writing')
+         }`,
+        review.dir,
+      ],
+      { stdio: ['ignore', 'pipe', 'inherit'] },
+    )
+    const exited = new Promise((resolve) => writer.once('exit', resolve))
+    await new Promise((resolve) => writer.stdout.once('data', resolve))
+    try {
+      // A dir the git leaves is cleared at the next start, as the test above shows.
+      expect(() => review.remove()).not.toThrow()
+    } finally {
+      await exited
+    }
   })
 })

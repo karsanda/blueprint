@@ -439,5 +439,14 @@ export function createReviewDir(base: string): { dir: string; remove(): void } {
   }
   const dir = mkdtempSync(join(base, `review-${process.pid}-`))
   chmodSync(dir, 0o700)
-  return { dir, remove: () => rmSync(dir, { recursive: true, force: true }) }
+  const remove = (): void => {
+    // A snapshot's git may still run at quit, and each temp file it makes recreates the folders that lead to
+    // it. Each try removes what it made since the last one. A dir left after the last try goes at the next start.
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 20 })
+    } catch (error) {
+      console.warn('Review could not remove its folder; the next start clears it:', error)
+    }
+  }
+  return { dir, remove }
 }
