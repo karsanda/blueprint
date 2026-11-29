@@ -23,6 +23,7 @@ test("Claude Code gets Blueprint's hooks in a private settings file, removed on 
     'PostToolUse',
     'PostToolUseFailure',
     'PreToolUse',
+    'SessionEnd',
     'Stop',
     'UserPromptSubmit',
   ])

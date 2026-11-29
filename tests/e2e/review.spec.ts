@@ -1,5 +1,16 @@
-import { appendFileSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import {
+  appendFileSync,
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import type { ReviewState } from '../../src/shared/api'
 import { dropTab, gitFolder, lastReview, launch, probeText, readLog, typeInto, watchReview } from './launch'
@@ -29,6 +40,14 @@ test("a file Claude's shell command makes is Claude's", async () => {
   await watchReview(page)
   await typeInto(page, 'claude-1', 'pb')
   await expect.poll(async () => paths(await lastReview(page))).toEqual([['bash-made.txt', true]])
+})
+
+test("a file Claude makes through another program's tool is Claude's", async () => {
+  const { page } = await launch({ folder: gitFolder() })
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  await watchReview(page)
+  await typeInto(page, 'claude-1', 'pm')
+  await expect.poll(async () => paths(await lastReview(page))).toEqual([['mcp-made.txt', true]])
 })
 
 test("Claude Code's own message does not start a new turn", async () => {
@@ -176,7 +195,7 @@ test('This session survives /clear', async () => {
   // The fake clears only after the posts typed before it, as Claude Code would.
   await expect
     .poll(() => readLog(log, 'claude.hooks'))
-    .toBe('UserPromptSubmit 204\nPostToolUse 204\nStop 204\nclear\n')
+    .toBe('UserPromptSubmit 204\nPostToolUse 204\nStop 204\nSessionEnd 204\nclear\n')
   await typeInto(page, 'claude-1', 'pw')
   await page.getByRole('button', { name: 'This session' }).click()
   await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt', 'claude-2.txt'])
@@ -307,4 +326,31 @@ test('This session keeps its Changes across a reopen', async () => {
   } finally {
     await second.app.close()
   }
+})
+
+test("with Git reading the Folder slowly, Changes says Claude's first changes may be missing", async () => {
+  test.setTimeout(60_000)
+  // A git whose add, while the flag file exists, ends 9 seconds after it read the Folder: past the 8-second hold.
+  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim()
+  const dir = mkdtempSync(join(tmpdir(), 'blueprint-e2e-slow-git-'))
+  const slow = join(dir, 'slow')
+  writeFileSync(
+    join(dir, 'git'),
+    `#!/bin/sh\n${realGit} "$@"\ns=$?\nif [ "$1" = add ] && [ -e '${slow}' ]; then sleep 9; fi\nexit $s\n`,
+  )
+  chmodSync(join(dir, 'git'), 0o755)
+  const fixtures = join(__dirname, 'fixtures', 'bin')
+  const { app, page } = await launch({
+    folder: gitFolder(),
+    env: { PATH: [dir, fixtures, process.env['PATH'] ?? ''].join(delimiter) },
+  })
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  await expect(page.locator('[data-tab="changes"]')).toContainText('No prompt yet')
+  writeFileSync(slow, '')
+  await typeInto(page, 'claude-1', 'p')
+  await expect(page.locator('[data-tab="changes"] [role="note"]')).toHaveText(
+    "Git read this Folder slowly, so Claude's first changes in this turn may be missing.",
+    { timeout: 20_000 },
+  )
+  await app.close()
 })

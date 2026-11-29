@@ -43,6 +43,11 @@ export function ChangesPanel({ api, containerApi }: IDockviewPanelProps) {
           </button>
         ))}
       </div>
+      {state.kind === 'changes' && state.note && (
+        <p className="bp-changes-note" role="note">
+          {state.note}
+        </p>
+      )}
       {state.kind !== 'changes' ? (
         <p className="bp-changes-note">{state.message}</p>
       ) : state.changes.length === 0 ? (

@@ -37,6 +37,10 @@ export class TerminalSession {
   private host: HTMLElement | null = null
   private frame = 0
   private readonly offs: (() => void)[] = []
+  private webgl: WebglAddon | undefined
+  /** Set once WebGL2 turned out to be missing, so showing the tab again does not try it once more. */
+  private noWebgl = false
+  private visible = true
   /** The saved conversation the first start asks to continue; restarts never do. */
   private resume: SavedConversation | undefined
   /** Whether the screen shows a question Claude Code asks before any hook can fire. */
@@ -190,15 +194,38 @@ export class TerminalSession {
     staging.remove()
   }
 
+  /**
+   * Keeps a WebGL renderer only while the tab shows. Chromium allows about 16 WebGL contexts per renderer
+   * process, which pop-out windows share; past that, the oldest lose theirs. A hidden terminal draws with
+   * xterm's DOM renderer, which costs little while it is out of sight.
+   */
+  setVisible(visible: boolean): void {
+    this.visible = visible
+    if (!this.opened || this.disposed) return
+    if (visible) this.loadWebgl()
+    else this.dropWebgl()
+  }
+
   /** Ligatures first, so they reach WebGL's glyph cache. Without WebGL, xterm keeps its DOM renderer. */
   private loadRenderers(): void {
     this.term.loadAddon(new LigaturesAddon())
+    if (this.visible) this.loadWebgl()
+  }
+
+  private loadWebgl(): void {
+    if (this.webgl || this.noWebgl) return
     try {
       const webgl = new WebglAddon()
-      webgl.onContextLoss(() => webgl.dispose())
+      // A lost context goes back to the DOM renderer; the next time the tab shows tries WebGL again.
+      webgl.onContextLoss(() => {
+        webgl.dispose()
+        if (this.webgl === webgl) this.webgl = undefined
+      })
       this.term.loadAddon(webgl)
+      this.webgl = webgl
     } catch {
       // No WebGL2 here: the DOM renderer draws the terminal instead.
+      this.noWebgl = true
     }
   }
 
@@ -226,6 +253,11 @@ export class TerminalSession {
     if (asking === this.asking) return
     this.asking = asking
     useClaudeStatus.getState().apply(this.tabId, { kind: asking ? 'asks' : 'stop' })
+  }
+
+  private dropWebgl(): void {
+    this.webgl?.dispose()
+    this.webgl = undefined
   }
 
   private scheduleFit(): void {

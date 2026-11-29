@@ -154,18 +154,33 @@ const hookKeys = {
     asking = false
     process.stdout.write('\x1b[2J\x1b[Hclaude ready\r\n')
   },
+  // Claude makes a file through another program's tool, an MCP server's: Blueprint hears it before and after.
+  m: () =>
+    later(async () => {
+      const id = `m${++shellCalls}`
+      const tool = {
+        tool_name: 'mcp__files__write_file',
+        tool_use_id: id,
+        tool_input: { path: 'mcp-made.txt' },
+      }
+      await postNow('PreToolUse', tool)
+      writeFileSync(resolve('mcp-made.txt'), "made by another program's tool\n")
+      await postNow('PostToolUse', tool)
+    }),
   // Claude Code's own message, as when a background command ends.
   g: () =>
     post('UserPromptSubmit', { prompt: '<task-notification>\n<task-id>b1</task-id>\n</task-notification>' }),
-  // Stands in for /clear: Claude Code gives the conversation a new session id and a new transcript.
-  // It waits behind earlier posts, so they still carry the old session.
-  c: () =>
+  // Stands in for /clear: Claude Code ends the session, with reason `clear`, then gives the conversation a
+  // new session id and a new transcript. It waits behind earlier posts, so they still carry the old session.
+  c: () => {
+    post('SessionEnd', { reason: 'clear' })
     later(() => {
       sessionId = randomUUID()
       transcript = join(log, `${sessionId}.jsonl`)
       out('sessions', `${sessionId}\n`)
       out('hooks', 'clear\n')
-    }),
+    })
+  },
   x: () => appendFileSync(transcript, interrupt + '\n'),
   // Focus reporting stays off until a test asks: two tests check the exact bytes typed into the fake.
   r: () => process.stdout.write('\x1b[?1004h'),
