@@ -17,6 +17,7 @@ import { NeedsYouNotifier } from './notify'
 import { createReviewDir } from './review/git'
 import { keptReviewDir } from './review/kept'
 import { ReviewService } from './review/service'
+import { sendTo } from './send'
 import { createHookDir, hookSettings, writeHookSettings } from './status/hooks'
 import { type HookListener, startHookListener } from './status/listener'
 import { StatusRelay } from './status/relay'
@@ -140,9 +141,7 @@ void app.whenReady().then(async () => {
   // The window is created after the listener and settings file exist, so every handler is
   // there before the renderer loads.
   let win: BrowserWindow | undefined
-  const send = (channel: string, ...args: unknown[]): void => {
-    if (win && !win.webContents.isDestroyed()) win.webContents.send(channel, ...args)
-  }
+  const send = (channel: string, ...args: unknown[]): void => sendTo(win, channel, ...args)
   const relay = new StatusRelay(
     (tabId, signal) => send('status:signal', tabId, signal),
     undefined,
