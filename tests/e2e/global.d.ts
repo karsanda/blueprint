@@ -17,6 +17,8 @@ declare global {
     blueprintProbe?: TerminalProbe
     /** The DataTransfer shared by one simulated tab drag in arrange.spec.ts. */
     dragData?: DataTransfer
+    /** Where focus, keys and mouse buttons went since watchKeys ran at `startedAt` (epoch ms), and its namer. */
+    keyTrail?: { events: string[]; where: (target: EventTarget | null) => string; startedAt: number }
     /** Every review state main sent since a test called watchReview. */
     reviewStates?: ReviewState[]
     /** Calls a test's wrapper of a pop-out window's focus saw, in popout.spec.ts. */

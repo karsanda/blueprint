@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page, test } from '@playwright/test'
@@ -105,7 +113,7 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
     else env[key] = value
   }
   const record = launchLog()
-  record('launching')
+  record(`launching, at ${new Date().toISOString()}`)
   const app = await electron.launch({
     args: [
       join(root, 'out/main/index.js'),
@@ -214,6 +222,134 @@ export async function watchReview(page: Page): Promise<void> {
 
 export async function lastReview(page: Page): Promise<ReviewState | undefined> {
   return page.evaluate(() => window.reviewStates?.at(-1))
+}
+
+/**
+ * Starts a record, on `window.keyTrail`, of where focus goes and where it leaves from, where each key and
+ * mouse button lands, and when the window gains or loses focus. saveKeyTrail reads it back when a test
+ * fails (#59).
+ */
+export async function watchKeys(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- it runs in the page, so it lives in this function.
+    const where = (target: EventTarget | null): string => {
+      if (!(target instanceof Element)) {
+        if (target === window) return 'window'
+        return target === document ? 'document' : (target?.constructor.name ?? 'nothing')
+      }
+      const tag = `${target.tagName.toLowerCase()}${target.classList[0] ? `.${target.classList[0]}` : ''}`
+      const tab = target.closest('.dv-tab')
+      if (tab) return `${tag} on tab "${tab.textContent?.trim()}"`
+      const panel = target.closest('[data-tab]')?.getAttribute('data-tab')
+      return panel ? `${tag} in ${panel}` : tag
+    }
+    const events: string[] = []
+    window.keyTrail = { events, where, startedAt: Date.now() }
+    const start = performance.now()
+    const add = (line: string): void => {
+      events.push(`${(performance.now() - start).toFixed(0).padStart(6)} ms  ${line}`)
+    }
+    for (const type of ['focusin', 'keydown', 'mousedown', 'mouseup']) {
+      window.addEventListener(
+        type,
+        (e) => add(`${type} ${where(e.target)}${e instanceof KeyboardEvent ? ` key ${e.key}` : ''}`),
+        true,
+      )
+    }
+    // A blur that leads nowhere fires no focusin, only this.
+    window.addEventListener(
+      'focusout',
+      (e) => add(`focusout ${where(e.target)} to ${where(e.relatedTarget)}`),
+      true,
+    )
+    for (const type of ['focus', 'blur']) {
+      window.addEventListener(type, (e) => {
+        if (e.target === window) add(`window ${type}`)
+      })
+    }
+  })
+}
+
+/** What saveKeyTrail reads from the page; only `keyboard` and `events` when the page cannot answer. */
+interface PageNow {
+  keyboard: string
+  pageFocused?: boolean
+  activeTabs?: string[]
+  startedAt?: number
+  events: string[]
+}
+
+/** A promise's value, or `fallback`'s once it rejects or gives no answer within 3 s. */
+async function within<T>(promise: Promise<T>, fallback: (why: string) => T): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<T>((settle) => {
+    timer = setTimeout(() => settle(fallback('no answer in 3 s')), 3000)
+  })
+  try {
+    return await Promise.race([promise.catch((e: unknown) => fallback(String(e))), late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Prints, and saves as `key-trail.txt` in the test's output folder, what tells where a failed test's keys
+ * went: the record since watchKeys, where the keyboard is now, which windows have focus, and what each
+ * fake program received (#59).
+ */
+export async function saveKeyTrail(run: Launched): Promise<void> {
+  const now = await within<PageNow>(
+    run.page.evaluate(() => ({
+      keyboard: window.keyTrail?.where(document.activeElement) ?? 'not watched',
+      pageFocused: document.hasFocus(),
+      activeTabs: [...document.querySelectorAll('.dv-groupview')].map(
+        (g) => g.querySelector('.dv-active-tab')?.textContent?.trim() ?? '(none)',
+      ),
+      startedAt: window.keyTrail?.startedAt,
+      events: window.keyTrail?.events ?? [],
+    })),
+    (why) => ({ keyboard: `page unreadable: ${why}`, events: [] }),
+  )
+  const windows = await within(
+    run.app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().map((w) => {
+        // Some tests replace a window's isFocused with a stub; the prototype's still asks the window.
+        const focused = BrowserWindow.prototype.isFocused.call(w)
+        const stubbed = Object.hasOwn(w, 'isFocused') ? ' (isFocused stubbed)' : ''
+        return `${w.id} "${w.getTitle()}"${focused ? ' focused' : ''}${stubbed}${w.isVisible() ? ' visible' : ''}`
+      }),
+    ),
+    (why) => [`app unreadable: ${why}`],
+  )
+  // Every fake that started writes <name>.start; one that received nothing has no <name>.input.
+  const inputs = readdirSync(run.log)
+    .filter((f) => f.endsWith('.start'))
+    .map((f) => f.slice(0, -'.start'.length))
+    .toSorted()
+    .map((name) => {
+      const input = readLog(run.log, `${name}.input`)
+      return `  ${name}: ${input ? JSON.stringify(input) : 'nothing'}`
+    })
+  // Wall-clock time, to line the trail up with the launch's app-<n>.log, whose first line has it too.
+  const at = now.startedAt === undefined ? '' : `, at ${new Date(now.startedAt).toISOString()}`
+  const text = [
+    'Key trail (#59)',
+    '',
+    'Now:',
+    `  keyboard: ${now.keyboard}`,
+    `  page has focus: ${now.pageFocused ?? 'unknown'}`,
+    `  active tabs: ${now.activeTabs?.join(' | ') ?? 'unknown'}`,
+    `  windows: ${windows.join('; ')}`,
+    '',
+    `Since the test started watching${at}:`,
+    ...now.events.map((e) => `  ${e}`),
+    '',
+    'What each fake program received:',
+    ...(inputs.length ? inputs : ['  no fake program started']),
+    '',
+  ].join('\n')
+  writeFileSync(test.info().outputPath('key-trail.txt'), text)
+  console.log(text)
 }
 
 /**
