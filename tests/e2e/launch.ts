@@ -300,11 +300,18 @@ async function watchKeys(page: Page): Promise<void> {
   })
 }
 
+/** In the page: each pane's active tab, `*` marking the active pane. */
+function panesNow(): string[] {
+  return [...document.querySelectorAll('.dv-groupview')].map(
+    (g) =>
+      `${g.classList.contains('dv-active-group') ? '*' : ''}${g.querySelector('.dv-active-tab')?.textContent?.trim() ?? '(none)'}`,
+  )
+}
+
 /** What saveKeyTrail reads from the page; only `keyboard` and `events` when the page cannot answer. */
 interface PageNow {
   keyboard: string
   pageFocused?: boolean
-  activeTabs?: string[]
   startedAt?: number
   events: string[]
 }
@@ -339,13 +346,22 @@ async function saveKeyTrail(run: Launched, n: number): Promise<void> {
       : run.page.evaluate(() => ({
           keyboard: window.keyTrail?.where(document.activeElement) ?? 'not watched',
           pageFocused: document.hasFocus(),
-          activeTabs: [...document.querySelectorAll('.dv-groupview')].map(
-            (g) => g.querySelector('.dv-active-tab')?.textContent?.trim() ?? '(none)',
-          ),
           startedAt: window.keyTrail?.startedAt,
           events: window.keyTrail?.events ?? [],
         })),
     (why) => ({ keyboard: `page unreadable: ${why}`, events: [] }),
+  )
+  // dockview marks the pane with the keyboard dv-active-group, in whichever window it is.
+  const panesOf = (p: Page): Promise<string[]> =>
+    p.isClosed()
+      ? Promise.resolve(['unknown'])
+      : within(p.evaluate(panesNow), (why) => [`unreadable: ${why}`])
+  const panes = await panesOf(run.page)
+  const popouts = await Promise.all(
+    run.app
+      .windows()
+      .filter((p) => p !== run.page)
+      .map(panesOf),
   )
   const windows = await within(
     run.app.evaluate(({ BrowserWindow }) =>
@@ -375,7 +391,8 @@ async function saveKeyTrail(run: Launched, n: number): Promise<void> {
     'Now:',
     `  keyboard: ${now.keyboard}`,
     `  page has focus: ${now.pageFocused ?? 'unknown'}`,
-    `  active tabs: ${now.activeTabs?.join(' | ') ?? 'unknown'}`,
+    `  active tab of each pane, * for the active pane: ${panes.join(' | ')}`,
+    ...popouts.map((p, i) => `  in pop-out window ${i + 1}: ${p.join(' | ')}`),
     `  windows: ${windows.join('; ')}`,
     '',
     `Since the launch${at}:`,
