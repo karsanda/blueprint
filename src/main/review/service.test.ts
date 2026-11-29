@@ -25,8 +25,12 @@ function temp(prefix: string): string {
   dirs.push(dir)
   return dir
 }
-afterEach(() => {
-  for (const s of services.splice(0)) s.close()
+afterEach(async () => {
+  for (const s of services.splice(0)) {
+    s.close()
+    // A snapshot returns before its copy into the store ends: the store's folder goes only after that.
+    await s.idle()
+  }
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
