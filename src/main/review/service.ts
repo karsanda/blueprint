@@ -107,6 +107,8 @@ export class ReviewService {
   private lastSent: string | undefined
   /** Whether a refresh asked for while a snapshot ran still waits for it to finish. */
   private refreshQueued = false
+  /** The refresh that took the latest snapshot, until it sends its state. */
+  private refreshing: Promise<void> | undefined
   /** Starts whose hold ran out before their session base existed. */
   private readonly lateStarts = new Set<string>()
   private generation = 0
@@ -434,11 +436,24 @@ export class ReviewService {
     }
     // While another snapshot runs, the latest tree is a little old, but the range may have changed.
     const busy = this.store?.busy ?? false
-    if (busy && !force) {
+    // A refresh that starts drops the state an earlier one still builds. Refreshes that come faster than a slow
+    // Folder lists its Changes would then never show one, so they wait for the refresh before them.
+    if ((busy || this.refreshing) && !force) {
       this.refreshWhenIdle()
       return
     }
     const generation = busy ? this.generation : ++this.generation
+    const run = this.refreshNow(busy, generation, force)
+    if (busy) return run
+    this.refreshing = run
+    const done = (): void => {
+      if (this.refreshing === run) this.refreshing = undefined
+    }
+    run.then(done, done)
+    return run
+  }
+
+  private async refreshNow(busy: boolean, generation: number, force: boolean): Promise<void> {
     let state: ReviewState
     try {
       if (this.store && !busy) await this.snapshot(this.store)
@@ -595,13 +610,17 @@ export class ReviewService {
     this.send(state)
   }
 
-  /** Refreshes once the snapshots running now are done, however many refreshes asked for it meanwhile. */
+  /**
+   * Refreshes once the snapshots running now and the refresh before are done, however many refreshes asked
+   * for it meanwhile.
+   */
   private refreshWhenIdle(): void {
+    if (this.refreshQueued) return
     const store = this.store
-    if (!store || this.refreshQueued) return
     this.refreshQueued = true
     this.background(async () => {
-      await store.idle()
+      await store?.idle()
+      await this.refreshing
       this.refreshQueued = false
       await this.refresh()
     })

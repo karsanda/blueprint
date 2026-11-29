@@ -54,6 +54,7 @@ function makeRepo(): string {
 
 /** How long an `add` of the slow fake git sleeps after it ran. Longer than WAIT_MS, far under KILL_MS. */
 const SLOW_MS = 800
+const SLOW_DIFF_MS = 300
 const WAIT_MS = 200
 const KILL_MS = 5000
 
@@ -67,6 +68,8 @@ interface FakeGit {
   set(switches: {
     hangs?: number
     slow?: boolean
+    /** Each `git diff`, which builds the list, takes SLOW_DIFF_MS longer. */
+    slowDiff?: boolean
     hangOpen?: boolean
     lateWrite?: { from: string; to: string }
   }): void
@@ -91,6 +94,7 @@ function fakeGit(): FakeGit {
       '  if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$d/hangs"; exec sleep 5; fi',
       `  if [ -e "$d/slow" ]; then git "$@"; s=$?; sleep ${SLOW_MS / 1000}; exit $s; fi`,
       'fi',
+      `if [ "$1" = diff ] && [ -e "$d/slow-diff" ]; then sleep ${SLOW_DIFF_MS / 1000}; fi`,
       'exec git "$@"',
       '',
     ].join('\n'),
@@ -102,10 +106,11 @@ function fakeGit(): FakeGit {
   }
   return {
     git: program,
-    set({ hangs, slow, hangOpen, lateWrite }) {
+    set({ hangs, slow, slowDiff, hangOpen, lateWrite }) {
       if (lateWrite) writeFileSync(join(dir, 'late-write'), `${lateWrite.from}\n${lateWrite.to}\n`)
       if (hangs !== undefined) writeFileSync(join(dir, 'hangs'), String(hangs))
       if (slow !== undefined) flag('slow', slow)
+      if (slowDiff !== undefined) flag('slow-diff', slowDiff)
       if (hangOpen !== undefined) flag('hang-open', hangOpen)
     },
   }
@@ -569,6 +574,25 @@ describe('ReviewService', () => {
       () => expect(r.last()).toMatchObject({ kind: 'changes', changes: [{ path: 'late.txt' }] }),
       { timeout: 3000 },
     )
+  })
+
+  it('refreshes asked for faster than a slow Folder lists its Changes still show the list', async () => {
+    const fake = fakeGit()
+    const r = await rig({ git: fake.git, waitMs: WAIT_MS, timeoutMs: KILL_MS })
+    await r.svc.hook(KEY, prompt())
+    expect(await r.listed('turn', [])).toEqual([])
+    fake.set({ slowDiff: true })
+    r.write('p.txt')
+    // Like a poll on a Folder that Git reads slower than the poll comes.
+    const asking = setInterval(() => void r.svc.refresh(), 50)
+    try {
+      await vi.waitFor(
+        () => expect(r.last()).toMatchObject({ kind: 'changes', changes: [{ path: 'p.txt' }] }),
+        { timeout: 3000 },
+      )
+    } finally {
+      clearInterval(asking)
+    }
   })
 
   it('polls only while the Changes pane is visible', async () => {
