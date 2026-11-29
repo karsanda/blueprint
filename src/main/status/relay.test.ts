@@ -5,7 +5,7 @@ import { StatusRelay } from './relay'
 function setup() {
   const sent: [string, StatusSignal][] = []
   const calls: string[] = []
-  const conversations: [string, SavedConversation][] = []
+  const conversations: [string, SavedConversation | null][] = []
   const hook = { onInterrupt: (_sessionId: string): void => undefined }
   const relay = new StatusRelay(
     (tabId, signal) => sent.push([tabId, signal]),
@@ -136,6 +136,25 @@ describe('StatusRelay', () => {
       relay.hook('k', prompt('s1', '/t/s1.jsonl'))
       relay.hook('k', prompt('s2', '/t/s2.jsonl'))
       expect(conversations[1]).toEqual(['claude-1', { sessionId: 's2', transcript: '/t/s2.jsonl' }])
+    })
+
+    it('/clear forgets the conversation until the next prompt, and stops following its transcript', () => {
+      const { relay, conversations, calls } = setup()
+      relay.register('claude-1', 'k')
+      relay.hook('k', prompt('s1', '/t/s1.jsonl'))
+      relay.hook('k', { hook_event_name: 'SessionEnd', session_id: 's1', reason: 'clear' })
+      expect(conversations[1]).toEqual(['claude-1', null])
+      expect(calls).toContain('unfollow s1')
+      relay.hook('k', prompt('s2', '/t/s2.jsonl'))
+      expect(conversations[2]).toEqual(['claude-1', { sessionId: 's2', transcript: '/t/s2.jsonl' }])
+    })
+
+    it('a session that ends for another reason keeps its conversation', () => {
+      const { relay, conversations } = setup()
+      relay.register('claude-1', 'k')
+      relay.hook('k', prompt('s1', '/t/s1.jsonl'))
+      relay.hook('k', { hook_event_name: 'SessionEnd', session_id: 's1', reason: 'prompt_input_exit' })
+      expect(conversations).toHaveLength(1)
     })
 
     it('a prompt with no transcript reports nothing', () => {

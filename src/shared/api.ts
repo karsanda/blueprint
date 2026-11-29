@@ -95,7 +95,8 @@ export interface Overlap {
 export type ReviewState =
   | { kind: 'no-git'; message: string }
   | { kind: 'waiting'; message: string }
-  | { kind: 'changes'; range: ReviewRange; changes: Change[] }
+  /** `note` says why the list may be short, as when Claude went on before its base was read. */
+  | { kind: 'changes'; range: ReviewRange; changes: Change[]; note?: string }
 export type FileDiff =
   | { kind: 'text'; patch: string; byClaude: boolean }
   | { kind: 'binary' }
