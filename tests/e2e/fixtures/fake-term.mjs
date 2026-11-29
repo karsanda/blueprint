@@ -139,6 +139,19 @@ const hookKeys = {
       writeFileSync(resolve('bash-made.txt'), 'made by a shell command\n')
       await postNow('PostToolUse', { tool_name: 'Bash', tool_use_id: id, tool_input: input })
     }),
+  // Claude makes a file through another program's tool, an MCP server's: Blueprint hears it before and after.
+  m: () =>
+    later(async () => {
+      const id = `m${++shellCalls}`
+      const tool = {
+        tool_name: 'mcp__files__write_file',
+        tool_use_id: id,
+        tool_input: { path: 'mcp-made.txt' },
+      }
+      await postNow('PreToolUse', tool)
+      writeFileSync(resolve('mcp-made.txt'), "made by another program's tool\n")
+      await postNow('PostToolUse', tool)
+    }),
   // Claude Code's own message, as when a background command ends.
   g: () =>
     post('UserPromptSubmit', { prompt: '<task-notification>\n<task-id>b1</task-id>\n</task-notification>' }),

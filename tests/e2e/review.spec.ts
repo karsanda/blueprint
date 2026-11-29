@@ -31,6 +31,14 @@ test("a file Claude's shell command makes is Claude's", async () => {
   await expect.poll(async () => paths(await lastReview(page))).toEqual([['bash-made.txt', true]])
 })
 
+test("a file Claude makes through another program's tool is Claude's", async () => {
+  const { page } = await launch({ folder: gitFolder() })
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  await watchReview(page)
+  await typeInto(page, 'claude-1', 'pm')
+  await expect.poll(async () => paths(await lastReview(page))).toEqual([['mcp-made.txt', true]])
+})
+
 test("Claude Code's own message does not start a new turn", async () => {
   const { page, log } = await launch({ folder: gitFolder() })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')

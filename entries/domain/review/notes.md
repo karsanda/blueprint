@@ -54,8 +54,8 @@ git write-tree
 | --- | --- | --- |
 | Blueprint starts Claude, before the process runs | session base | This session |
 | `UserPromptSubmit` from the Developer, before replying | turn base | This turn |
-| `PreToolUse` for `Bash`, before replying | before the command | who made a Change |
-| `PostToolUse` or `PostToolUseFailure` for `Bash` | after the command | who made a Change, refresh |
+| `PreToolUse` for `Bash` or an MCP tool, before replying | before the command | who made a Change |
+| `PostToolUse` or `PostToolUseFailure` for `Bash` or an MCP tool | after the command | who made a Change, refresh |
 | Any other `PostToolUse`, `Stop`, any Blueprint window coming to the front, and every 2 seconds while the Changes pane is visible | now | refresh |
 
 - The status signal goes out when the hook arrives. Only the reply waits for the snapshot.
@@ -93,7 +93,7 @@ A Change is made by every Claude session that touched its path in the chosen ran
 Claude touched a path when:
 
 - a `PostToolUse` for `Write`, `Edit` or `NotebookEdit` named it (`tool_input.file_path`, or `tool_input.notebook_path`). The path is absolute; Blueprint makes it relative to the Folder. Claude Code runs in the Folder's real path, so for a Folder opened through a symlink the path is under the real path. Blueprint matches it against the Folder as given and its real path, and by the file's own real path when the file exists.
-- it differs between the snapshots before and after one of Claude's `Bash` commands. The two hooks share a `tool_use_id`, and the after snapshot comes from `PostToolUse` or, when the command fails, `PostToolUseFailure`.
+- it differs between the snapshots before and after one of Claude's `Bash` commands, or one of its calls to another program's tool, which Claude Code names `mcp__<server>__<tool>` ([#21](https://github.com/karsanda/blueprint/issues/21)). The two hooks share a `tool_use_id`, and the after snapshot comes from `PostToolUse` or, when the command fails, `PostToolUseFailure`. Both hooks match `Bash|mcp__.*`.
 
 A subagent's tool hooks reach the same start key, so its edits count as the session's.
 
@@ -106,11 +106,10 @@ Two sessions overlap when both touched the same path since each of them started.
 Known gaps, also listed in the use case:
 
 - `Bash` with `run_in_background` fires `PostToolUse` when the command starts. Its later changes count as outside Claude.
-- A Developer edit made while a Claude `Bash` command runs counts as Claude's. So does one made while its permission prompt waits: the prompt falls between `PreToolUse` and `PostToolUse`.
+- A Developer edit made while a Claude `Bash` command or MCP tool runs counts as Claude's. So does one made while its permission prompt waits: the prompt falls between `PreToolUse` and `PostToolUse`. Blueprint cannot tell which program wrote a file without the Operating system's tracing rights ([#19](https://github.com/karsanda/blueprint/issues/19)).
 - A file that both Claude and the Developer changed counts as Claude's.
-- While one session runs a `Bash` command, another session's edits in that time count as the first session's too.
+- While one session runs a `Bash` command or MCP tool, another session's edits in that time count as the first session's too.
 - An overlap mark stays until one of the two sessions closes or restarts.
-- MCP tools are not in the `PreToolUse` and `PostToolUse` handling. Files they change count as outside Claude.
 - Files stored with Git LFS are not listed. Snapshots leave them out.
 
 One more gap, too fine for the use case:

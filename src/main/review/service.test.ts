@@ -240,6 +240,26 @@ describe('ReviewService', () => {
     expect(await r.listed('turn', [['h.txt', ['claude-1']]])).toEqual([['h.txt', ['claude-1']]])
   })
 
+  it("a file another program's tool changes is Claude's", async () => {
+    const r = await rig()
+    await r.svc.hook(KEY, prompt())
+    const mcp = { tool_name: 'mcp__files__write_file', tool_use_id: 'm1', session_id: 's1' }
+    await r.svc.hook(KEY, { hook_event_name: 'PreToolUse', ...mcp })
+    r.write('m.txt')
+    await r.svc.hook(KEY, { hook_event_name: 'PostToolUse', ...mcp })
+    expect(await r.listed('turn', [['m.txt', ['claude-1']]])).toEqual([['m.txt', ['claude-1']]])
+  })
+
+  it("a file another program's failing tool changes is Claude's", async () => {
+    const r = await rig()
+    await r.svc.hook(KEY, prompt())
+    const mcp = { tool_name: 'mcp__files__write_file', tool_use_id: 'm2', session_id: 's1' }
+    await r.svc.hook(KEY, { hook_event_name: 'PreToolUse', ...mcp })
+    r.write('n.txt')
+    await r.svc.hook(KEY, { hook_event_name: 'PostToolUseFailure', ...mcp })
+    expect(await r.listed('turn', [['n.txt', ['claude-1']]])).toEqual([['n.txt', ['claude-1']]])
+  })
+
   it("a subagent's edit is Claude's", async () => {
     const r = await rig()
     await r.svc.hook(KEY, prompt())
