@@ -2,6 +2,8 @@ import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useState } from 'react'
 import type { Change, ReviewRange } from '../../../shared/api'
 import { useShallow } from 'zustand/react/shallow'
+import { type Arrangement, arrangementFor, DEFAULT_LIST_SIZE } from './arrangement'
+import { Difference } from './Difference'
 import { useReview } from './store'
 
 const RANGES: { range: ReviewRange; label: string }[] = [
@@ -10,12 +12,14 @@ const RANGES: { range: ReviewRange; label: string }[] = [
 ]
 const LETTER = { added: 'A', modified: 'M', deleted: 'D' } as const
 
-export function ChangesPanel({ api, containerApi }: IDockviewPanelProps) {
+/** The Changes pane: the list of Changes, and the difference of the picked one beside or below it. */
+export function ChangesPanel({ api }: IDockviewPanelProps) {
   const state = useReview((s) => s.state)
   const range = useReview((s) => s.range)
   const shownTab = useReview((s) => s.shownTab)
   const shownName = useReview((s) => (s.shownTab === null ? '' : (s.names[s.shownTab] ?? s.shownTab)))
   const visible = useVisible(api)
+  const arrangement = useArrangement(api)
   useEffect(() => {
     window.blueprint.setReviewView({ range, visible, tabId: shownTab })
   }, [range, visible, shownTab])
@@ -29,45 +33,57 @@ export function ChangesPanel({ api, containerApi }: IDockviewPanelProps) {
   )
 
   return (
-    <div className="bp-changes" data-tab="changes">
-      <div className="bp-changes-head">
-        <span className="bp-changes-session">{shownName}</span>
-        {RANGES.map((r) => (
-          <button
-            key={r.range}
-            type="button"
-            aria-pressed={range === r.range}
-            onClick={() => useReview.getState().setRange(r.range)}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
-      {state.kind === 'changes' && state.note && (
-        <p className="bp-changes-note" role="note">
-          {state.note}
-        </p>
-      )}
-      {state.kind !== 'changes' ? (
-        <p className="bp-changes-note">{state.message}</p>
-      ) : state.changes.length === 0 ? (
-        <p className="bp-changes-note">No changes yet.</p>
-      ) : (
-        <ul className="bp-changes-list">
-          {state.changes.map((c) => (
-            <ChangeRow
-              key={c.path}
-              change={c}
-              onPick={() => {
-                useReview.getState().pick(c.path)
-                containerApi.getPanel('difference')?.api.setActive()
-              }}
-            />
+    <div className="bp-changes" data-tab="changes" data-arrangement={arrangement}>
+      <div
+        className="bp-review-part"
+        data-part="list"
+        style={{ flexBasis: `${DEFAULT_LIST_SIZE[arrangement]}%` }}
+      >
+        <div className="bp-changes-head">
+          <span className="bp-changes-session">{shownName}</span>
+          {RANGES.map((r) => (
+            <button
+              key={r.range}
+              type="button"
+              aria-pressed={range === r.range}
+              onClick={() => useReview.getState().setRange(r.range)}
+            >
+              {r.label}
+            </button>
           ))}
-        </ul>
-      )}
+        </div>
+        {state.kind === 'changes' && state.note && (
+          <p className="bp-changes-note" role="note">
+            {state.note}
+          </p>
+        )}
+        {state.kind !== 'changes' ? (
+          <p className="bp-changes-note">{state.message}</p>
+        ) : state.changes.length === 0 ? (
+          <p className="bp-changes-note">No changes yet.</p>
+        ) : (
+          <ul className="bp-changes-list">
+            {state.changes.map((c) => (
+              <ChangeRow key={c.path} change={c} onPick={() => useReview.getState().pick(c.path)} />
+            ))}
+          </ul>
+        )}
+      </div>
+      <Difference />
     </div>
   )
+}
+
+/** Beside or above, by the width dockview gives the pane; a pane with no width keeps what it has. */
+function useArrangement(api: IDockviewPanelProps['api']): Arrangement {
+  const [arrangement, setArrangement] = useState<Arrangement>(() => arrangementFor(api.width, 'above'))
+  useEffect(() => {
+    const sub = api.onDidDimensionsChange(({ width }) =>
+      setArrangement((current) => arrangementFor(width, current)),
+    )
+    return () => sub.dispose()
+  }, [api])
+  return arrangement
 }
 
 function ChangeRow({ change: c, onPick }: { change: Change; onPick: () => void }) {

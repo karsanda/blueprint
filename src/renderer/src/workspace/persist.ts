@@ -1,4 +1,5 @@
 import type { DockviewApi, SerializedDockview } from 'dockview-react'
+import { mergeReview } from './mergeReview'
 import { isClaudeTab, tabKind } from './sessions'
 
 const SAVE_DELAY_MS = 500
@@ -7,13 +8,12 @@ function isSerialized(value: unknown): value is SerializedDockview {
   return typeof value === 'object' && value !== null && 'grid' in value && 'panels' in value
 }
 
-/** What each review panel must be: a saved layout whose panel of that id is something else is foreign. */
+/** What the Changes panel must be: a saved layout whose panel of that id is something else is foreign. */
 const EXPECTED: Record<string, { component: string; kind?: string }> = {
   changes: { component: 'changes' },
-  difference: { component: 'difference' },
 }
 
-/** What a panel must be: a review panel, or a terminal of the kind its id names (`claude-<n>`, `shell-<n>`). */
+/** What a panel must be: the Changes panel, or a terminal of the kind its id names (`claude-<n>`, `shell-<n>`). */
 function wanted(id: string): { component: string; kind?: string } | undefined {
   const kind = tabKind(id)
   return kind ? { component: 'terminal', kind } : EXPECTED[id]
@@ -29,14 +29,14 @@ function isExpected(api: DockviewApi, id: string): boolean {
 }
 
 /**
- * Loads a saved layout. Gives `false`, with the dock cleared, when the JSON doesn't load, lacks
- * a Claude tab, or holds a panel that isn't a review pane, a Claude session or a shell; the caller then
- * adds the default panes.
+ * Loads a saved layout. A layout saved with Changes and Difference apart loads with one Changes pane in
+ * Difference's place. Gives `false`, with the dock cleared, when the JSON doesn't load, lacks a Claude tab,
+ * or holds a panel that isn't Changes, a Claude session or a shell; the caller then adds the default panes.
  */
 export function restoreLayout(api: DockviewApi, saved: unknown): boolean {
   try {
     if (!isSerialized(saved)) throw new Error('not a dockview layout')
-    api.fromJSON(saved)
+    api.fromJSON(mergeReview(saved))
   } catch {
     api.clear()
     return false

@@ -39,7 +39,7 @@ test('build step 3 screens', async () => {
   await typeInto(page, 'claude-1', 'pwe')
   const notes = page.locator('[data-tab="changes"] [data-path="notes.txt"]')
   await notes.click()
-  await expect(page.locator('[data-tab="difference"] svg.bp-cloud')).toHaveCount(1)
+  await expect(page.locator('[data-tab="changes"] [data-part="difference"] svg.bp-cloud')).toHaveCount(1)
   await page.waitForTimeout(300)
   await page.screenshot({ path: '.shots/step-3-review.png' })
   await page.getByRole('button', { name: 'This session' }).click()

@@ -14,7 +14,6 @@ import { ChangesPanel } from '../review/ChangesPanel'
 import { useShallow } from 'zustand/react/shallow'
 import { useReview } from '../review/store'
 import { installReviewFollow } from '../review/install'
-import { DifferencePanel } from '../review/DifferencePanel'
 import { StatusLight } from '../status/StatusLight'
 import { installNotifications } from '../status/notify'
 import { installTitle } from '../status/title'
@@ -34,7 +33,6 @@ const blueprintTheme: DockviewTheme = { name: 'blueprint', className: 'dockview-
 const components = {
   terminal: TerminalPanel,
   changes: ChangesPanel,
-  difference: DifferencePanel,
 }
 
 /** How many terminal tabs of `kind` are open (none for another tab), kept current as tabs come and go. */

@@ -94,7 +94,7 @@ function claudeAndShell(extra: string[] = []): object {
 }
 
 async function expectDefault(page: Page): Promise<void> {
-  await expect(page.locator('.dv-groupview')).toHaveCount(4)
+  await expect(page.locator('.dv-groupview')).toHaveCount(3)
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
 }
 
@@ -104,19 +104,19 @@ test('the layout is the same when the Developer reopens the Folder', async () =>
   const claude = groupWith(first.page, 'Claude')
   const cb = (await claude.boundingBox())!
   await dropTab(first.page, 'Shell', cb.x + cb.width / 2, cb.y + cb.height / 2)
-  await expect(first.page.locator('.dv-groupview')).toHaveCount(3)
+  await expect(first.page.locator('.dv-groupview')).toHaveCount(2)
   const changes = groupWith(first.page, 'Changes')
   const chb = (await changes.boundingBox())!
   const sash = await first.page.locator('.dv-sash').evaluateAll((els, edge) => {
     const r = els
       .map((e) => e.getBoundingClientRect())
-      .filter((b) => b.height > b.width && Math.abs(b.x - edge) < 14)
+      .filter((b) => b.height > b.width && Math.abs(b.x + b.width / 2 - edge) < 14)
     return r[0] ? { x: r[0].x + r[0].width / 2, y: r[0].y + r[0].height / 2 } : null
-  }, chb.x + chb.width)
-  if (!sash) throw new Error('no sash right of Changes')
+  }, chb.x)
+  if (!sash) throw new Error('no sash left of Changes')
   await first.page.mouse.move(sash.x, sash.y)
   await first.page.mouse.down()
-  await first.page.mouse.move(sash.x + 100, sash.y, { steps: 10 })
+  await first.page.mouse.move(sash.x - 100, sash.y, { steps: 10 })
   await first.page.mouse.up()
   const recorded = await width(changes)
   expect(recorded).toBeGreaterThan(chb.width + 50)
@@ -125,7 +125,7 @@ test('the layout is the same when the Developer reopens the Folder', async () =>
 
   const second = await launch({ folder: first.folder, home: first.home })
   try {
-    await expect(second.page.locator('.dv-groupview')).toHaveCount(3)
+    await expect(second.page.locator('.dv-groupview')).toHaveCount(2)
     expect(await tabTitles(groupWith(second.page, 'Claude'))).toEqual(['Claude', 'Shell'])
     expect(Math.abs((await width(groupWith(second.page, 'Changes'))) - recorded)).toBeLessThanOrEqual(10)
     await expect.poll(() => probeText(second.page, 'claude-1')).toContain('claude ready')
@@ -142,7 +142,7 @@ test('a Folder opened for the first time gets the default layout', async () => {
   // The middle of the Claude pane, wherever the window's size puts it.
   const claude = (await groupWith(first.page, 'Claude').boundingBox())!
   await dropTab(first.page, 'Shell', claude.x + claude.width / 2, claude.y + claude.height / 2)
-  await expect(first.page.locator('.dv-groupview')).toHaveCount(3)
+  await expect(first.page.locator('.dv-groupview')).toHaveCount(2)
   await first.page.waitForTimeout(1000)
   await first.app.close()
 
@@ -155,7 +155,7 @@ test('a Folder opened for the first time gets the default layout', async () => {
 
   const again = await launch({ folder: first.folder, home: first.home })
   try {
-    await expect(again.page.locator('.dv-groupview')).toHaveCount(3)
+    await expect(again.page.locator('.dv-groupview')).toHaveCount(2)
   } finally {
     await again.app.close()
   }
@@ -174,21 +174,20 @@ test('a broken saved layout gives the default layout', async () => {
   }
 })
 
-test('a layout saved without the review panes gets them back', async () => {
+test('a layout saved without the Changes pane gets it back', async () => {
   const { folder, home, file } = await layoutFileOf()
   writeLayoutFile(file, folder, claudeAndShell())
   const run = await launch({ folder, home })
   try {
-    await expect(run.page.locator('.dv-groupview')).toHaveCount(3)
+    await expect(run.page.locator('.dv-groupview')).toHaveCount(2)
     await expect(groupWith(run.page, 'Changes')).toHaveCount(1)
-    await expect(groupWith(run.page, 'Difference')).toHaveCount(1)
+    await expect(run.page.locator('.dv-tab', { hasText: 'Difference' })).toHaveCount(0)
     expect(await tabTitles(groupWith(run.page, 'Claude'))).toEqual(['Claude', 'Shell'])
-    const [changes, claude, difference] = await Promise.all(
-      ['Changes', 'Claude', 'Difference'].map((t) => groupWith(run.page, t).boundingBox()),
+    const [changes, claude] = await Promise.all(
+      ['Changes', 'Claude'].map((t) => groupWith(run.page, t).boundingBox()),
     )
-    expect(changes!.x + changes!.width).toBeLessThanOrEqual(claude!.x)
-    expect(difference!.x).toBeGreaterThanOrEqual(claude!.x + claude!.width)
-    // The saved active tab stays active, and the filled-in panes did not take the focus.
+    expect(changes!.x).toBeGreaterThanOrEqual(claude!.x + claude!.width)
+    // The saved active tab stays active, and the filled-in pane did not take the focus.
     await expect(groupWith(run.page, 'Claude').locator('.dv-tab.dv-active-tab')).toHaveText('Claude')
     await expect(groupWith(run.page, 'Claude')).toHaveClass(/dv-active-group/)
     await expect.poll(() => probeText(run.page, 'claude-1')).toContain('claude ready')
@@ -200,12 +199,64 @@ test('a layout saved without the review panes gets them back', async () => {
   }
 })
 
+function leaf(id: string, views: string[], size: number): object {
+  return { type: 'leaf', data: { views, activeView: views[0], id }, size }
+}
+
+function branch(size: number, data: object[]): object {
+  return { type: 'branch', data, size }
+}
+
+/** The default layout before #35: Changes on the left, Claude and Difference over the shell. */
+function twoReviewPanes(): object {
+  return {
+    grid: {
+      root: branch(800, [
+        leaf('1', ['changes'], 250),
+        branch(1030, [
+          branch(500, [leaf('2', ['claude-1'], 515), leaf('3', ['difference'], 515)]),
+          leaf('4', ['shell-1'], 300),
+        ]),
+      ]),
+      width: 1280,
+      height: 800,
+      orientation: 'HORIZONTAL',
+    },
+    panels: {
+      'claude-1': panel('claude-1', 'Claude', 'claude'),
+      'shell-1': panel('shell-1', 'Shell', 'shell'),
+      changes: { id: 'changes', contentComponent: 'changes', title: 'Changes' },
+      difference: { id: 'difference', contentComponent: 'difference', title: 'Difference' },
+    },
+    activeGroup: '2',
+  }
+}
+
+test('a layout saved with Changes and Difference apart opens as one Changes pane', async () => {
+  const { folder, home, file } = await layoutFileOf()
+  writeLayoutFile(file, folder, twoReviewPanes())
+  const run = await launch({ folder, home })
+  try {
+    await expect(run.page.locator('.dv-groupview')).toHaveCount(3)
+    await expect(run.page.locator('.dv-tab', { hasText: 'Difference' })).toHaveCount(0)
+    await expect(run.page.locator('.dv-tab', { hasText: 'Changes' })).toHaveCount(1)
+    const [changes, claude] = await Promise.all(
+      ['Changes', 'Claude'].map(async (t) => (await groupWith(run.page, t).boundingBox())!),
+    )
+    expect(changes.x).toBeGreaterThanOrEqual(claude.x + claude.width - 1)
+    expect(Math.abs(changes.y - claude.y)).toBeLessThanOrEqual(2)
+    await expect(run.page.locator('[data-tab="changes"] [data-part="difference"]')).toBeAttached()
+  } finally {
+    await run.app.close()
+  }
+})
+
 test('a saved layout with a second shell opens it again', async () => {
   const { folder, home, file } = await layoutFileOf()
   writeLayoutFile(file, folder, claudeAndShell(['shell-2']))
   const run = await launch({ folder, home })
   try {
-    await expect(run.page.locator('.dv-groupview')).toHaveCount(3)
+    await expect(run.page.locator('.dv-groupview')).toHaveCount(2)
     await expect.poll(() => probeText(run.page, 'shell-2')).toContain('fake-shell ready')
   } finally {
     await run.app.close()
@@ -252,15 +303,15 @@ test('a layout whose Changes panel is a terminal gives the default layout', asyn
 
 test('a layout change made just before closing is saved', async () => {
   const first = await launch()
-  await expect(first.page.locator('.dv-groupview')).toHaveCount(4)
+  await expect(first.page.locator('.dv-groupview')).toHaveCount(3)
   const cb = (await groupWith(first.page, 'Claude').boundingBox())!
   await dropTab(first.page, 'Shell', cb.x + cb.width / 2, cb.y + cb.height / 2)
-  await expect(first.page.locator('.dv-groupview')).toHaveCount(3)
+  await expect(first.page.locator('.dv-groupview')).toHaveCount(2)
   await first.app.close()
 
   const second = await launch({ folder: first.folder, home: first.home })
   try {
-    await expect(second.page.locator('.dv-groupview')).toHaveCount(3)
+    await expect(second.page.locator('.dv-groupview')).toHaveCount(2)
   } finally {
     await second.app.close()
   }
@@ -268,10 +319,10 @@ test('a layout change made just before closing is saved', async () => {
 
 test('a Folder closed while zoomed reopens unzoomed', async () => {
   const first = await launch()
-  await expect(first.page.locator('.dv-groupview')).toHaveCount(4)
+  await expect(first.page.locator('.dv-groupview')).toHaveCount(3)
   const cb = (await groupWith(first.page, 'Claude').boundingBox())!
   await dropTab(first.page, 'Shell', cb.x + cb.width / 2, cb.y + cb.height / 2)
-  await expect(first.page.locator('.dv-groupview')).toHaveCount(3)
+  await expect(first.page.locator('.dv-groupview')).toHaveCount(2)
   await first.page.waitForTimeout(1000)
   await groupWith(first.page, 'Claude').getByTitle('Zoom pane').click()
   await expect(first.page.getByTitle('Zoom out')).toHaveCount(1)
@@ -280,7 +331,7 @@ test('a Folder closed while zoomed reopens unzoomed', async () => {
 
   const second = await launch({ folder: first.folder, home: first.home })
   try {
-    await expect(second.page.locator('.dv-groupview')).toHaveCount(3)
+    await expect(second.page.locator('.dv-groupview')).toHaveCount(2)
     await expect(second.page.getByTitle('Zoom out')).toHaveCount(0)
     for (const g of await second.page.locator('.dv-groupview').all())
       expect(await width(g)).toBeGreaterThan(50)

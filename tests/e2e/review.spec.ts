@@ -102,7 +102,7 @@ async function readyClaude(page: Page): Promise<void> {
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
 }
 
-test('the default layout puts Changes on the left and Difference beside Claude, over the shell', async () => {
+test('the default layout puts Claude over the shell on the left, and Changes on the right at full height', async () => {
   const { page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   const group = (title: string) =>
@@ -111,20 +111,16 @@ test('the default layout puts Changes on the left and Difference beside Claude, 
     })
   const box = async (title: string) => (await group(title).boundingBox())!
   const dock = (await page.locator('.dv-dockview').first().boundingBox())!
-  const [changes, claude, difference, shell] = [
-    await box('Changes'),
-    await box('Claude'),
-    await box('Difference'),
-    await box('Shell'),
-  ]
-  expect(Math.abs(changes.x - dock.x)).toBeLessThanOrEqual(10)
+  const [changes, claude, shell] = [await box('Changes'), await box('Claude'), await box('Shell')]
+  expect(Math.abs(claude.x - dock.x)).toBeLessThanOrEqual(10)
+  expect(Math.abs(shell.x - claude.x)).toBeLessThanOrEqual(10)
+  expect(shell.y).toBeGreaterThan(claude.y + claude.height - 10)
+  expect(changes.x).toBeGreaterThanOrEqual(claude.x + claude.width - 10)
   expect(Math.abs(changes.y - dock.y)).toBeLessThanOrEqual(10)
   expect(Math.abs(changes.height - dock.height)).toBeLessThanOrEqual(10)
-  expect(Math.abs(claude.y - difference.y)).toBeLessThanOrEqual(2)
-  expect(difference.x).toBeGreaterThan(claude.x)
-  expect(shell.y).toBeGreaterThan(Math.max(claude.y + claude.height, difference.y + difference.height) - 10)
-  expect(Math.abs(shell.x - claude.x)).toBeLessThanOrEqual(10)
-  expect(Math.abs(shell.x + shell.width - (difference.x + difference.width))).toBeLessThanOrEqual(10)
+  expect(Math.abs(changes.x + changes.width - (dock.x + dock.width))).toBeLessThanOrEqual(10)
+  expect(Math.abs(changes.width - dock.width / 2)).toBeLessThanOrEqual(20)
+  await expect(page.locator('[data-tab="changes"]')).toHaveAttribute('data-arrangement', 'above')
 })
 
 test('the list shows exactly the two files Claude edits after the prompt', async () => {
@@ -237,7 +233,7 @@ test('the review stops refreshing while the Changes pane is hidden', async () =>
 })
 
 const diffRows = (page: Page, kind: 'add' | 'del') =>
-  page.locator(`[data-tab="difference"] .bp-diff-row[data-kind="${kind}"]`)
+  page.locator(`[data-tab="changes"] [data-part="difference"] .bp-diff-row[data-kind="${kind}"]`)
 const pick = (page: Page, path: string) => page.locator(`[data-tab="changes"] [data-path="${path}"]`).click()
 
 test('picking a listed file shows its added and removed lines', async () => {
@@ -247,7 +243,7 @@ test('picking a listed file shows its added and removed lines', async () => {
   await pick(page, 'notes.txt')
   await expect(diffRows(page, 'del')).toContainText('notes: first line')
   await expect(diffRows(page, 'add')).toContainText('notes: changed by Claude')
-  await expect(page.locator('[data-tab="difference"] svg.bp-cloud')).toHaveCount(1)
+  await expect(page.locator('[data-tab="changes"] [data-part="difference"] svg.bp-cloud')).toHaveCount(1)
 })
 
 test('a change outside Claude has no revision cloud', async () => {
@@ -259,7 +255,7 @@ test('a change outside Claude has no revision cloud', async () => {
   writeFileSync(join(folder, 'README.md'), '# Test Folder\n\nEdited by the Developer.\n')
   await pick(page, 'README.md')
   await expect(diffRows(page, 'add')).toContainText('Edited by the Developer.')
-  await expect(page.locator('[data-tab="difference"] svg.bp-cloud')).toHaveCount(0)
+  await expect(page.locator('[data-tab="changes"] [data-part="difference"] svg.bp-cloud')).toHaveCount(0)
 })
 
 test('the difference follows a file that changes again', async () => {
@@ -304,7 +300,7 @@ test('a new file and a deleted file show whole, and a binary file says so', asyn
   await expect(diffRows(page, 'del')).toHaveCount(3)
   writeFileSync(join(folder, 'image.bin'), Buffer.from([0, 1, 0, 2, 0, 3]))
   await pick(page, 'image.bin')
-  await expect(page.locator('[data-tab="difference"]')).toContainText('Binary file.')
+  await expect(page.locator('[data-tab="changes"] [data-part="difference"]')).toContainText('Binary file.')
 })
 
 test('This session keeps its Changes across a reopen', async () => {
