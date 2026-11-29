@@ -164,6 +164,22 @@ test('after /clear the newer conversation is the one resumed', async () => {
   }
 })
 
+test('a conversation cleared with no prompt since starts anew after reopening', async () => {
+  const first = await launch()
+  await prompt(first.page, first.log, 'claude-1', 'claude')
+  await typeInto(first.page, 'claude-1', 'c')
+  await expect.poll(() => readLog(first.log, 'claude.hooks')).toContain('SessionEnd 204')
+  await close(first)
+  const second = await relaunch(first)
+  try {
+    await expect.poll(() => probeText(second.page, 'claude-1')).toContain('claude ready')
+    expect(await startArgs(second.log, 'claude')).toContain('--session-id')
+    await expect(second.page.getByRole('status').filter({ hasText: NOTICE })).toHaveCount(0)
+  } finally {
+    await second.app.close()
+  }
+})
+
 test('a session that failed to start resumes its conversation on Restart', async () => {
   const first = await launch()
   await prompt(first.page, first.log, 'claude-1', 'claude')

@@ -44,7 +44,7 @@ Real Claude Code 2.1.330 on Haiku, in manual mode, with two sessions in a scratc
 Detail for [Talk to Claude in a pane](../../usecase/blueprint/talk_to_claude_in_a_pane.md), Slice 2.
 
 - Each Claude tab saves the conversation it continues with the tab itself: the panel parameter `conversation`, holding `{ sessionId, transcript }` from Claude Code's hooks. The layout file saves it like the tab's name. So a layout Blueprint throws away takes its conversations with it, a new `+` tab never inherits one, and a closed tab's conversation goes with the tab.
-- Main tells the renderer which conversation a tab continues. A start that resumes keeps the saved one; any other start clears it. The first `UserPromptSubmit` of a session id saves `{ session_id, transcript_path }`, so after `/clear` the tab saves the new conversation at its next prompt.
+- Main tells the renderer which conversation a tab continues. A start that resumes keeps the saved one; any other start clears it. The first `UserPromptSubmit` of a session id saves `{ session_id, transcript_path }`, so after `/clear` the tab saves the new conversation at its next prompt. `SessionEnd` with reason `clear` forgets the saved conversation at once: until the next prompt, the new conversation is empty, and reopening starts a new one instead of the one from before `/clear` ([#26](https://github.com/karsanda/blueprint/issues/26)).
 - A tab's first start in a run sends its saved conversation. Main resumes with `claude --resume <sessionId> --settings <file>` only when `sessionId` is a UUID and `transcript` is an absolute path to an existing `<sessionId>.jsonl`. Otherwise it starts a new conversation with `--session-id`, and the pane shows a notice that the last conversation could not be found. An id that is not a UUID never reaches Claude Code's arguments.
 - Restart after Claude Code exits starts a new conversation, and so does a `+` tab. A first start that fails (for example `claude` is not found) keeps the saved conversation, so Restart after it still resumes. The new conversation is saved at its first prompt, so a tab that never got one starts fresh after reopening.
 - Claude Code keeps the session id on `--resume` and redraws the conversation in the pane. `--resume` with `--session-id` fails unless `--fork-session` is given, so a resumed start passes no `--session-id`. Hooks still route by the start key.
@@ -73,26 +73,25 @@ Built app, real Claude Code 2.1.330 on Haiku, in a scratch Git folder.
 
 ### Known gaps
 
-- After `/clear`, the tab saves the new conversation only at its next prompt. Quitting before that resumes the conversation from before `/clear`.
 - Blueprint only checks that the transcript file exists. If Claude Code still refuses the conversation, the tab shows Claude Code exited (code 1) at that reopen, and Restart starts a new conversation.
 
 ## Learning the status
 
 Status comes from three sources: Claude Code's hooks, the keys the Developer types, and the session's transcript. Hooks alone are not enough, because some answers and every refusal fire no hook (see below).
 
-The generated settings file adds HTTP hooks (`"type": "http"`) for `UserPromptSubmit`, `PreToolUse` (matcher `Bash`), `PermissionRequest`, `PostToolUse` (matcher `*`), `PostToolUseFailure` (matcher `Bash`), `Notification` and `Stop`. Claude Code POSTs each event's JSON to a local listener on `127.0.0.1` with a random port, and a random token in the `Authorization` header. The timeout is 2 seconds, or 10 for `UserPromptSubmit` and `PreToolUse`: their replies wait for a snapshot (see [Review](../review/notes.md)). The listener answers `204` with no body, so the `PermissionRequest` hook never answers a prompt for the Developer. HTTP hooks need no `curl` and no shell. Blueprint writes one settings file per Claude start. Its hook URL ends in a per-start key (`/hook/<key>`), and that key, not `session_id`, routes hooks to the tab. `session_id` and `transcript_path` only choose the transcript to follow, which changes after `/clear`. The files sit in a private directory, in `$XDG_RUNTIME_DIR` when it is set. They hold the token, so only the Developer can read them, and Blueprint deletes the directory on quit.
+The generated settings file adds HTTP hooks (`"type": "http"`) for `UserPromptSubmit`, `PreToolUse` (matcher `Bash|mcp__.*`), `PermissionRequest`, `PostToolUse` (matcher `*`), `PostToolUseFailure` (matcher `Bash|mcp__.*`), `Notification`, `Stop` and `SessionEnd`. Claude Code POSTs each event's JSON to a local listener on `127.0.0.1` with a random port, and a random token in the `Authorization` header. The timeout is 2 seconds, or 10 for `UserPromptSubmit` and `PreToolUse`: their replies wait for a snapshot (see [Review](../review/notes.md)). The listener answers `204` with no body, so the `PermissionRequest` hook never answers a prompt for the Developer. HTTP hooks need no `curl` and no shell. Blueprint writes one settings file per Claude start. Its hook URL ends in a per-start key (`/hook/<key>`), and that key, not `session_id`, routes hooks to the tab. `session_id` and `transcript_path` only choose the transcript to follow, which changes after `/clear`. The files sit in a private directory, in `$XDG_RUNTIME_DIR` when it is set. They hold the token, so only the Developer can read them, and Blueprint deletes the directory on quit.
 
 A Claude session shows idle once its terminal runs. There is no `SessionStart` hook: Claude Code skips HTTP hooks for that event.
 
 | Signal | Status | Other effect |
 | --- | --- | --- |
 | `UserPromptSubmit` | working | start following `transcript_path`; unless the prompt is Claude Code's own, take a turn snapshot before replying (see [Review](../review/notes.md)) |
-| `PreToolUse` for `Bash` | none | take a snapshot before replying |
+| `PreToolUse` for `Bash` or an MCP tool | none | take a snapshot before replying |
 | `PermissionRequest` | Needs you | desktop notification when the window is not focused |
 | `Notification`, type `permission_prompt` or `elicitation_dialog` | Needs you | backup for `PermissionRequest` |
 | `Notification`, any other type | none | |
 | `PostToolUse` | working, but never clears Needs you | record the paths Claude touched |
-| `PostToolUseFailure` for `Bash` | none | take the snapshot after the command, like `PostToolUse` |
+| `PostToolUseFailure` for `Bash` or an MCP tool | none | take the snapshot after the command, like `PostToolUse` |
 | `Stop` | idle, or Needs you when `last_assistant_message` ends on a question | refresh the review |
 | The Developer types a key in a pane that shows Needs you | working | |
 | The transcript gains a line starting `[Request interrupted by user` | idle | |
@@ -110,7 +109,7 @@ Checked on 2026-11-21 with a real session whose hooks logged every event:
 - `Notification` with type `idle_prompt` fires about 60 seconds after a turn ends. It must not mark Needs you.
 - Approving a prompt fires nothing. The next hook is `PostToolUse`, once the tool finishes, which can be minutes later. Hence the typing rule.
 - Refusing a prompt (Esc or "No") and pressing Esc mid-turn end the turn with no hook at all: no `Stop`, no `PermissionDenied`, and no later `idle_prompt`. The transcript is the only trace. It gains a user entry `[Request interrupted by user for tool use]` or `[Request interrupted by user]`.
-- `/clear` starts a new session id and a new transcript. `SessionEnd` fires with reason `clear`, and the next prompt's hooks carry the new id. Compaction keeps the same id.
+- `/clear` starts a new session id and a new transcript. `SessionEnd` fires with reason `clear`, and the next prompt's hooks carry the new id. Compaction keeps the same id. Checked on Claude Code 2.1.332 on 2026-11-29: an HTTP `SessionEnd` hook got `/clear` with reason `clear` and the old session id, while an HTTP `SessionStart` hook got nothing.
 - `SubagentStop` fires right after `Stop` for Claude Code's own background agents. It carries no status.
 - Claude Code waits for the reply to a `UserPromptSubmit` or `PreToolUse` hook, up to its timeout. With the reply held 8 seconds, the first edit came 2.5 seconds after it. Past the timeout, Claude Code goes on silently.
 - `UserPromptSubmit` also fires for Claude Code's own messages, with the message as `prompt`: `<task-notification>` when a background command ends, and `<agent-message from="…">` when a subagent hands back. No field tells them from a typed prompt.

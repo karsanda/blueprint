@@ -56,6 +56,7 @@ Work items:
 - [x] List each Change since the prompt, with who made it
 - [x] Show the difference with revision clouds on Claude's changes
 - [x] Refresh the list and the difference when files change
+- [x] Count Changes made through another program's tool as Claude's ([#21](https://github.com/karsanda/blueprint/issues/21))
 
 Test cases:
 
@@ -64,6 +65,7 @@ Test cases:
 - Given a formatter changes a file mid-turn, when the Developer views the list, then it shows as changed outside Claude.
 - Given a listed file, when the Developer picks it, then the difference shows its added and removed lines.
 - Given the Folder is not under Git, when the Developer opens the review, then System explains that review needs Git.
+- Given Claude Code changes a file through another program's tool, when the Developer views the list, then it shows as Claude's.
 
 ## Slice 2: This session
 
@@ -94,11 +96,9 @@ Test cases:
 ## Known gaps
 
 - Claude Code can leave a command running in the background. Files it changes later show as changed outside Claude.
-- A file the Developer edits while Claude Code runs a command, or waits to run one, counts as Claude's.
+- A file the Developer edits while Claude Code runs or awaits a command or another program's tool counts as Claude's.
 - A file that both Claude Code and the Developer changed shows as Claude's.
-- Files that Claude Code changes through tools from other programs show as changed outside Claude.
 - Files stored with Git LFS are not listed.
-- A Git clean-up can remove content that only the Folder's repository kept. A range comparing with that content then stops listing Changes.
 
 ## Terms
 

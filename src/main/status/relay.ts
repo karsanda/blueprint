@@ -23,7 +23,7 @@ export class StatusRelay {
     private readonly send: (tabId: string, signal: StatusSignal) => void,
     makeFollower: (onInterrupt: (sessionId: string) => void) => Follower = (onInterrupt) =>
       new TranscriptFollower(onInterrupt),
-    private readonly onConversation: (tabId: string, conversation: SavedConversation) => void = () =>
+    private readonly onConversation: (tabId: string, conversation: SavedConversation | null) => void = () =>
       undefined,
   ) {
     this.follower = makeFollower((sessionId) => {
@@ -63,6 +63,12 @@ export class StatusRelay {
       start.sessionId = e.session_id
       this.follower.follow(e.session_id, e.transcript_path)
       this.onConversation(start.tabId, { sessionId: e.session_id, transcript: e.transcript_path })
+    }
+    // `/clear` leaves an empty conversation until the next prompt: resuming it is starting anew.
+    if (e.hook_event_name === 'SessionEnd' && e.reason === 'clear') {
+      if (start.sessionId !== undefined) this.follower.unfollow(start.sessionId)
+      start.sessionId = undefined
+      this.onConversation(start.tabId, null)
     }
     const signal = signalFromHook(e)
     if (signal) this.send(start.tabId, signal)

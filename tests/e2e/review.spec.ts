@@ -42,6 +42,14 @@ test("a file Claude's shell command makes is Claude's", async () => {
   await expect.poll(async () => paths(await lastReview(page))).toEqual([['bash-made.txt', true]])
 })
 
+test("a file Claude makes through another program's tool is Claude's", async () => {
+  const { page } = await launch({ folder: gitFolder() })
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  await watchReview(page)
+  await typeInto(page, 'claude-1', 'pm')
+  await expect.poll(async () => paths(await lastReview(page))).toEqual([['mcp-made.txt', true]])
+})
+
 test("Claude Code's own message does not start a new turn", async () => {
   const { page, log } = await launch({ folder: gitFolder() })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
@@ -187,7 +195,7 @@ test('This session survives /clear', async () => {
   // The fake clears only after the posts typed before it, as Claude Code would.
   await expect
     .poll(() => readLog(log, 'claude.hooks'))
-    .toBe('UserPromptSubmit 204\nPostToolUse 204\nStop 204\nclear\n')
+    .toBe('UserPromptSubmit 204\nPostToolUse 204\nStop 204\nSessionEnd 204\nclear\n')
   await typeInto(page, 'claude-1', 'pw')
   await page.getByRole('button', { name: 'This session' }).click()
   await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt', 'claude-2.txt'])

@@ -24,6 +24,7 @@ git write-tree
 - `-- .` keeps the snapshot to the Folder when the Folder is a subfolder of a repository.
 - `.gitignore` is respected, and untracked files are included.
 - Every git command that reads a snapshot (`write-tree`, `diff`) runs with the same environment.
+- After `write-tree`, a snapshot copies into the store the blobs of its tree that the store reads only from the repository, unless HEAD names them. The repository may hold such a blob as unreachable, and a `git gc` would prune it (see the `git gc` check below). `git diff-tree` against HEAD's tree (the empty tree before the first commit) lists the candidates, `git cat-file --batch-check` without the alternate finds those the store lacks, and `git pack-objects` writes them into a pack in the store. A blob HEAD names stays reachable through HEAD and its reflog. The tree resolves only after the copy; a copy that fails is logged and leaves the snapshot as it was.
 - Every git command, `rev-parse` included, also gets config through `GIT_CONFIG_COUNT`: `core.fsmonitor=false`, `core.splitIndex=false`, `core.hooksPath=/dev/null`, `gc.auto=0` and `core.safecrlf=false`. Checked on git 2.56.1: without the first four, the repository's config made a snapshot start an fsmonitor daemon that kept running, write `fsmonitor--daemon*` and `sharedindex.*` into `.git`, and run a `post-index-change` hook. Without the last, `core.autocrlf=input` with `core.safecrlf=true` made every snapshot fail on a file with mixed line endings. `core.safecrlf` only checks; it never writes.
 - The repository's attributes apply, from `.gitattributes`, `.git/info/attributes` or a global attributes file. Eol rules and clean filters run as in the Developer's own `git add`.
 - Files stored with Git LFS are left out by the `:(exclude,attr:filter=lfs)` pathspec. Git LFS's filter writes each file it cleans into `.git/lfs/objects`, and a raw LFS file goes into the store whole, on every launch. Their Changes are not listed, a known gap. Checked on git 2.56.1: with the empty tree as `GIT_ATTR_SOURCE`, a 2 MB LFS file put 2 MB into the store. An empty `filter.lfs.process` does too: git then runs no `filter.lfs.clean` either, since a process filter takes precedence.
@@ -55,14 +56,14 @@ git write-tree
 | --- | --- | --- |
 | Blueprint starts Claude, before the process runs | session base | This session |
 | `UserPromptSubmit` from the Developer, before replying | turn base | This turn |
-| `PreToolUse` for `Bash`, before replying | before the command | who made a Change |
-| `PostToolUse` or `PostToolUseFailure` for `Bash` | after the command | who made a Change, refresh |
+| `PreToolUse` for `Bash` or an MCP tool, before replying | before the command | who made a Change |
+| `PostToolUse` or `PostToolUseFailure` for `Bash` or an MCP tool | after the command | who made a Change, refresh |
 | Any other `PostToolUse`, `Stop`, any Blueprint window coming to the front, and every 2 seconds while the Changes pane is visible | now | refresh |
 
 - The status signal goes out when the hook arrives. Only the reply waits for the snapshot.
 - Claude Code waits for the reply to `UserPromptSubmit` and `PreToolUse` hooks, up to the hook's timeout. Holding the reply until the snapshot is written puts the base before Claude's first edit. These two hooks get a 10-second timeout, and Blueprint holds the reply at most 8 seconds. Past their timeout, Claude Code goes on silently.
 - Claude Code also fires `UserPromptSubmit` for its own messages: `<task-notification>` when a background command ends, and `<agent-message from="…">` when a subagent hands back. A prompt that begins with either does not start a turn: This turn stays on the Developer's last prompt. It still marks the session Working. The format is not documented: Blueprint relies only on these two openings.
-- A refresh that finds a snapshot already running skips. While the shown range's base is read, a refresh says so at once instead.
+- A refresh that finds a snapshot already running waits for it, then refreshes once, however many refreshes asked meanwhile. The running snapshot may have read the Folder before the latest change ([#63](https://github.com/karsanda/blueprint/issues/63)). While the shown range's base is read, a refresh says so at once instead.
 - Review state belongs to one Claude start of a tab, keyed by its start key like the hooks: the session base, the turn base and the touched paths. Restarting the tab replaces it. `/clear` keeps it, although Claude Code's `session_id` changes.
 
 ### Kept sessions
@@ -94,7 +95,7 @@ A Change is made by every Claude session that touched its path in the chosen ran
 Claude touched a path when:
 
 - a `PostToolUse` for `Write`, `Edit` or `NotebookEdit` named it (`tool_input.file_path`, or `tool_input.notebook_path`). The path is absolute; Blueprint makes it relative to the Folder. Claude Code runs in the Folder's real path, so for a Folder opened through a symlink the path is under the real path. Blueprint matches it against the Folder as given and its real path, and by the file's own real path when the file exists.
-- it differs between the snapshots before and after one of Claude's `Bash` commands. The two hooks share a `tool_use_id`, and the after snapshot comes from `PostToolUse` or, when the command fails, `PostToolUseFailure`.
+- it differs between the snapshots before and after one of Claude's `Bash` commands, or one of its calls to another program's tool, which Claude Code names `mcp__<server>__<tool>` ([#21](https://github.com/karsanda/blueprint/issues/21)). The two hooks share a `tool_use_id`, and the after snapshot comes from `PostToolUse` or, when the command fails, `PostToolUseFailure`. Both hooks match `Bash|mcp__.*`.
 
 A subagent's tool hooks reach the same start key, so its edits count as the session's.
 
@@ -107,11 +108,10 @@ Two sessions overlap when both touched the same path since each of them started.
 Known gaps, also listed in the use case:
 
 - `Bash` with `run_in_background` fires `PostToolUse` when the command starts. Its later changes count as outside Claude.
-- A Developer edit made while a Claude `Bash` command runs counts as Claude's. So does one made while its permission prompt waits: the prompt falls between `PreToolUse` and `PostToolUse`.
+- A Developer edit made while a Claude `Bash` command or MCP tool runs counts as Claude's. So does one made while its permission prompt waits: the prompt falls between `PreToolUse` and `PostToolUse`. Blueprint cannot tell which program wrote a file without the Operating system's tracing rights ([#19](https://github.com/karsanda/blueprint/issues/19)).
 - A file that both Claude and the Developer changed counts as Claude's.
-- While one session runs a `Bash` command, another session's edits in that time count as the first session's too.
+- While one session runs a `Bash` command or MCP tool, another session's edits in that time count as the first session's too.
 - An overlap mark stays until one of the two sessions closes or restarts.
-- MCP tools are not in the `PreToolUse` and `PostToolUse` handling. Files they change count as outside Claude.
 - Files stored with Git LFS are not listed. Snapshots leave them out.
 
 One more gap, too fine for the use case:
@@ -148,5 +148,5 @@ Checked on 2026-11-21 with the built app and Claude Code 2.1.330, in manual mode
 
 None left. The two below were checked on 2026-11-22 against the review service and real git ([#28](https://github.com/karsanda/blueprint/issues/28)).
 
-- **`git gc`: a known gap.** The store's trees can name objects that live only in the repository. In the check, a file's content had been staged, then unstaged, so the repository held it as a dangling blob. A snapshot named that blob without writing it into the store. `git gc --prune=now` removed it. From then on every refresh failed with `unable to read <blob>`. Changes said Git could not read the Folder, and that range never recovered. It needs a file that matches a dangling blob, and a prune during the session. Follow-up: [#52](https://github.com/karsanda/blueprint/issues/52).
+- **`git gc`.** The store's trees can name objects that live only in the repository. In the check, a file's content had been staged, then unstaged, so the repository held it as a dangling blob. A snapshot named that blob without writing it into the store. `git gc --prune=now` removed it. From then on every refresh failed with `unable to read <blob>`. Changes said Git could not read the Folder, and that range never recovered. Snapshots now copy such blobs into the store (see Snapshots above, [#52](https://github.com/karsanda/blueprint/issues/52)), and a unit test repeats this check.
 - **Clean filters run less often than every snapshot.** A filter in any attributes file (`.gitattributes`, `.git/info/attributes` or a global one) ran for every file in a run's first snapshots, since each run starts a fresh index. It also ran for files changed within the same second as a snapshot, which git cannot trust by their time stamps. After that, it ran only for files that changed. With five files: 30 runs by the session's start, 5 more over three refreshes, then 2 for the one file edited. So a filter that writes into the repository writes once per file per run, then per changed file. Git LFS's is the only such filter known, and it is left out.

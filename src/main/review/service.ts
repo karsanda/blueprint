@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Change, FileDiff, Overlap, ReviewRange, ReviewState, ReviewView } from '../../shared/api'
-import type { HookInput } from '../status/hooks'
+import { type HookInput, isCommandTool } from '../status/hooks'
 import { isClaudeCodesOwnPrompt, pathInFolder, TouchLog } from './attribution'
 import { GitTimeout, SnapshotStore, type GitProblem } from './git'
 import { forgetKept, type KeptSession, pruneKept, readKept, writeKept } from './kept'
@@ -105,6 +105,8 @@ export class ReviewService {
   private view: ReviewView = { range: 'turn', visible: false, tabId: null }
   private poll: ReturnType<typeof setInterval> | undefined
   private lastSent: string | undefined
+  /** Whether a refresh asked for while a snapshot ran still waits for it to finish. */
+  private refreshQueued = false
   /** Starts whose hold ran out before their session base existed. */
   private readonly lateStarts = new Set<string>()
   private generation = 0
@@ -282,22 +284,22 @@ export class ReviewService {
         session.turnBase = turnBase
         if (turnBase && !(await this.hold(turnBase.done, 'take the turn base', true))) turnBase.late = true
         this.background(() => this.refresh())
-      } else if (e.hook_event_name === 'PreToolUse' && e.tool_name === 'Bash' && e.tool_use_id) {
+      } else if (e.hook_event_name === 'PreToolUse' && isCommandTool(e.tool_name) && e.tool_use_id) {
         if (!store) return
         const before = this.snapshot(store)
         session.before.set(e.tool_use_id, before)
         await this.hold(before, 'take the snapshot before a command', false)
       } else if (
         e.hook_event_name === 'PostToolUse' ||
-        (e.hook_event_name === 'PostToolUseFailure' && e.tool_name === 'Bash')
+        (e.hook_event_name === 'PostToolUseFailure' && isCommandTool(e.tool_name))
       ) {
         if (e.tool_name && EDIT_TOOLS.has(e.tool_name) && e.file_path) {
           for (const path of editedPaths(folder, folderReal, e.file_path)) this.touch(path, session.tabId)
         }
         const before = e.tool_use_id ? session.before.get(e.tool_use_id) : undefined
-        if (e.tool_name === 'Bash' && e.tool_use_id) session.before.delete(e.tool_use_id)
+        if (isCommandTool(e.tool_name) && e.tool_use_id) session.before.delete(e.tool_use_id)
         // Queued now, behind the snapshot before the command, which may still be running.
-        const after = store && e.tool_name === 'Bash' && before ? this.snapshot(store) : undefined
+        const after = store && isCommandTool(e.tool_name) && before ? this.snapshot(store) : undefined
         this.background(async () => {
           try {
             if (store && before && after) {
@@ -417,7 +419,8 @@ export class ReviewService {
   }
 
   /**
-   * Takes a snapshot and sends the state if it changed. Skips while another snapshot runs. While the shown
+   * Takes a snapshot and sends the state if it changed. While another snapshot runs, it refreshes once that
+   * snapshot is done: the running one may have read the Folder before the latest change. While the shown
    * range's base is read, it says so at once. When Git fails, it sends that the review could not read the
    * Folder, until a later refresh succeeds. A store that could not open is tried again.
    */
@@ -431,7 +434,10 @@ export class ReviewService {
     }
     // While another snapshot runs, the latest tree is a little old, but the range may have changed.
     const busy = this.store?.busy ?? false
-    if (busy && !force) return
+    if (busy && !force) {
+      this.refreshWhenIdle()
+      return
+    }
     const generation = busy ? this.generation : ++this.generation
     let state: ReviewState
     try {
@@ -582,6 +588,18 @@ export class ReviewService {
     if (!force && text === this.lastSent) return
     this.lastSent = text
     this.send(state)
+  }
+
+  /** Refreshes once the snapshots running now are done, however many refreshes asked for it meanwhile. */
+  private refreshWhenIdle(): void {
+    const store = this.store
+    if (!store || this.refreshQueued) return
+    this.refreshQueued = true
+    this.background(async () => {
+      await store.idle()
+      this.refreshQueued = false
+      await this.refresh()
+    })
   }
 
   private background(task: () => Promise<void>): void {
