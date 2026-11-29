@@ -330,13 +330,14 @@ test('This session keeps its Changes across a reopen', async () => {
 
 test("with Git reading the Folder slowly, Changes says Claude's first changes may be missing", async () => {
   test.setTimeout(60_000)
-  // A git whose add, while the flag file exists, ends 9 seconds after it read the Folder: past the 8-second hold.
+  // A git whose next add after the flag file appears ends 9 seconds after it read the Folder, past the 8-second
+  // hold. Only one: a poll's snapshot may take it, and the turn base then waits behind it, which is late too.
   const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim()
   const dir = mkdtempSync(join(tmpdir(), 'blueprint-e2e-slow-git-'))
   const slow = join(dir, 'slow')
   writeFileSync(
     join(dir, 'git'),
-    `#!/bin/sh\n${realGit} "$@"\ns=$?\nif [ "$1" = add ] && [ -e '${slow}' ]; then sleep 9; fi\nexit $s\n`,
+    `#!/bin/sh\n${realGit} "$@"\ns=$?\nif [ "$1" = add ] && rm '${slow}' 2>/dev/null; then sleep 9; fi\nexit $s\n`,
   )
   chmodSync(join(dir, 'git'), 0o755)
   const fixtures = join(__dirname, 'fixtures', 'bin')
