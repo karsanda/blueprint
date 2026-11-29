@@ -162,7 +162,7 @@ describe('SnapshotStore', () => {
     expect((await store.changes(before, after)).map((c) => c.path)).toEqual(['untracked.txt'])
   })
 
-  it('a Folder inside a repository sees only its own files, relative to it, Git LFS files left out', async () => {
+  it('a Folder inside a repository sees only its own files, relative to it, Git LFS files included', async () => {
     const repo = makeRepo()
     mkdirSync(join(repo, 'sub'))
     writeFileSync(join(repo, '.gitattributes'), '*.bin filter=lfs diff=lfs merge=lfs -text\n')
@@ -174,8 +174,9 @@ describe('SnapshotStore', () => {
     writeFileSync(join(repo, 'sub', 'x.txt'), 'y\n')
     writeFileSync(join(repo, 'sub', 'y.bin'), 'stored with Git LFS\n')
     writeFileSync(join(repo, 'a.txt'), 'ONE\ntwo\n')
+    writeFileSync(join(repo, 'top.bin'), 'outside the Folder\n')
     const after = await store.snapshot()
-    expect((await store.changes(before, after)).map((c) => c.path)).toEqual(['x.txt'])
+    expect((await store.changes(before, after)).map((c) => c.path)).toEqual(['x.txt', 'y.bin'])
   })
 
   it('paths with spaces and non-ASCII letters come through', async () => {
@@ -266,7 +267,7 @@ describe('SnapshotStore', () => {
     expect(await store.snapshot()).toMatch(/^[0-9a-f]{40}$/)
   })
 
-  it('a repository with no commits works, Git LFS files left out', async () => {
+  it('a repository with no commits works, Git LFS files included', async () => {
     const repo = temp('bp-repo-')
     git(repo, 'init', '-q')
     writeFileSync(join(repo, '.gitattributes'), '*.bin filter=lfs diff=lfs merge=lfs -text\n')
@@ -276,7 +277,7 @@ describe('SnapshotStore', () => {
     writeFileSync(join(repo, 'new.txt'), 'x\n')
     writeFileSync(join(repo, 'new.bin'), 'stored with Git LFS\n')
     const after = await store.snapshot()
-    expect((await store.changes(before, after)).map((c) => c.path)).toEqual(['new.txt'])
+    expect((await store.changes(before, after)).map((c) => c.path)).toEqual(['new.bin', 'new.txt'])
   })
 
   it('open gives up on a rev-parse that gives no answer, without calling the Folder outside Git', async () => {
@@ -320,7 +321,7 @@ describe("SnapshotStore with the Developer's git config", () => {
     expect(existsSync(join(marks, 'hook'))).toBe(false)
   })
 
-  it('files stored with Git LFS are left out: its filter never runs, and nothing of them is copied', async () => {
+  it('files stored with Git LFS are listed by their pointer: its filter never runs, and their content is not copied', async () => {
     const repo = makeRepo()
     const marks = temp('bp-marks-')
     writeFileSync(join(repo, '.gitattributes'), '*.bin filter=lfs diff=lfs merge=lfs -text\n')
@@ -345,9 +346,36 @@ describe("SnapshotStore with the Developer's git config", () => {
     writeFileSync(join(repo, 'asset.bin'), randomBytes(2_000_000))
     writeFileSync(join(repo, 'a.txt'), 'ONE\ntwo\n')
     const second = await store.snapshot()
-    expect((await store.changes(first, second)).map((c) => c.path)).toEqual(['a.txt'])
+    expect((await store.changes(first, second)).map((c) => [c.path, c.binary])).toEqual([
+      ['a.txt', false],
+      ['asset.bin', true],
+    ])
+    expect(await store.diff(first, second, 'asset.bin')).toContain('Binary files')
     expect(readdirSync(marks)).toEqual([])
     expect(gitListing(repo)).toEqual(before)
+    expect(bytesUnder(join(storeDir, 'objects'))).toBeLessThan(64 * 1024)
+  })
+
+  it("a Git LFS file's pointer is the one Git LFS writes, and a removed one is listed as deleted", async () => {
+    const repo = makeRepo()
+    writeFileSync(join(repo, '.gitattributes'), '*.bin filter=lfs diff=lfs merge=lfs -text\n')
+    const content = randomBytes(100_000)
+    writeFileSync(join(repo, 'asset.bin'), lfsPointer(content))
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-q', '-m', 'lfs')
+    // Checked out as git-lfs leaves it: the content in the file, the pointer in the repository.
+    writeFileSync(join(repo, 'asset.bin'), content)
+    const storeDir = temp('bp-store-')
+    const store = await SnapshotStore.open(repo, storeDir)
+    if (!(store instanceof SnapshotStore)) throw new Error(`open failed: ${store.problem}`)
+    const first = await store.snapshot()
+    const head = git(repo, 'rev-parse', 'HEAD^{tree}').trim()
+    expect(await store.changes(head, first)).toEqual([])
+    rmSync(join(repo, 'asset.bin'))
+    const second = await store.snapshot()
+    expect((await store.changes(first, second)).map((c) => [c.path, c.kind])).toEqual([
+      ['asset.bin', 'deleted'],
+    ])
   })
 
   it('a file with mixed line endings snapshots under core.autocrlf=input and core.safecrlf=true', async () => {

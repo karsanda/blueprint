@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { chmodSync, createReadStream, mkdirSync, mkdtempSync, readdirSync, rmSync, type Stats } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Change } from '../../shared/api'
 
@@ -40,7 +41,10 @@ function errorCode(error: unknown): unknown {
   return error instanceof Error && 'code' in error ? error.code : undefined
 }
 
-/** Config on top of the Developer's that keeps git from writing into the repository or running their hooks. */
+/**
+ * Config on top of the Developer's that keeps git from writing into the repository or running their hooks,
+ * and that shows Git LFS files as binary: the store keeps their pointers, not their content.
+ */
 const ISOLATING_CONFIG: [string, string][] = [
   ['core.fsmonitor', 'false'],
   ['core.splitIndex', 'false'],
@@ -48,13 +52,57 @@ const ISOLATING_CONFIG: [string, string][] = [
   ['gc.auto', '0'],
   // With `core.autocrlf`, `true` refuses a file with mixed line endings. It only checks; it never writes.
   ['core.safecrlf', 'false'],
+  ['diff.lfs.binary', 'true'],
 ]
 
 /**
- * Leaves out the files Git LFS stores. Its filter would write each one into `.git/lfs`, and its whole content
- * into the store, on every launch. Their Changes are not listed.
+ * Leaves the files Git LFS stores out of `git add`. Its filter would write each one into `.git/lfs`, and
+ * without it their whole content would go into the store, on every launch. syncLfs records their pointers.
  */
 const NOT_LFS = ':(exclude,attr:filter=lfs)'
+const LFS = ':(attr:filter=lfs)'
+/** Keeps Git LFS's filter from running in a command that may read an LFS file's content. */
+const NO_LFS_FILTER = [
+  '-c',
+  'filter.lfs.process=',
+  '-c',
+  'filter.lfs.clean=',
+  '-c',
+  'filter.lfs.smudge=',
+  '-c',
+  'filter.lfs.required=false',
+]
+
+/** The pointer git-lfs writes for content with this SHA-256 and size. */
+function lfsPointer(sha256: string, size: number): string {
+  return `version https://git-lfs.github.com/spec/v1\noid sha256:${sha256}\nsize ${size}\n`
+}
+
+function sha256Of(file: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const hash = createHash('sha256')
+    createReadStream(file)
+      .on('error', reject)
+      .on('data', (chunk) => hash.update(chunk))
+      .on('end', () => resolve(hash.digest('hex')))
+  })
+}
+
+interface IndexEntry {
+  mode: string
+  blob: string
+}
+
+/** Reads `git ls-files -s -z`: each path's mode and blob, at stage 0. */
+function parseStaged(raw: string): Map<string, IndexEntry> {
+  const entries = new Map<string, IndexEntry>()
+  for (const record of raw.split('\0')) {
+    const tab = record.indexOf('\t')
+    const [mode, blob, stage] = record.slice(0, tab).split(' ')
+    if (tab >= 0 && mode && blob && stage === '0') entries.set(record.slice(tab + 1), { mode, blob })
+  }
+  return entries
+}
 
 /**
  * The environment of every git command Blueprint runs. Whatever the repository's config says, git starts no
@@ -99,6 +147,7 @@ function run(
   cwd: string,
   env: NodeJS.ProcessEnv,
   timeoutMs: number,
+  input?: string,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(git, args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 30 }, (error, stdout) => {
@@ -106,6 +155,7 @@ function run(
       if (error) reject(error)
       else resolve(stdout)
     })
+    if (input !== undefined) child.stdin?.end(input)
     // Gives up at once, even on a git that does not end when killed, so nothing waits on it any longer.
     const timer = setTimeout(() => {
       child.kill()
@@ -122,12 +172,21 @@ function run(
 export class SnapshotStore {
   private chain: Promise<unknown> = Promise.resolve()
   private running = 0
+  /** The pointer blob computed for each LFS file, by path from the repository's top, with its stat then. */
+  private readonly lfsPointers = new Map<
+    string,
+    { size: number; mtimeMs: number; ino: number; blob: string }
+  >()
+  /** The environment of commands that read the repository's own index. */
+  private readonly repoEnv = gitEnv()
 
   private constructor(
     private readonly folder: string,
     private readonly git: string,
     private readonly env: NodeJS.ProcessEnv,
     private readonly timeoutMs: number,
+    /** The repository's working tree, which LFS paths are relative to. */
+    private readonly top: string,
   ) {}
 
   /**
@@ -148,9 +207,14 @@ export class SnapshotStore {
     }: { git?: string; timeoutMs?: number; openTimeoutMs?: number; keep?: boolean } = {},
   ): Promise<SnapshotStore | { problem: GitProblem }> {
     let objects: string
+    let top: string
     try {
-      const args = ['rev-parse', '--path-format=absolute', '--git-path', 'objects']
-      objects = (await run(git, args, folder, gitEnv(), openTimeoutMs)).trim()
+      const args = ['rev-parse', '--path-format=absolute', '--git-path', 'objects', '--show-toplevel']
+      const [objectsLine = '', topLine = ''] = (await run(git, args, folder, gitEnv(), openTimeoutMs)).split(
+        '\n',
+      )
+      objects = objectsLine
+      top = topLine
     } catch (error) {
       if (error instanceof GitTimeout) throw error
       return { problem: errorCode(error) === 'ENOENT' ? 'no-git' : 'not-a-repo' }
@@ -170,7 +234,7 @@ export class SnapshotStore {
       GIT_OBJECT_DIRECTORY: join(storeDir, 'objects'),
       GIT_ALTERNATE_OBJECT_DIRECTORIES: objects,
     })
-    return new SnapshotStore(folder, git, env, timeoutMs)
+    return new SnapshotStore(folder, git, env, timeoutMs, top)
   }
 
   get busy(): boolean {
@@ -182,6 +246,7 @@ export class SnapshotStore {
     this.running++
     const result = this.chain.then(async () => {
       await this.exec(['add', '-A', '--', '.', NOT_LFS])
+      await this.syncLfs()
       return (await this.exec(['write-tree'])).trim()
     })
     this.chain = result.then(
@@ -228,8 +293,78 @@ export class SnapshotStore {
     ])
   }
 
-  private exec(args: string[]): Promise<string> {
-    return run(this.git, args, this.folder, this.env, this.timeoutMs)
+  /**
+   * Puts each Git LFS file under the Folder into the store's index as the pointer git-lfs would write, without
+   * running its filter or copying its content. A tracked file whose stat git finds unchanged keeps the
+   * repository's pointer. Any other is hashed, once for each size, time and inode it has. Files that are
+   * gone leave the index.
+   */
+  private async syncLfs(): Promise<void> {
+    const repo = this.repoEnv
+    const [trackedRaw, untrackedRaw, storedRaw] = await Promise.all([
+      this.exec(['ls-files', '-s', '-z', '--full-name', '--', LFS], repo),
+      this.exec(['ls-files', '-z', '--full-name', '--others', '--exclude-standard', '--', LFS], repo),
+      this.exec(['ls-files', '-s', '-z', '--full-name', '--', LFS]),
+    ])
+    const tracked = parseStaged(trackedRaw)
+    const untracked = untrackedRaw.split('\0').filter(Boolean)
+    const stored = parseStaged(storedRaw)
+    if (tracked.size === 0 && untracked.length === 0 && stored.size === 0) return
+    // With the filter off, a file whose stat changed is compared as it is, with its pointer: a change.
+    const dirty = new Set(
+      tracked.size === 0
+        ? []
+        : (
+            await this.exec(
+              ['--no-optional-locks', ...NO_LFS_FILTER, 'diff-files', '-z', '--name-only', '--', LFS],
+              repo,
+            )
+          )
+            .split('\0')
+            .filter(Boolean),
+    )
+    const wanted = new Map<string, IndexEntry>()
+    for (const [path, entry] of tracked) if (!dirty.has(path)) wanted.set(path, entry)
+    for (const path of [...dirty, ...untracked]) {
+      const entry = await this.lfsEntry(path)
+      if (entry) wanted.set(path, entry)
+    }
+    for (const path of this.lfsPointers.keys()) if (!wanted.has(path)) this.lfsPointers.delete(path)
+    const lines: string[] = []
+    for (const [path, entry] of wanted) {
+      const had = stored.get(path)
+      if (had?.mode !== entry.mode || had.blob !== entry.blob)
+        lines.push(`${entry.mode} ${entry.blob}\t${path}`)
+    }
+    // Mode 0 with a null id removes the entry.
+    for (const [path, had] of stored)
+      if (!wanted.has(path)) lines.push(`0 ${'0'.repeat(had.blob.length)}\t${path}`)
+    if (lines.length > 0) await this.exec(['update-index', '--index-info'], this.env, `${lines.join('\n')}\n`)
+  }
+
+  /** The index entry of the LFS file at this path from the repository's top, or undefined once it is gone. */
+  private async lfsEntry(path: string): Promise<IndexEntry | undefined> {
+    const file = join(this.top, path)
+    let stat: Stats
+    try {
+      stat = await lstat(file)
+    } catch {
+      return undefined
+    }
+    if (!stat.isFile()) return undefined
+    const mode = stat.mode & 0o111 ? '100755' : '100644'
+    const known = this.lfsPointers.get(path)
+    if (known?.size === stat.size && known.mtimeMs === stat.mtimeMs && known.ino === stat.ino) {
+      return { mode, blob: known.blob }
+    }
+    const pointer = lfsPointer(await sha256Of(file), stat.size)
+    const blob = (await this.exec(['hash-object', '-w', '--stdin'], this.env, pointer)).trim()
+    this.lfsPointers.set(path, { size: stat.size, mtimeMs: stat.mtimeMs, ino: stat.ino, blob })
+    return { mode, blob }
+  }
+
+  private exec(args: string[], env = this.env, input?: string): Promise<string> {
+    return run(this.git, args, this.folder, env, this.timeoutMs, input)
   }
 }
 

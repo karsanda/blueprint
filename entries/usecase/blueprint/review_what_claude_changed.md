@@ -36,7 +36,7 @@ At step 6, the file changes again. System updates the list and the difference.
 
 ## Alternative Flow 4: New, deleted or binary file
 
-At step 6, System shows the whole new file or the whole removed file. For a binary file, System says it is binary.
+At step 6, System shows the whole new file or the whole removed file. For a binary file, System says it is binary. A file stored with Git LFS counts as binary.
 
 ## Alternative Flow 5: The Folder is not under Git
 
@@ -52,6 +52,7 @@ Work items:
 - [x] List each Change since the prompt, with who made it
 - [x] Show the difference with revision clouds on Claude's changes
 - [x] Refresh the list and the difference when files change
+- [x] List files stored with Git LFS, as binary ([#22](https://github.com/karsanda/blueprint/issues/22))
 
 Test cases:
 
@@ -81,7 +82,6 @@ Test cases:
 - A file the Developer edits while Claude Code runs a command, or waits to run one, counts as Claude's.
 - A file that both Claude Code and the Developer changed shows as Claude's.
 - Files that Claude Code changes through tools from other programs show as changed outside Claude.
-- Files stored with Git LFS are not listed.
 - In a very large Folder, Claude's first changes after a start or a prompt may not be listed.
 - A Git clean-up can remove content that only the Folder's repository kept. A range comparing with that content then stops listing Changes.
 
