@@ -61,7 +61,7 @@ git write-tree
 - The status signal goes out when the hook arrives. Only the reply waits for the snapshot.
 - Claude Code waits for the reply to `UserPromptSubmit` and `PreToolUse` hooks, up to the hook's timeout. Holding the reply until the snapshot is written puts the base before Claude's first edit. These two hooks get a 10-second timeout, and Blueprint holds the reply at most 8 seconds. Past their timeout, Claude Code goes on silently.
 - Claude Code also fires `UserPromptSubmit` for its own messages: `<task-notification>` when a background command ends, and `<agent-message from="…">` when a subagent hands back. A prompt that begins with either does not start a turn: This turn stays on the Developer's last prompt. It still marks the session Working. The format is not documented: Blueprint relies only on these two openings.
-- A refresh that finds a snapshot already running skips. While the shown range's base is read, a refresh says so at once instead.
+- A refresh that finds a snapshot already running waits for it, then refreshes once, however many refreshes asked meanwhile. The running snapshot may have read the Folder before the latest change ([#63](https://github.com/karsanda/blueprint/issues/63)). While the shown range's base is read, a refresh says so at once instead.
 - Review state belongs to one Claude start of a tab, keyed by its start key like the hooks: the session base, the turn base and the touched paths. Restarting the tab replaces it. `/clear` keeps it, although Claude Code's `session_id` changes.
 
 ### Kept sessions
