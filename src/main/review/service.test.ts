@@ -113,6 +113,8 @@ const GIT_FAILED: ReviewState = {
   kind: 'waiting',
   message: 'Review could not read this Folder with Git. It tries again shortly.',
 }
+const LATE_TURN = "Git read this Folder slowly, so Claude's first changes in this turn may be missing."
+const LATE_SESSION = "Git read this Folder slowly, so Claude's first changes in this session may be missing."
 const NO_PROMPT: ReviewState = {
   kind: 'waiting',
   message: 'No prompt yet. Changes show here after your first prompt.',
@@ -358,12 +360,27 @@ describe('ReviewService', () => {
     expect(r.last()).toEqual(READING)
     // The snapshots already started stay slow; the rest of the test need not be.
     fake.set({ slow: false })
-    await vi.waitFor(() => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [] }), {
-      timeout: 10_000,
-    })
+    // Claude went on before either base was read, so its first changes may be in them.
+    await vi.waitFor(
+      () => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [], note: LATE_TURN }),
+      { timeout: 10_000 },
+    )
     await r.claudeWrites('c.txt')
     expect(await r.listed('turn', [['c.txt', ['claude-1']]], 10_000)).toEqual([['c.txt', ['claude-1']]])
+    r.svc.setView({ range: 'session', visible: false, tabId: null })
+    await vi.waitFor(() => expect(r.last()).toMatchObject({ range: 'session', note: LATE_SESSION }))
   }, 30_000)
+
+  it('bases read within the wait bound add no note', async () => {
+    const r = await rig()
+    await r.svc.hook(KEY, prompt())
+    await r.claudeWrites('d.txt')
+    await r.listed('turn', [['d.txt', ['claude-1']]])
+    expect(r.last()).not.toHaveProperty('note')
+    r.svc.setView({ range: 'session', visible: false, tabId: null })
+    await vi.waitFor(() => expect(r.last()).toMatchObject({ range: 'session' }))
+    expect(r.last()).not.toHaveProperty('note')
+  })
 
   it("with a git slower than the wait bound, a file Claude's shell command writes is still Claude's", async () => {
     const fake = fakeGit()
@@ -409,9 +426,12 @@ describe('ReviewService', () => {
     // The second prompt's base reads the Folder once the first one lands, x.txt included.
     await r.svc.hook(KEY, prompt())
     fake.set({ slow: false })
-    await vi.waitFor(() => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [] }), {
-      timeout: 5000,
-    })
+    await vi.waitFor(
+      () => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [], note: LATE_TURN }),
+      {
+        timeout: 5000,
+      },
+    )
     await r.claudeWrites('c.txt')
     expect(await r.listed('turn', [['c.txt', ['claude-1']]], 5000)).toEqual([['c.txt', ['claude-1']]])
   }, 30_000)
@@ -432,7 +452,7 @@ describe('ReviewService', () => {
       },
       { timeout: 5000, interval: 20 },
     )
-    expect(r.last()).toEqual({ kind: 'changes', range: 'session', changes: [] })
+    expect(r.last()).toEqual({ kind: 'changes', range: 'session', changes: [], note: LATE_SESSION })
   }, 30_000)
 
   it('a git that hangs past the kill limit says so, and the review recovers, its base taken again', async () => {
@@ -453,7 +473,7 @@ describe('ReviewService', () => {
       await vi.waitFor(
         async () => {
           await r.svc.refresh()
-          expect(r.last()).toEqual({ kind: 'changes', range: 'session', changes: [] })
+          expect(r.last()).toEqual({ kind: 'changes', range: 'session', changes: [], note: LATE_SESSION })
         },
         { timeout: 3000 },
       )

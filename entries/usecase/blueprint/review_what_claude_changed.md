@@ -42,6 +42,10 @@ At step 6, System shows the whole new file or the whole removed file. For a bina
 
 At step 2, Git cannot record the Folder. System explains that review needs Git.
 
+## Alternative Flow 6: Git reads the Folder slowly
+
+At step 2, Git takes longer than System waits, and Claude Code goes on. Claude's first changes may be in the record. System lists the Changes and says Claude's first changes may be missing.
+
 ## Slice 1: This turn
 
 Covers: Basic Flow, Alternative Flow 2, Alternative Flow 3, Alternative Flow 4, Alternative Flow 5.
@@ -75,6 +79,18 @@ Test cases:
 - Given two prompts in one session, when the Developer chooses This session, then Changes from both turns are listed.
 - Given a session's Changes, when the Developer reopens the Folder, then This session still lists them as Claude's.
 
+## Slice 3: Slow Folders
+
+Covers: Alternative Flow 6.
+
+Work items:
+
+- [x] Say when Claude's first changes may be missing ([#23](https://github.com/karsanda/blueprint/issues/23))
+
+Test cases:
+
+- Given Git reads the Folder slowly, when the Developer sends a prompt, then Changes says Claude's first changes may be missing.
+
 ## Known gaps
 
 - Claude Code can leave a command running in the background. Files it changes later show as changed outside Claude.
@@ -82,7 +98,6 @@ Test cases:
 - A file that both Claude Code and the Developer changed shows as Claude's.
 - Files that Claude Code changes through tools from other programs show as changed outside Claude.
 - Files stored with Git LFS are not listed.
-- In a very large Folder, Claude's first changes after a start or a prompt may not be listed.
 - A Git clean-up can remove content that only the Folder's repository kept. A range comparing with that content then stops listing Changes.
 
 ## Terms

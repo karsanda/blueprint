@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { Change, FileDiff, Overlap, ReviewState, ReviewView } from '../../shared/api'
+import type { Change, FileDiff, Overlap, ReviewRange, ReviewState, ReviewView } from '../../shared/api'
 import type { HookInput } from '../status/hooks'
 import { isClaudeCodesOwnPrompt, pathInFolder, TouchLog } from './attribution'
 import { GitTimeout, SnapshotStore, type GitProblem } from './git'
@@ -15,6 +15,10 @@ const NOT_STARTED = 'Changes show here once Claude starts.'
 const NO_PROMPT = 'No prompt yet. Changes show here after your first prompt.'
 const GIT_FAILED = 'Review could not read this Folder with Git. It tries again shortly.'
 const READING = 'Review is reading this Folder with Git.'
+const LATE: Record<ReviewRange, string> = {
+  turn: "Git read this Folder slowly, so Claude's first changes in this turn may be missing.",
+  session: "Git read this Folder slowly, so Claude's first changes in this session may be missing.",
+}
 /** How long Claude's start and a hook's reply wait for a snapshot: under the 10 s timeout of those hooks. */
 const WAIT_MS = 8000
 const EDIT_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit'])
@@ -50,6 +54,8 @@ function editedPaths(folder: string, folderReal: string | undefined, file: strin
 interface Base {
   tree?: string
   failed: boolean
+  /** Claude Code went on before this base was read, so its first changes may be in the base. */
+  late?: boolean
   /** Settles when the base's own snapshot does. */
   done: Promise<unknown>
 }
@@ -99,6 +105,8 @@ export class ReviewService {
   private view: ReviewView = { range: 'turn', visible: false, tabId: null }
   private poll: ReturnType<typeof setInterval> | undefined
   private lastSent: string | undefined
+  /** Starts whose hold ran out before their session base existed. */
+  private readonly lateStarts = new Set<string>()
   private generation = 0
   private closed = false
   /** Counts Folder changes, so work that began under an earlier Folder can tell. */
@@ -200,7 +208,12 @@ export class ReviewService {
   /** `resume` is the conversation the start resumes: its session goes on where the last run left it. */
   async startSession(tabId: string, startKey: string, resume?: string): Promise<void> {
     // The session base comes before Claude's first edit, unless Git takes longer than the wait.
-    await this.hold(this.begin(tabId, startKey, resume), 'take the session base', true)
+    if (!(await this.hold(this.begin(tabId, startKey, resume), 'take the session base', true))) {
+      // The base may not exist yet, while the store still opens: begin marks it then.
+      const base = this.sessions.get(startKey)?.base
+      if (base) base.late = true
+      else this.lateStarts.add(startKey)
+    }
     // The refresh need not hold Claude back. It runs even while the base is still read, to show the session.
     this.background(() => this.refresh(true))
   }
@@ -229,7 +242,7 @@ export class ReviewService {
     // Registered at once, so its hooks count while the base is read.
     const session: Session = {
       tabId,
-      base: kept ? { tree: kept.base, failed: false, done: Promise.resolve() } : this.takeBase(),
+      base: kept ? { tree: kept.base, failed: false, done: Promise.resolve() } : this.takeBase(startKey),
       start,
       prompted: this.log.mark(),
       before: new Map(),
@@ -267,7 +280,7 @@ export class ReviewService {
         session.prompted = this.log.mark()
         const turnBase = this.takeBase()
         session.turnBase = turnBase
-        if (turnBase) await this.hold(turnBase.done, 'take the turn base', true)
+        if (turnBase && !(await this.hold(turnBase.done, 'take the turn base', true))) turnBase.late = true
         this.background(() => this.refresh())
       } else if (e.hook_event_name === 'PreToolUse' && e.tool_name === 'Bash' && e.tool_use_id) {
         if (!store) return
@@ -469,12 +482,16 @@ export class ReviewService {
     return base !== undefined && !base.failed && base.tree === undefined
   }
 
-  /** A new base: a snapshot of the Folder now, or, while the store cannot open, one that waits for the next. */
-  private takeBase(): Base | undefined {
+  /**
+   * A new base: a snapshot of the Folder now, or, while the store cannot open, one that waits for the next.
+   * A session base whose start Claude Code already went on from is late.
+   */
+  private takeBase(startKey?: string): Base | undefined {
+    const late = startKey !== undefined && this.lateStarts.delete(startKey)
     const store = this.store
-    if (!store) return this.unopened ? { failed: true, done: Promise.resolve() } : undefined
+    if (!store) return this.unopened ? { failed: true, done: Promise.resolve(), late } : undefined
     const done = this.snapshot(store)
-    const base: Base = { failed: false, done }
+    const base: Base = { failed: false, done, late }
     done.then(
       (tree) => {
         base.tree = tree
@@ -513,22 +530,23 @@ export class ReviewService {
   /**
    * Waits for `work`, but no longer than the wait bound, so a slow Git holds back neither Claude's start nor a
    * hook's reply for long. Work that ends after the wait still counts; with `refreshLate`, the review then
-   * refreshes to show it.
+   * refreshes to show it. Returns whether the work ended, or failed, within the wait.
    */
-  private async hold(work: Promise<unknown>, what: string, refreshLate: boolean): Promise<void> {
+  private async hold(work: Promise<unknown>, what: string, refreshLate: boolean): Promise<boolean> {
     let timer: ReturnType<typeof setTimeout> | undefined
     const waited = new Promise<boolean>((done) => {
       timer = setTimeout(done, this.waitMs, false)
     })
     try {
-      if (await Promise.race([work.then(() => true), waited])) return
+      if (await Promise.race([work.then(() => true), waited])) return true
     } catch (error) {
+      // A failed snapshot is no late one: the review says Git failed instead.
       this.warn(what, error)
-      return
+      return true
     } finally {
       clearTimeout(timer)
     }
-    if (!refreshLate) return
+    if (!refreshLate) return false
     this.background(async () => {
       try {
         await work
@@ -537,6 +555,7 @@ export class ReviewService {
       }
       await this.refresh()
     })
+    return false
   }
 
   private async build(tree: string | undefined): Promise<ReviewState> {
@@ -554,7 +573,7 @@ export class ReviewService {
       ...c,
       by: this.log.by(c.path, this.rangeStart(session)),
     }))
-    return { kind: 'changes', range, changes }
+    return { kind: 'changes', range, changes, ...(base.late && { note: LATE[range] }) }
   }
 
   private async publish(state: ReviewState, generation: number, force: boolean): Promise<void> {

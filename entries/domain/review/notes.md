@@ -37,6 +37,7 @@ git write-tree
 ### Slow and failing Git
 
 - Claude's start waits for the session base, and the reply to `UserPromptSubmit` and `PreToolUse` waits for its snapshot. Each wait races one 8-second timer that covers the queue too. A wait never exceeds 8 seconds, under the 10-second timeout of those hooks.
+- A session or turn base whose wait ran out is late: Claude Code went on before Git read the Folder, so Claude's first changes may be in the base and missing from the list. Its Changes say `Git read this Folder slowly, so Claude's first changes in this turn may be missing.` (or `in this session`) above the list ([#23](https://github.com/karsanda/blueprint/issues/23)). A session base whose wait ran out while the store still opened is late too. A kept base, a failed one and a snapshot before a command never are.
 - Git goes on after the wait ends. A git command is stopped only after 5 minutes, which frees the snapshots queued behind a hung git. Stopping it sooner saves no work: the next `git add` would start cold again. A snapshot that fails frees the next one.
 - `rev-parse` is stopped after 8 seconds: it reads no working files, and the window waits for it. One that gives no answer says nothing about the Folder. The Changes pane says Git could not read it, and each refresh tries to open the store again until it opens.
 - A snapshot that lands after its wait ended still counts:
