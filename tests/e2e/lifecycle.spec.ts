@@ -70,3 +70,21 @@ test('quitting leaves no terminal processes behind', async () => {
   await app.close()
   await expect.poll(() => pids.some(alive), { timeout: 3000 }).toBe(false)
 })
+
+test('a quit prints each step up to the process exit, for the launch log (#74)', async () => {
+  const { app } = await launch()
+  const child = app.process()
+  let out = ''
+  child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
+  // Emitted once the process has ended and its output is read to the end.
+  const closed = new Promise((resolve) => child.once('close', resolve))
+  await app.close()
+  await closed
+  const steps = ['before quit', 'will quit', 'exit, code 0', 'quit, code 0']
+  const printed = lines(out)
+    .map((line) => line.replace('[blueprint] ', ''))
+    .filter((line) => steps.includes(line))
+  expect(printed.slice(0, 2)).toEqual(['before quit', 'will quit'])
+  // Electron emits Node's exit before its own quit event, on Linux at least.
+  expect(printed.slice(2).sort()).toEqual(['exit, code 0', 'quit, code 0'])
+})

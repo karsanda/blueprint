@@ -239,6 +239,9 @@ void app.whenReady().then(async () => {
   // So the main window closes first; it closes its pop-outs, and the last window to close quits.
   let closingMain = false
   app.on('will-quit', () => e2eLog('will quit'))
+  // On macOS CI the process sometimes stays after will-quit: these show how far its exit got (#74).
+  app.on('quit', (_event, code) => e2eLog(`quit, code ${code}`))
+  process.on('exit', (code) => e2eLog(`exit, code ${code}`))
   app.on('before-quit', (event) => {
     e2eLog('before quit')
     if (!closingMain && win && !win.isDestroyed() && BrowserWindow.getAllWindows().length > 1) {
