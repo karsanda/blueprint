@@ -25,6 +25,9 @@ async function popOut(app: ElectronApplication, page: Page, title: string): Prom
   const pop = await opened
   await pop.waitForLoadState('domcontentloaded')
   await expect(pop.locator('.dv-tab', { hasText: title }).first()).toBeVisible()
+  // The closed menu stays mounted, and drawn, until the main window's next frame, and no workspace key acts
+  // while it is. On macOS that frame can come after the pop-out window has loaded (#59).
+  await expect(page.locator('[role="menu"]')).toHaveCount(0)
   return pop
 }
 
@@ -153,6 +156,10 @@ test('focusing a pop-out window refreshes the review', async () => {
   })
   await typeInto(page, 'claude-1', 'p')
   await expect.poll(() => readLog(log, 'claude.hooks')).toContain('UserPromptSubmit 204')
+  // The prompt's refresh may still be reading the Folder after the hook's reply, and a refresh asked for
+  // while it runs does nothing. So the file changes only once that refresh has sent its list (#59).
+  const states = () => page.evaluate(() => (window.reviewStates ?? []).map((s) => s.kind))
+  await expect.poll(states).toContain('changes')
   writeFileSync(join(folder, 'README.md'), 'changed while the pop-out is in front\n')
   const listed = () =>
     page.evaluate(() =>
