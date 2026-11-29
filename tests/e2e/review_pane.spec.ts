@@ -1,5 +1,7 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
-import { dropTab, gitFolder, launch, probeText, typeInto } from './launch'
+import { dropTab, gitFolder, launch, probeText, readLog, typeInto } from './launch'
 
 const pane = (page: Page) => page.locator('[data-tab="changes"]')
 const listPart = (page: Page) => pane(page).locator('[data-part="list"]')
@@ -156,5 +158,74 @@ test('a Changes pane in a column keeps its arrangement and its difference behind
   await page.waitForTimeout(300)
   await expect(page.locator('body')).not.toHaveAttribute('data-flips')
   await expect(diffPart(page)).toHaveAttribute('data-mark', 'kept')
+  await app.close()
+})
+
+const scrollTop = (part: ReturnType<typeof listPart>) => part.evaluate((el) => el.scrollTop)
+
+test('a rebuilt Changes pane shows the same difference at once, at the same scroll positions', async () => {
+  const folder = gitFolder()
+  const { app, page, log } = await launch({ folder })
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  await typeInto(page, 'claude-1', 'p')
+  await expect.poll(() => readLog(log, 'claude.hooks')).toContain('UserPromptSubmit 204')
+  // Enough Changes to scroll the list, and a long highlighted file to scroll the difference.
+  for (let i = 0; i < 60; i++)
+    writeFileSync(join(folder, `file-${String(i).padStart(2, '0')}.txt`), `line ${i}\n`)
+  writeFileSync(
+    join(folder, 'long.ts'),
+    Array.from({ length: 300 }, (_, i) => `export const value${i} = ${i}\n`).join(''),
+  )
+  await row(page, 'long.ts').click()
+  await expect(diffPart(page).locator('.bp-diff-text span[style]').first()).toBeAttached()
+  await listPart(page).evaluate((el) => {
+    el.scrollTop = 300
+  })
+  await diffPart(page).evaluate((el) => {
+    el.scrollTop = 2000
+  })
+  // Record any moment the rebuilt difference shows the empty note or plain rows, and mark the old part.
+  await page.evaluate(() => {
+    const root = document.querySelector('[data-tab="changes"]')!
+    new MutationObserver(() => {
+      const diff = root.querySelector('[data-part="difference"]')
+      if (!diff) return
+      if (diff.querySelector('.bp-changes-note')) document.body.dataset['flash'] = 'empty'
+      else if (diff.querySelector('.bp-diff-row') && !diff.querySelector('.bp-diff-text span[style]'))
+        document.body.dataset['flash'] = 'plain'
+    }).observe(root, { childList: true, subtree: true })
+    root.querySelector('[data-part="difference"]')?.setAttribute('data-mark', 'old')
+  })
+
+  for (const button of ['Zoom pane', 'Zoom out']) {
+    await changesGroup(page).getByRole('button', { name: button }).click()
+    await expect(diffPart(page)).not.toHaveAttribute('data-mark', 'old')
+    await expect(page.locator('body')).not.toHaveAttribute('data-flash')
+    await expect.poll(() => scrollTop(diffPart(page))).toBe(2000)
+    await expect.poll(() => scrollTop(listPart(page))).toBe(300)
+    await diffPart(page).evaluate((el) => el.setAttribute('data-mark', 'old'))
+  }
+  await app.close()
+})
+
+test('the line between the list and the difference has a name, and shows when it has the keyboard', async () => {
+  const { app, page } = await pickedNotes()
+  const line = page.getByRole('separator', { name: 'Resize the list' })
+  await expect(line).toBeVisible()
+  const band = () => line.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)
+  expect(await band()).toBe('rgba(0, 0, 0, 0)')
+  // Tab from the range switch reaches the line next, as a keyboard user would.
+  await page.getByRole('button', { name: 'This session' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(line).toBeFocused()
+  await expect.poll(band).not.toBe('rgba(0, 0, 0, 0)')
+  await app.close()
+})
+
+test("the divider's panels carry ids of their own", async () => {
+  const { app, page } = await pickedNotes()
+  await expect(page.locator('#changes-list')).toHaveCount(1)
+  await expect(page.locator('#changes-difference')).toHaveCount(1)
+  await expect(page.locator('#list, #difference')).toHaveCount(0)
   await app.close()
 })

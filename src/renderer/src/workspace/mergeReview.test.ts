@@ -134,6 +134,99 @@ describe('mergeReview', () => {
     expect(merged.grid.root).toEqual(branch(800, [leaf('2', ['claude-1'], 765), leaf('3', ['changes'], 515)]))
   })
 
+  it('a popped-out Difference gives a popped-out Changes, keeping its place in the grid', () => {
+    const saved = layout(
+      branch(800, [leaf('1', ['changes'], 250), leaf('2', ['claude-1'], 515), leaf('7', [], 515)]),
+      ['claude-1', 'changes', 'difference'],
+    )
+    saved.popoutGroups = [
+      {
+        data: { views: ['difference'], activeView: 'difference', id: '6' },
+        gridReferenceGroup: '7',
+        position: null,
+      },
+    ]
+    const merged = mergeReview(saved)
+    expect(merged.popoutGroups).toEqual([
+      {
+        data: { views: ['changes'], activeView: 'changes', id: '6' },
+        gridReferenceGroup: '7',
+        position: null,
+      },
+    ])
+    expect(merged.grid.root).toEqual(branch(800, [leaf('2', ['claude-1'], 765), leaf('7', [], 515)]))
+  })
+
+  it('merges the groups of a floating window that holds several', () => {
+    const position = { left: 40, top: 40, width: 400, height: 300 }
+    const saved = layout(branch(800, [leaf('2', ['claude-1'], 640), leaf('3', ['difference'], 640)]), [
+      'claude-1',
+      'shell-2',
+      'changes',
+      'difference',
+    ])
+    saved.floatingGroups = [
+      {
+        grid: {
+          root: branch(300, [leaf('5', ['changes'], 200), leaf('8', ['shell-2'], 200)]),
+          width: 400,
+          height: 300,
+          orientation: Orientation.HORIZONTAL,
+        },
+        position,
+      },
+    ]
+    const merged = mergeReview(saved)
+    expect(merged.floatingGroups?.[0]?.grid?.root).toEqual(branch(300, [leaf('8', ['shell-2'], 400)]))
+    expect(merged.grid.root).toEqual(branch(800, [leaf('2', ['claude-1'], 640), leaf('3', ['changes'], 640)]))
+  })
+
+  it('merges the groups of a pop-out window that holds several', () => {
+    const saved = layout(branch(800, [leaf('1', ['changes'], 250), leaf('2', ['claude-1'], 1030)]), [
+      'claude-1',
+      'claude-2',
+      'changes',
+      'difference',
+    ])
+    saved.popoutGroups = [
+      {
+        grid: {
+          root: branch(300, [leaf('6', ['difference'], 300), leaf('9', ['claude-2'], 300)]),
+          width: 600,
+          height: 300,
+          orientation: Orientation.HORIZONTAL,
+        },
+        position: null,
+      },
+    ]
+    const merged = mergeReview(saved)
+    expect(merged.popoutGroups?.[0]?.grid?.root).toEqual(
+      branch(300, [leaf('6', ['changes'], 300), leaf('9', ['claude-2'], 300)]),
+    )
+    expect(merged.grid.root).toEqual(branch(800, [leaf('2', ['claude-1'], 1280)]))
+  })
+
+  it('drops a floating window left with no groups', () => {
+    const position = { left: 40, top: 40, width: 400, height: 300 }
+    const saved = layout(branch(800, [leaf('2', ['claude-1'], 640), leaf('3', ['difference'], 640)]), [
+      'claude-1',
+      'changes',
+      'difference',
+    ])
+    saved.floatingGroups = [
+      {
+        grid: {
+          root: branch(300, [leaf('5', ['changes'], 400)]),
+          width: 400,
+          height: 300,
+          orientation: Orientation.HORIZONTAL,
+        },
+        position,
+      },
+    ]
+    expect(mergeReview(saved).floatingGroups).toEqual([])
+  })
+
   it('a layout with Difference and no Changes gets Changes in its place', () => {
     const saved = layout(branch(800, [leaf('2', ['claude-1'], 640), leaf('3', ['difference'], 640)]), [
       'claude-1',
