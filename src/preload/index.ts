@@ -40,6 +40,7 @@ const api: BlueprintApi = {
   addFolder: (): Promise<void> => ipcRenderer.invoke('folders:add'),
   showFolder: (id) => ipcRenderer.send('folders:show', id),
   closeFolder: (id) => ipcRenderer.send('folders:close', id),
+  setFolderStatus: (status) => ipcRenderer.send('folder:status', status),
   onCloseFolderRequest: (cb) => {
     const listener = (): void => cb()
     ipcRenderer.on('folder:close-request', listener)

@@ -542,3 +542,37 @@ export async function popOut(app: ElectronApplication, page: Page, title: string
   await expect(page.locator('[role="menu"]')).toHaveCount(0)
   return pop
 }
+
+/** Stubs what the desktop does: whether the window is in front, and what the Notification shows. */
+export async function stubDesktop(
+  app: ElectronApplication,
+  opts: { focused: boolean; supported?: boolean },
+): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow, Notification }, { focused, supported }) => {
+      const windows = BrowserWindow.getAllWindows()
+      const win = windows.find((w) => w.webContents.getURL().endsWith('/shell.html'))
+      if (!win) throw new Error('No window')
+      globalThis.shown = []
+      globalThis.windowCalls = []
+      // A pop-out is a second window, and Electron finds the focused one by asking each.
+      for (const w of windows) w.isFocused = () => focused
+      const focus = win.focus.bind(win)
+      win.focus = () => {
+        globalThis.windowCalls?.push('focus')
+        focus()
+      }
+      Notification.isSupported = () => supported
+      Notification.prototype.show = function (this: Electron.Notification) {
+        globalThis.shown?.push(this)
+      }
+    },
+    { focused: opts.focused, supported: opts.supported ?? true },
+  )
+}
+
+export async function shownNotifications(
+  app: ElectronApplication,
+): Promise<{ title: string; body: string }[]> {
+  return app.evaluate(() => (globalThis.shown ?? []).map((n) => ({ title: n.title, body: n.body })))
+}

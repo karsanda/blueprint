@@ -19,6 +19,8 @@ import {
   readLog,
   ready,
   shownFolders,
+  shownNotifications,
+  stubDesktop,
   typeInto,
   watchReview,
 } from './launch'
@@ -63,6 +65,11 @@ function nameButton(shell: Page, folder: string): Locator {
   })
 }
 
+/** The light in a Folder's row, which shows the most urgent status of its Claude sessions. */
+function light(shell: Page, folder: string): Locator {
+  return row(shell, folder).locator('.bp-light')
+}
+
 /** Shows an open Folder from the sidebar, as the Developer does. */
 async function showFolder(run: Launched, folder: string): Promise<void> {
   await nameButton(run.shell, folder).click()
@@ -103,6 +110,41 @@ function statusOf(page: Page, tabId: string): Promise<string | null> {
     tabId,
   )
 }
+
+/** Two open Folders, the second one shown; the first one's Claude has started. */
+async function hiddenFirst(): Promise<{ run: Launched; b: string }> {
+  const run = await launch()
+  await ready(run.page)
+  const b = newFolder()
+  const pageB = await addFolder(run, b)
+  await expect.poll(() => probeText(pageB, 'claude-1')).toContain('claude ready')
+  return { run, b }
+}
+
+test('given two open Folders, when a Claude session in the hidden one needs the Developer, then the sidebar marks that Folder as Needs you', async () => {
+  const { run, b } = await hiddenFirst()
+  await run.page.evaluate(() => window.blueprint.write('claude-1', 'p?'))
+  await expect(light(run.shell, run.folder)).toHaveAttribute('data-status', 'needs-you')
+  await expect(nameButton(run.shell, run.folder)).toHaveAccessibleDescription(/^Needs you/)
+  await expect(light(run.shell, b)).toHaveAttribute('data-status', 'idle')
+  await run.app.close()
+})
+
+test('given two open Folders, when a Claude session in the hidden one starts working, then the sidebar marks that Folder as working', async () => {
+  const { run } = await hiddenFirst()
+  await run.page.evaluate(() => window.blueprint.write('claude-1', 'p'))
+  await expect(light(run.shell, run.folder)).toHaveAttribute('data-status', 'working')
+  await run.app.close()
+})
+
+test('a Folder whose Claude session ended shows no light in the sidebar', async () => {
+  const { run, b } = await hiddenFirst()
+  await expect(light(run.shell, run.folder)).toHaveAttribute('data-status', 'idle')
+  await run.page.evaluate(() => window.blueprint.write('claude-1', '~'))
+  await expect(light(run.shell, run.folder)).toHaveCount(0)
+  await expect(light(run.shell, b)).toHaveAttribute('data-status', 'idle')
+  await run.app.close()
+})
 
 test('given a Folder is open, when the Developer adds another Folder, then the window shows it with a Claude session there', async () => {
   const run = await launch()
@@ -618,7 +660,8 @@ test('a Folder whose page crashed still closes from the sidebar', async () => {
   await expect.poll(() => probeText(run.page, 'shell-1')).toContain('fake-shell ready')
   const pids = aPids(run)
   expect(pids).toHaveLength(2)
-  const pageB = await addFolder(run, newFolder())
+  const b = newFolder()
+  const pageB = await addFolder(run, b)
   await expect.poll(() => probeText(pageB, 'claude-1')).toContain('claude ready')
   const crashed = (): Promise<boolean | undefined> =>
     run.app.evaluate(
@@ -636,6 +679,8 @@ test('a Folder whose page crashed still closes from the sidebar', async () => {
       ?.forcefullyCrashRenderer()
   }, folderKey(run.folder))
   await expect.poll(crashed).toBe(true)
+  await expect(light(run.shell, run.folder)).toHaveCount(0)
+  await expect(light(run.shell, b)).toHaveAttribute('data-status', 'idle')
   await closeFolderRow(run.shell, run.folder)
   await expect(row(run.shell, run.folder)).toHaveCount(0)
   await expect.poll(() => pids.some(alive), { timeout: 3000 }).toBe(false)
@@ -669,5 +714,46 @@ test('a closed Folder keeps its layout', async () => {
   await expect(row(run.shell, run.folder)).toHaveCount(0)
   const again = await addFolder(run, run.folder)
   await expect(tab(again, 'dev server')).toBeVisible()
+  await run.app.close()
+})
+
+test("given a hidden Folder's session needs the Developer, when the Developer clicks its notification, then System shows that Folder and focuses that session", async () => {
+  const { run } = await hiddenFirst()
+  await stubDesktop(run.app, { focused: false })
+  await run.page.evaluate(() => window.blueprint.write('claude-1', 'p?'))
+  await expect.poll(async () => (await shownNotifications(run.app)).length).toBe(1)
+  expect((await shownNotifications(run.app))[0]?.body).toContain(basename(run.folder))
+  await run.app.evaluate(() => globalThis.shown?.[0]?.emit('click'))
+  await expect.poll(() => shownFolders(run.app)).toEqual([folderKey(run.folder)])
+  await expect
+    .poll(() =>
+      run.page.evaluate(() => document.activeElement?.closest('[data-tab]')?.getAttribute('data-tab')),
+    )
+    .toBe('claude-1')
+  await run.app.close()
+})
+
+test("clicking the notification of a session in a hidden Folder's pop-out shows the Folder and brings the pop-out forward", async () => {
+  const run = await launch()
+  await ready(run.page)
+  const pop = await popOut(run.app, run.page, 'Claude')
+  await pop.evaluate(() => {
+    window.focusCalls = 0
+    const focus = window.focus.bind(window)
+    window.focus = () => {
+      window.focusCalls = (window.focusCalls ?? 0) + 1
+      focus()
+    }
+  })
+  const pageB = await addFolder(run, newFolder())
+  await expect.poll(() => probeText(pageB, 'claude-1')).toContain('claude ready')
+  await expect.poll(() => popoutVisible(run.app)).toEqual([false])
+  await stubDesktop(run.app, { focused: false })
+  await run.page.evaluate(() => window.blueprint.write('claude-1', 'p?'))
+  await expect.poll(async () => (await shownNotifications(run.app)).length).toBe(1)
+  await run.app.evaluate(() => globalThis.shown?.[0]?.emit('click'))
+  await expect.poll(() => shownFolders(run.app)).toEqual([folderKey(run.folder)])
+  await expect.poll(() => popoutVisible(run.app)).toEqual([true])
+  await expect.poll(() => pop.evaluate(() => window.focusCalls)).toBeGreaterThan(0)
   await run.app.close()
 })

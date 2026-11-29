@@ -87,8 +87,8 @@ Covers: Basic Flow steps 8 to 10, Alternative Flow 3.
 
 Work items:
 
-- [ ] Mark each open Folder in the sidebar with its Claude sessions' status
-- [ ] Show the Folder a notification comes from when the Developer clicks it
+- [x] Mark each open Folder in the sidebar with its Claude sessions' status ([#32](https://github.com/karsanda/blueprint/issues/32))
+- [x] Show the Folder a notification comes from when the Developer clicks it ([#32](https://github.com/karsanda/blueprint/issues/32))
 
 Test cases:
 

@@ -17,6 +17,8 @@ export interface RuntimeShared {
   reviewRoot: string
   /** The window the notifier brings forward. */
   win: BrowserWindow
+  /** Shows an open Folder, as a click on its notification does before focusing its session. */
+  showFolder(id: string): void
   hookSettingsFor(startKey: string): string
   hookUrlFor(startKey: string): string
 }
@@ -78,7 +80,11 @@ export async function openRuntime(
     notifier: new NeedsYouNotifier(
       shared.win,
       () => basename(folder),
-      (tabId) => send('status:focus', tabId),
+      (tabId) => {
+        // Show the Folder first, so its page is the one that takes the keyboard.
+        shared.showFolder(id)
+        send('status:focus', tabId)
+      },
     ),
     hookSettingsFor: (startKey) => shared.hookSettingsFor(startKey),
     hookUrlFor: (startKey) => shared.hookUrlFor(startKey),

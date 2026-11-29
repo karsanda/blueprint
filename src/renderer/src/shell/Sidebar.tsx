@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import type { FolderEntry, FoldersState } from '../../../shared/api'
+import { Light } from '../status/Light'
 
 /** The open Folders in the order they were added, the shown one marked, and Add Folder… at the bottom. */
 export function Sidebar({ state, onAdd }: { state: FoldersState | null; onAdd: () => void }) {
@@ -32,6 +33,7 @@ export function Sidebar({ state, onAdd }: { state: FoldersState | null; onAdd: (
 /** One open Folder: its name, and below it the folder it sits in, so two Folders with one name differ. */
 function FolderRow({ entry, shown }: { entry: FolderEntry; shown: boolean }) {
   const parentId = useId()
+  const lightId = useId()
   return (
     <li
       data-folder={entry.id}
@@ -40,13 +42,16 @@ function FolderRow({ entry, shown }: { entry: FolderEntry; shown: boolean }) {
       <button
         type="button"
         aria-label={entry.name}
-        aria-describedby={parentId}
+        aria-describedby={entry.status ? `${lightId} ${parentId}` : parentId}
         aria-current={shown ? 'true' : undefined}
         title={entry.folder}
         onClick={() => window.blueprint.showFolder(entry.id)}
         className="block w-full px-3 py-1.5 text-left outline-none focus-visible:bg-bp-sel"
       >
-        <span className={`block truncate ${shown ? 'text-bp-head' : 'text-bp-ink'}`}>{entry.name}</span>
+        <span className={`flex items-center ${shown ? 'text-bp-head' : 'text-bp-ink'}`}>
+          {entry.status && <Light id={lightId} status={entry.status} />}
+          <span className="truncate">{entry.name}</span>
+        </span>
         <span id={parentId} className="block truncate font-mono text-[11px] text-bp-muted">
           {entry.parent}
         </span>

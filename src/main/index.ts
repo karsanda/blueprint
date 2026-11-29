@@ -126,6 +126,7 @@ void app.whenReady().then(async () => {
       userData,
       reviewRoot: reviewDir.dir,
       win,
+      showFolder: (id) => folders?.show(id),
       hookSettingsFor: (startKey) =>
         writeHookSettings(hd.dir, startKey, hookSettings(shared.hookUrlFor(startKey), l.token)),
       hookUrlFor: (startKey) => `${l.url}/${startKey}`,

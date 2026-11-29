@@ -8,7 +8,7 @@ import {
   WebContentsView,
   type WebPreferences,
 } from 'electron'
-import type { FolderArea, FoldersState } from '../../shared/api'
+import type { ClaudeStatus, FolderArea, FoldersState } from '../../shared/api'
 import { folderLabel } from '../../shared/folders'
 import { guardFolderPage } from '../guard'
 import type { IpcDeps, IpcRoutes } from '../ipc'
@@ -70,6 +70,8 @@ export class FolderWindow implements IpcRoutes {
    * load or has not loaded never said so, and neither does an error page put in its place.
    */
   private readonly answering = new WeakSet<FolderHost>()
+  /** Each Folder page's most urgent Claude status, as the page said; none while no session runs. */
+  private readonly statuses = new WeakMap<FolderHost, ClaudeStatus>()
   /** The pop-out windows this code hid with their Folder, which it shows again with it. */
   private readonly hiddenPopouts = new WeakSet<BrowserWindow>()
   private closing: Promise<void> | undefined
@@ -92,6 +94,7 @@ export class FolderWindow implements IpcRoutes {
         id: h.id,
         folder: h.runtime.folder,
         ...folderLabel(h.runtime.folder, homedir()),
+        status: this.statuses.get(h) ?? null,
       })),
       shown: this.hosts.shown?.id ?? null,
       ...(this.problem === undefined ? {} : { problem: this.problem }),
@@ -164,6 +167,22 @@ export class FolderWindow implements IpcRoutes {
   listensForClose(sender: WebContents): void {
     const host = this.hostOf(sender)
     if (host) this.answering.add(host)
+  }
+
+  /** The Folder page that sent the call has this status now; the shell page hears of a change only. */
+  setStatusOf(sender: WebContents, status: ClaudeStatus | null): void {
+    const host = this.hostOf(sender)
+    if (!host) return
+    if (status === null) this.forgetStatus(host)
+    else if (this.statuses.get(host) !== status) {
+      this.statuses.set(host, status)
+      this.tellShell()
+    }
+  }
+
+  /** A page that is gone, replaced, or reports `null` shows no status: its sessions are not running. */
+  private forgetStatus(host: FolderHost): void {
+    if (this.statuses.delete(host)) this.tellShell()
   }
 
   /** Shows the Folder whose page sent the call. */
@@ -270,10 +289,20 @@ export class FolderWindow implements IpcRoutes {
     })
     // A document that took the page's place has not said it listens yet. Only one that commits counts: the
     // page guard cancels every navigation the page starts itself, and the page stays as it was.
-    contents.on('did-navigate', () => this.answering.delete(host))
+    contents.on('did-navigate', () => {
+      this.answering.delete(host)
+      this.forgetStatus(host)
+    })
     contents.on('did-fail-load', (_e, code, _description, _url, isMainFrame) => {
       // -3 is ERR_ABORTED, a cancelled navigation, which leaves the page as it was.
-      if (isMainFrame && code !== -3) this.answering.delete(host)
+      if (isMainFrame && code !== -3) {
+        this.answering.delete(host)
+        this.forgetStatus(host)
+      }
+    })
+    contents.on('render-process-gone', () => {
+      this.answering.delete(host)
+      this.forgetStatus(host)
     })
     this.win.contentView.addChildView(view)
     this.hosts.add(host)
@@ -301,6 +330,10 @@ export class FolderWindow implements IpcRoutes {
     }
     this.win.setTitle((shown && this.titles.get(shown)) || 'Blueprint')
     this.focusShown()
+    this.tellShell()
+  }
+
+  private tellShell(): void {
     sendTo(this.win, 'folders:update', this.state())
   }
 

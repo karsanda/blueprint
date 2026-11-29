@@ -5,6 +5,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { installReview } from './review/install'
+import { installFolderStatus } from './status/folderStatus'
 import { installStatus } from './status/install'
 import { installProbe } from './terminal/probe'
 
@@ -16,6 +17,7 @@ await Promise.all([
 
 installProbe()
 installStatus()
+installFolderStatus()
 installReview()
 
 createRoot(document.getElementById('root')!).render(

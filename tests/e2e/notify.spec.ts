@@ -1,39 +1,9 @@
 import { basename } from 'node:path'
-import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test'
-import { launch, probeCall, probeText, readLog, typeInto } from './launch'
+import { expect, type Locator, type Page, test } from '@playwright/test'
+import { launch, probeCall, probeText, readLog, shownNotifications, stubDesktop, typeInto } from './launch'
 
 function groupWith(page: Page, title: string): Locator {
   return page.locator('.dv-groupview', { has: page.locator('.dv-tab', { hasText: title }) })
-}
-
-/** Stubs what the desktop does: whether the window is in front, and what the Notification shows. */
-async function stubDesktop(
-  app: ElectronApplication,
-  opts: { focused: boolean; supported?: boolean },
-): Promise<void> {
-  await app.evaluate(
-    ({ BrowserWindow, Notification }, { focused, supported }) => {
-      const win = BrowserWindow.getAllWindows()[0]
-      if (!win) throw new Error('No window')
-      globalThis.shown = []
-      globalThis.windowCalls = []
-      win.isFocused = () => focused
-      const focus = win.focus.bind(win)
-      win.focus = () => {
-        globalThis.windowCalls?.push('focus')
-        focus()
-      }
-      Notification.isSupported = () => supported
-      Notification.prototype.show = function (this: Electron.Notification) {
-        globalThis.shown?.push(this)
-      }
-    },
-    { focused: opts.focused, supported: opts.supported ?? true },
-  )
-}
-
-async function shownNotifications(app: ElectronApplication): Promise<{ title: string; body: string }[]> {
-  return app.evaluate(() => (globalThis.shown ?? []).map((n) => ({ title: n.title, body: n.body })))
 }
 
 test('a desktop notification appears when a session needs the Developer and the window is not in front', async () => {

@@ -17,6 +17,10 @@ const fakes = vi.hoisted(() => {
       isCrashed: () => false,
       close: () => undefined,
       send: () => undefined,
+      /** As Chromium does: runs the handlers the code put on the event. */
+      emit: (event: string, ...args: unknown[]) => {
+        for (const h of handlers.get(event) ?? []) h.f(...args)
+      },
       focus: () => undefined,
       loadURL: () => Promise.resolve(),
       /** As Chromium does once the page has closed. */
@@ -79,11 +83,19 @@ vi.mock('./runtime', () => ({
 const { BrowserWindow } = await import('electron')
 const { folderKey } = await import('../layout/store')
 const { openRuntime } = await import('./runtime')
+const { sendTo } = await import('../send')
 const { FolderWindow } = await import('./window')
 
 function folderWindow(): InstanceType<typeof FolderWindow> {
   const win = new BrowserWindow()
-  const shared = { userData: '/u', reviewRoot: '/r', win, hookSettingsFor: () => '', hookUrlFor: () => '' }
+  const shared = {
+    userData: '/u',
+    reviewRoot: '/r',
+    win,
+    showFolder: () => {},
+    hookSettingsFor: () => '',
+    hookUrlFor: () => '',
+  }
   return new FolderWindow(win, shared, (file) => `blueprint://app/${file}`)
 }
 
@@ -114,5 +126,47 @@ describe('FolderWindow', () => {
     await Promise.all([closed, again, all])
     // A Folder opened now would take its lock as Blueprint quits, and keep it.
     expect(openRuntime).toHaveBeenCalledTimes(1)
+  })
+
+  it("puts a Folder page's status in the state, and tells the shell page once per change", async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    const page = folders.hosts.entries[0]?.view.webContents
+    if (!page) throw new Error('No Folder view')
+    vi.mocked(sendTo).mockClear()
+    folders.setStatusOf(page, 'working')
+    folders.setStatusOf(page, 'working')
+    expect(folders.state().open[0]?.status).toBe('working')
+    expect(vi.mocked(sendTo)).toHaveBeenCalledTimes(1)
+  })
+
+  it('forgets the status of a Folder page that crashed', async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    const page = folders.hosts.entries[0]?.view.webContents
+    if (!page) throw new Error('No Folder view')
+    folders.setStatusOf(page, 'needs-you')
+    expect(folders.state().open[0]?.status).toBe('needs-you')
+    fakes.views[0]?.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    expect(folders.state().open[0]?.status).toBeNull()
+  })
+
+  it('forgets the status on a failed main-frame load, but not on a cancelled one', async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    const page = folders.hosts.entries[0]?.view.webContents
+    if (!page) throw new Error('No Folder view')
+    folders.setStatusOf(page, 'working')
+    fakes.views[0]?.webContents.emit('did-fail-load', {}, -3, 'ERR_ABORTED', 'file:///x', true)
+    expect(folders.state().open[0]?.status).toBe('working')
+    fakes.views[0]?.webContents.emit('did-fail-load', {}, -6, 'ERR_FILE_NOT_FOUND', 'file:///x', true)
+    expect(folders.state().open[0]?.status).toBeNull()
+  })
+
+  it('ignores a status from a page that is no Folder page', async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    folders.setStatusOf(new BrowserWindow().webContents, 'needs-you')
+    expect(folders.state().open.map((e) => e.status)).toEqual([null])
   })
 })

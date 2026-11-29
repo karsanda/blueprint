@@ -16,14 +16,14 @@ The Developer learns at once when a Claude session waits for them, even while lo
 2. System marks the session as Needs you on its tab, its pane and the title bar.
 3. System shows a desktop notification when the window is not in front.
 4. Developer clicks the notification or the marked tab.
-5. System brings the window forward and focuses the session.
+5. System brings the window forward, shows the session's Folder, and focuses the session.
 6. Developer answers Claude Code.
 7. System marks the session as working.
 8. Claude Code finishes its turn, and System marks the session as idle.
 
 ## Alternative Flow 1: The window is in front
 
-At step 3, a Blueprint window is in front. System skips the notification; the marks from step 2 are enough.
+At step 3, a Blueprint window is in front. System skips the notification; the marks from step 2 are enough. For a Folder that is hidden, the mark on its sidebar row is the cue.
 
 ## Alternative Flow 2: Notifications are turned off
 
@@ -94,4 +94,4 @@ Test cases:
 ## Resources
 
 - Notes: [Claude sessions](../../domain/claude_sessions/notes.md)
-- Related: [Talk to Claude in a pane](talk_to_claude_in_a_pane.md)
+- Related: [Talk to Claude in a pane](talk_to_claude_in_a_pane.md), [Work on several Folders](work_on_several_folders.md)

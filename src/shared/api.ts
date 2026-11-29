@@ -10,6 +10,8 @@ export interface FolderEntry {
   folder: string
   name: string
   parent: string
+  /** The most urgent status of the Folder's Claude sessions; `null` when none runs. */
+  status: ClaudeStatus | null
 }
 
 /** The window's open Folders in the order they were added, the shown one, and why a Folder argument did not open. */
@@ -143,6 +145,8 @@ export interface BlueprintApi {
   showFolder(id: string): void
   /** The shell page's: closes an open Folder, by its id; one where something works asks on its own page first. */
   closeFolder(id: string): void
+  /** The Folder page's: tells the window the most urgent status of its Claude sessions, `null` when none runs. */
+  setFolderStatus(status: ClaudeStatus | null): void
   /**
    * The Folder page's: calls `cb` when the shell asks to close this Folder. Subscribing tells main the page
    * answers; until then, closing the Folder does not ask. Unsubscribing does not tell main, so a page keeps

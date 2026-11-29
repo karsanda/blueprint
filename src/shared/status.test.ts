@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClaudeStatus, StatusSignal } from './api'
-import { nextStatus, windowTitle } from './status'
+import { isFolderStatus, mostUrgent, nextStatus, windowTitle } from './status'
 
 describe('nextStatus', () => {
   const cases: [ClaudeStatus, StatusSignal, ClaudeStatus][] = [
@@ -42,5 +42,26 @@ describe('windowTitle', () => {
     expect(windowTitle([])).toBe('Blueprint')
     expect(windowTitle(['Claude'])).toBe('Needs you: Claude — Blueprint')
     expect(windowTitle(['Claude', 'Claude 2'])).toBe('Needs you: Claude, Claude 2 — Blueprint')
+  })
+})
+
+describe('mostUrgent', () => {
+  it('takes Needs you over Working over Idle, and ignores sessions that are not running', () => {
+    expect(mostUrgent(['idle', 'working', undefined, 'needs-you'])).toBe('needs-you')
+    expect(mostUrgent(['idle', undefined, 'working'])).toBe('working')
+    expect(mostUrgent(['idle', undefined])).toBe('idle')
+  })
+  it('gives null when no Claude session runs', () => {
+    expect(mostUrgent([])).toBeNull()
+    expect(mostUrgent([undefined, undefined])).toBeNull()
+  })
+})
+
+describe('isFolderStatus', () => {
+  it.each([null, 'idle', 'working', 'needs-you'])('accepts %o', (value) => {
+    expect(isFolderStatus(value)).toBe(true)
+  })
+  it.each([undefined, 'busy', {}, 1])('refuses %o', (value) => {
+    expect(isFolderStatus(value)).toBe(false)
   })
 })

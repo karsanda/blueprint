@@ -72,6 +72,7 @@ Considered on 2026-11-29 with the Developer:
 - 200 px wide, fixed. « at its top hides it to a 20 px strip with ☰, and ☰ shows it again.
 - OPEN lists the open Folders in the order they were added. Each row has the Folder's name, its parent path in small monospace (so two Folders with one name can be told apart), and the status light of its most urgent Claude session: Needs you, then working, then idle. The shown Folder is highlighted. A row shows × on hover, which closes that Folder.
 - Each Folder page reports its most urgent status to main whenever it changes, and main passes the list to the shell page.
+- A Folder whose page crashed, or was replaced by another document, shows no light until its page reports again.
 - The strip shows the most urgent status among the hidden Folders.
 - RECENT lists up to 10 Folders that are not open, most recently opened first. A Folder that no longer exists is left out when the list is drawn. Right-click offers "Remove from list".
 - "+ Add Folder…" at the bottom opens the folder picker. Picking an open Folder shows it instead.
@@ -136,6 +137,5 @@ Checked on 2026-11-30 on Ubuntu's GNOME desktop with two Folders, through XWayla
 
 ## Entries to update when building
 
-- [Know when Claude needs me](../../usecase/blueprint/know_when_claude_needs_me.md), step 5: System also shows the session's Folder.
 - [Talk to Claude in a pane](../../usecase/blueprint/talk_to_claude_in_a_pane.md), Alternative Flow 3: another Blueprint is now only a second install or a dev run.
 - [Claude sessions notes](../claude_sessions/notes.md), "One Blueprint per Folder", and [Release notes](../release/notes.md), the `blueprint` command, Slice 4: they change once a second start hands its Folder to the running Blueprint.

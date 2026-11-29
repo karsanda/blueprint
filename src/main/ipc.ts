@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { clipboard, ipcMain, type WebContents } from 'electron'
 import type {
+  ClaudeStatus,
   FileDiff,
   FolderArea,
   FoldersState,
@@ -12,6 +13,7 @@ import type {
   StartRequest,
   StartResult,
 } from '../shared/api'
+import { isFolderStatus } from '../shared/status'
 import { isRecord, layoutFile, readLayout, writeLayout } from './layout/store'
 import type { NeedsYouNotifier } from './notify'
 import type { ReviewService } from './review/service'
@@ -59,6 +61,8 @@ export interface IpcRoutes {
   closeFolderOf(sender: WebContents): void
   /** The Folder of this page: its page listens for close requests from now on. */
   listensForClose(sender: WebContents): void
+  /** The Folder of this page: its Claude sessions' most urgent status, `null` when none runs. */
+  setStatusOf(sender: WebContents, status: ClaudeStatus | null): void
   setArea(area: FolderArea): void
 }
 
@@ -108,6 +112,9 @@ export function registerIpc(routes: IpcRoutes, userData: string): void {
   })
   ipcMain.on('folder:show', (e) => routes.showFolderOf(e.sender))
   ipcMain.on('folder:close-confirmed', (e) => routes.closeFolderOf(e.sender))
+  ipcMain.on('folder:status', (e, status: unknown) => {
+    if (isFolderStatus(status)) routes.setStatusOf(e.sender, status)
+  })
   ipcMain.on('folder:close-ready', (e) => routes.listensForClose(e.sender))
   ipcMain.on('folders:area', (e, area: unknown) => {
     if (!routes.isShell(e.sender) || !isArea(area)) return
