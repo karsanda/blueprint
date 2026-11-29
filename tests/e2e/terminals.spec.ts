@@ -52,3 +52,30 @@ test('terminals draw without WebGL', async () => {
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await app.close()
 })
+
+test('only the terminals that show keep a WebGL renderer', async () => {
+  const { app, page, log } = await launch()
+  await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
+  // WebGL draws on a canvas in the terminal's screen; xterm's DOM renderer draws rows of elements.
+  const webgl = (tabId: string) => page.locator(`[data-tab="${tabId}"] .xterm-screen canvas`)
+  await expect(webgl('shell-1')).not.toHaveCount(0)
+  await page
+    .locator('.dv-groupview', { has: page.locator('.dv-tab', { hasText: 'Shell' }) })
+    .getByRole('button', { name: 'New shell' })
+    .click()
+  await expect.poll(() => probeText(page, 'shell-2')).toContain('fake-shell ready')
+  await expect(webgl('shell-2')).not.toHaveCount(0)
+  await expect(webgl('shell-1')).toHaveCount(0)
+  await page.locator('.dv-tab', { hasText: /^\s*Shell\s*$/ }).click()
+  await expect(webgl('shell-1')).not.toHaveCount(0)
+  await expect(webgl('shell-2')).toHaveCount(0)
+  // It still takes keys: once dockview has shown the pane, its terminal can take the keyboard.
+  const textarea = page.locator('[data-tab="shell-1"] .xterm-helper-textarea')
+  await expect(async () => {
+    await textarea.focus()
+    await expect(textarea).toBeFocused({ timeout: 300 })
+  }).toPass()
+  await page.keyboard.type('x')
+  await expect.poll(() => readLog(log, 'fake-shell.input')).toContain('x')
+  await app.close()
+})
