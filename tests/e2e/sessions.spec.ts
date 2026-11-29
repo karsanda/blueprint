@@ -2,14 +2,15 @@ import { type ElectronApplication, expect, type Locator, type Page, test } from 
 import {
   dropTab,
   gitFolder,
+  keepKeyTrails,
   type Launched,
   launch,
   probeText,
   readLog,
-  saveKeyTrail,
   typeInto,
-  watchKeys,
 } from './launch'
+
+keepKeyTrails()
 
 function groupWith(page: Page, title: string): Locator {
   return page.locator('.dv-groupview', { has: page.locator('.dv-tab', { hasText: title }) })
@@ -199,24 +200,12 @@ test('a saved layout with Claude 2 opens it again', async () => {
 const header = (page: Page) => page.locator('[data-tab="changes"] .bp-changes-session')
 const row = (page: Page, path: string) => page.locator(`[data-tab="changes"] [data-path="${path}"]`)
 
-/** The launch of the running test's twoSessions, whose keys afterEach explains if the test fails (#59). */
-let watched: Launched | undefined
-
-// oxlint-disable-next-line no-empty-pattern -- Playwright needs the fixtures argument destructured.
-test.afterEach(async ({}, info) => {
-  const run = watched
-  watched = undefined
-  if (run && info.status !== info.expectedStatus) await saveKeyTrail(run)
-})
-
 async function twoSessions(): Promise<Launched> {
   const run = await launch({ folder: gitFolder() })
   await expect.poll(() => probeText(run.page, 'claude-1')).toContain('claude ready')
   await openSession(run.page, 'Claude', 'claude-2')
   await expect.poll(() => probeText(run.page, 'claude-2')).toContain('claude ready')
   await expect(run.page.locator('[data-tab="claude-2"]')).toHaveAttribute('data-status', 'idle')
-  await watchKeys(run.page)
-  watched = run
   return run
 }
 

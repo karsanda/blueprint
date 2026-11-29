@@ -1,7 +1,18 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test'
-import { gitFolder, launch, probeRenders, probeText, readLog, typeInto, windowsShow } from './launch'
+import {
+  gitFolder,
+  keepKeyTrails,
+  launch,
+  probeRenders,
+  probeText,
+  readLog,
+  typeInto,
+  windowsShow,
+} from './launch'
+
+keepKeyTrails()
 
 /** A tab by its exact title: `Shell` is also part of `Shell 2`. */
 function tab(page: Page, title: string): Locator {

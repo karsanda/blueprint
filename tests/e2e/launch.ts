@@ -75,8 +75,7 @@ let launches = 0
  * A log of one launch in the test's output folder, `app-<n>.log`: each step of the start, and what the app
  * prints. CI keeps the output folder of a failed run, so a launch that hangs leaves a trail.
  */
-function launchLog(): (line: string) => void {
-  const n = ++launches
+function launchLog(n: number): (line: string) => void {
   let file: string
   try {
     file = test.info().outputPath(`app-${n}.log`)
@@ -87,6 +86,31 @@ function launchLog(): (line: string) => void {
   mkdirSync(dirname(file), { recursive: true })
   const start = Date.now()
   return (line) => appendFileSync(file, `${String(Date.now() - start).padStart(6)} ms  ${line}\n`)
+}
+
+/** The running test's launches, each with the number of its app log, for keepKeyTrails. */
+let watched: { run: Launched; n: number; testId: string }[] = []
+
+function testId(): string | undefined {
+  try {
+    return test.info().testId
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Makes each failed test in the calling spec file print and save a key trail for each of its launches, as
+ * `key-trail-<n>.txt` beside `app-<n>.log` (#59). Call it once, at the top of the spec file.
+ */
+export function keepKeyTrails(): void {
+  // oxlint-disable-next-line no-empty-pattern -- Playwright needs the fixtures argument destructured.
+  test.afterEach(async ({}, info) => {
+    const mine = watched.filter((w) => w.testId === info.testId)
+    watched = watched.filter((w) => w.testId !== info.testId)
+    if (info.status === info.expectedStatus) return
+    for (const { run, n } of mine) await saveKeyTrail(run, n)
+  })
 }
 
 export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
@@ -112,7 +136,8 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
     if (value === undefined) delete env[key]
     else env[key] = value
   }
-  const record = launchLog()
+  const n = ++launches
+  const record = launchLog(n)
   record(`launching, at ${new Date().toISOString()}`)
   const app = await electron.launch({
     args: [
@@ -137,7 +162,12 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   // The renderer installs the probe when its script runs, which can be after the DOM is loaded.
   await page.waitForFunction(() => window.blueprintProbe !== undefined, undefined, { timeout: 15000 })
   record('probe ready')
-  return { app, page, log, folder: folder ?? '', home }
+  const run = { app, page, log, folder: folder ?? '', home }
+  await watchKeys(page).catch((e: unknown) => record(`key trail not started: ${String(e)}`))
+  const id = testId()
+  // Only this test's launches stay: a spec without keepKeyTrails never clears its own.
+  watched = id === undefined ? [] : [...watched.filter((w) => w.testId === id), { run, n, testId: id }]
+  return run
 }
 
 /** A file the fake programs wrote, or '' when it doesn't exist yet. */
@@ -226,10 +256,10 @@ export async function lastReview(page: Page): Promise<ReviewState | undefined> {
 
 /**
  * Starts a record, on `window.keyTrail`, of where focus goes and where it leaves from, where each key and
- * mouse button lands, and when the window gains or loses focus. saveKeyTrail reads it back when a test
- * fails (#59).
+ * mouse button lands, and when the window gains or loses focus. launch starts it on every launch, and
+ * saveKeyTrail reads it back when a test fails (#59).
  */
-export async function watchKeys(page: Page): Promise<void> {
+async function watchKeys(page: Page): Promise<void> {
   await page.evaluate(() => {
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- it runs in the page, so it lives in this function.
     const where = (target: EventTarget | null): string => {
@@ -279,35 +309,42 @@ interface PageNow {
   events: string[]
 }
 
-/** A promise's value, or `fallback`'s once it rejects or gives no answer within 3 s. */
+/** A promise's value, or `fallback`'s when it rejects (given its error's first line) or takes over 3 s. */
 async function within<T>(promise: Promise<T>, fallback: (why: string) => T): Promise<T> {
   let timer: NodeJS.Timeout | undefined
   const late = new Promise<T>((settle) => {
     timer = setTimeout(() => settle(fallback('no answer in 3 s')), 3000)
   })
   try {
-    return await Promise.race([promise.catch((e: unknown) => fallback(String(e))), late])
+    return await Promise.race([
+      promise.catch((e: unknown) =>
+        fallback((e instanceof Error ? e.message : String(e)).split('\n')[0] ?? ''),
+      ),
+      late,
+    ])
   } finally {
     clearTimeout(timer)
   }
 }
 
 /**
- * Prints, and saves as `key-trail.txt` in the test's output folder, what tells where a failed test's keys
- * went: the record since watchKeys, where the keyboard is now, which windows have focus, and what each
- * fake program received (#59).
+ * Prints, and saves as `key-trail-<n>.txt` in the test's output folder, what tells where a failed test's
+ * keys went in the launch whose log is `app-<n>.log`: the record since watchKeys, where the keyboard is now,
+ * which windows have focus, and what each fake program received (#59).
  */
-export async function saveKeyTrail(run: Launched): Promise<void> {
+async function saveKeyTrail(run: Launched, n: number): Promise<void> {
   const now = await within<PageNow>(
-    run.page.evaluate(() => ({
-      keyboard: window.keyTrail?.where(document.activeElement) ?? 'not watched',
-      pageFocused: document.hasFocus(),
-      activeTabs: [...document.querySelectorAll('.dv-groupview')].map(
-        (g) => g.querySelector('.dv-active-tab')?.textContent?.trim() ?? '(none)',
-      ),
-      startedAt: window.keyTrail?.startedAt,
-      events: window.keyTrail?.events ?? [],
-    })),
+    run.page.isClosed()
+      ? Promise.reject(new Error('closed before the test failed'))
+      : run.page.evaluate(() => ({
+          keyboard: window.keyTrail?.where(document.activeElement) ?? 'not watched',
+          pageFocused: document.hasFocus(),
+          activeTabs: [...document.querySelectorAll('.dv-groupview')].map(
+            (g) => g.querySelector('.dv-active-tab')?.textContent?.trim() ?? '(none)',
+          ),
+          startedAt: window.keyTrail?.startedAt,
+          events: window.keyTrail?.events ?? [],
+        })),
     (why) => ({ keyboard: `page unreadable: ${why}`, events: [] }),
   )
   const windows = await within(
@@ -330,10 +367,10 @@ export async function saveKeyTrail(run: Launched): Promise<void> {
       const input = readLog(run.log, `${name}.input`)
       return `  ${name}: ${input ? JSON.stringify(input) : 'nothing'}`
     })
-  // Wall-clock time, to line the trail up with the launch's app-<n>.log, whose first line has it too.
+  // Wall-clock time, to line the trail up with app-<n>.log, whose first line has it too.
   const at = now.startedAt === undefined ? '' : `, at ${new Date(now.startedAt).toISOString()}`
   const text = [
-    'Key trail (#59)',
+    `Key trail of app-${n}.log (#59)`,
     '',
     'Now:',
     `  keyboard: ${now.keyboard}`,
@@ -341,14 +378,14 @@ export async function saveKeyTrail(run: Launched): Promise<void> {
     `  active tabs: ${now.activeTabs?.join(' | ') ?? 'unknown'}`,
     `  windows: ${windows.join('; ')}`,
     '',
-    `Since the test started watching${at}:`,
+    `Since the launch${at}:`,
     ...now.events.map((e) => `  ${e}`),
     '',
     'What each fake program received:',
     ...(inputs.length ? inputs : ['  no fake program started']),
     '',
   ].join('\n')
-  writeFileSync(test.info().outputPath('key-trail.txt'), text)
+  writeFileSync(test.info().outputPath(`key-trail-${n}.txt`), text)
   console.log(text)
 }
 
