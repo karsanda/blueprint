@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Change } from '../../shared/api'
 
@@ -99,6 +99,7 @@ function run(
   cwd: string,
   env: NodeJS.ProcessEnv,
   timeoutMs: number,
+  input?: string,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(git, args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 30 }, (error, stdout) => {
@@ -106,6 +107,7 @@ function run(
       if (error) reject(error)
       else resolve(stdout)
     })
+    if (input !== undefined) child.stdin?.end(input)
     // Gives up at once, even on a git that does not end when killed, so nothing waits on it any longer.
     const timer = setTimeout(() => {
       child.kill()
@@ -122,6 +124,8 @@ function run(
 export class SnapshotStore {
   private chain: Promise<unknown> = Promise.resolve()
   private running = 0
+  /** Blobs keepBlobs copied into the store's packs, which a check for loose objects cannot see. */
+  private readonly copied = new Set<string>()
 
   private constructor(
     private readonly folder: string,
@@ -189,7 +193,13 @@ export class SnapshotStore {
       await this.exec(['add', '-A', '--', '.', NOT_LFS])
       return (await this.exec(['write-tree'])).trim()
     })
-    this.chain = result.then(
+    // After the tree is known, so no reply waits for it, but before the next snapshot starts.
+    const kept = result.then((tree) =>
+      this.keepBlobs(tree).catch((error: unknown) => {
+        console.warn('Review could not copy the content only the repository keeps:', error)
+      }),
+    )
+    this.chain = kept.then(
       () => undefined,
       () => undefined,
     )
@@ -233,8 +243,39 @@ export class SnapshotStore {
     ])
   }
 
-  private exec(args: string[]): Promise<string> {
-    return run(this.git, args, this.folder, this.env, this.timeoutMs)
+  /**
+   * Copies into the store the blobs of `tree` that it reads only from the repository, unless HEAD names
+   * them. The repository may hold such a blob as unreachable, staged once and then unstaged for example,
+   * and a git gc would then prune it from under the store's trees. Usually one git command: `git add` writes
+   * new content into the store as loose objects, and blobs copied once are remembered.
+   */
+  private async keepBlobs(tree: string): Promise<void> {
+    const listing = ['diff-tree', '-r', '-z', '--no-renames', '--no-abbrev', '--diff-filter=AMT']
+    const raw = await this.exec([...listing, 'HEAD', tree]).catch(async () =>
+      // No commit yet: compared with the empty tree.
+      this.exec([...listing, (await this.exec(['hash-object', '-t', 'tree', '/dev/null'])).trim(), tree]),
+    )
+    const objects = this.env['GIT_OBJECT_DIRECTORY'] ?? ''
+    const missing = new Set<string>()
+    const tokens = raw.split('\0')
+    for (let i = 0; i + 1 < tokens.length; i += 2) {
+      // `:<old mode> <new mode> <old blob> <new blob> <status>`; a submodule's commit is not the store's.
+      const [, newMode, , blob] = tokens[i].split(' ')
+      if (!blob || newMode === '160000' || this.copied.has(blob)) continue
+      if (!existsSync(join(objects, blob.slice(0, 2), blob.slice(2)))) missing.add(blob)
+    }
+    if (missing.size === 0) return
+    mkdirSync(join(objects, 'pack'), { recursive: true })
+    await this.exec(
+      ['pack-objects', '-q', join(objects, 'pack', 'pack')],
+      this.env,
+      `${[...missing].join('\n')}\n`,
+    )
+    for (const blob of missing) this.copied.add(blob)
+  }
+
+  private exec(args: string[], env = this.env, input?: string): Promise<string> {
+    return run(this.git, args, this.folder, env, this.timeoutMs, input)
   }
 }
 
