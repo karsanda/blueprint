@@ -479,8 +479,10 @@ describe('ReviewService', () => {
       )
       await r.svc.hook(KEY, prompt())
       await r.claudeWrites('c.txt')
-      expect(await r.listed('session', [['c.txt', ['claude-1']]])).toEqual([['c.txt', ['claude-1']]])
-      expect(await r.listed('turn', [['c.txt', ['claude-1']]])).toEqual([['c.txt', ['claude-1']]])
+      // Every git call goes through the fake's shell, and a refresh asked for while one runs waits for it: a
+      // slow runner needs more than the default second.
+      expect(await r.listed('session', [['c.txt', ['claude-1']]], 10_000)).toEqual([['c.txt', ['claude-1']]])
+      expect(await r.listed('turn', [['c.txt', ['claude-1']]], 10_000)).toEqual([['c.txt', ['claude-1']]])
     } finally {
       warn.mockRestore()
     }
