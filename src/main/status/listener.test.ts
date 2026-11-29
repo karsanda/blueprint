@@ -81,6 +81,14 @@ describe('hook listener', () => {
     expect(events[0]).toEqual(stop)
   })
 
+  it('reads why a SessionEnd ended the session', async () => {
+    const { events, l } = await start()
+    const end = { hook_event_name: 'SessionEnd', session_id: 's1', reason: 'clear' }
+    await post(l, JSON.stringify(end))
+    await expect.poll(() => events.length).toBe(1)
+    expect(events[0]).toEqual(end)
+  })
+
   it('waits for the handler before replying', async () => {
     listener = await startHookListener(() => new Promise<void>((r) => setTimeout(r, 300)))
     const started = Date.now()
