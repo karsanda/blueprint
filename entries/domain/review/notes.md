@@ -118,11 +118,18 @@ One more gap, too fine for the use case:
 
 - The snapshot after a `Bash` command runs in the background. When the next prompt arrives first, the command's touches can land in the next turn.
 
-## Panes
+## The Changes pane
 
-- Changes: a narrow pane on the left, full height. It shows the Claude session focused last; its header names that session and switches between This turn and This session. Each row shows ● with the names of the sessions that made it, or ○ for changed outside Claude, then the path, and the added and removed line counts. Picking a row shows that Change in the Difference pane.
-- Difference: top right. It shows the picked Change and follows each refresh. It empties when the Change leaves the list.
-- When the Folder is not under Git, or Git is not installed, the Changes pane explains that review needs Git.
+The list of Changes and the difference of the picked one share one pane, Changes ([#35](https://github.com/karsanda/blueprint/issues/35)). Up to v0.1.2 they were two panes, Changes and Difference.
+
+- List: it shows the Claude session focused last. Its header names that session and switches between This turn and This session. The header sits at the top of the list, in either arrangement. Each row shows ● with the names of the sessions that made it, or ○ for changed outside Claude, then the path, and the added and removed line counts.
+- Difference: picking a row shows that Change's difference in the same pane. No other tab or pane becomes active. The difference follows each refresh, and empties when the Change leaves the list. Before a pick it says `Pick a change to see its difference.`
+- When the Folder is not under Git, or Git is not installed, the list explains that review needs Git.
+- Arrangement: the pane follows its dockview panel's width, not a size measured inside it, so a scrollbar cannot flip it. At 800 px or wider, the list sits on the left and the difference on the right. Narrower, the list sits on top and the difference below. dockview sets the pane's width, never its content, so the arrangement cannot flap. A width of 0, as behind a zoomed pane, keeps the arrangement it had. 800 px is a design call: about 240 px of list beside an 80-column difference with its line numbers. In the default layout the pane is narrower, so it opens with the list on top.
+- Divider: shadcn/ui's Resizable, on `react-resizable-panels`. Two panels with a handle between them, side by side or stacked as the arrangement says. The handle takes the keyboard, and the arrow keys resize, as the library provides. Neither side gets below 15% of the pane (a design call).
+- Sizes: the list's share in percent, one for each arrangement, so a change of arrangement brings back that arrangement's own size. Defaults: 30 beside, 35 above (a design call). They live in the panel's params, so `toJSON` saves them and `fromJSON` brings them back. `updateParameters` fires dockview's layout change (reason `panelParameters`), so the usual 500 ms layout save picks them up. The pane writes them when a drag or a key ends, not on every frame.
+- Why Resizable: the other way considered was a divider of our own. It needs no library, but its drag, keys and accessibility labels would all be ours. Resizable gives both directions, the keys and an accessible separator, and moves toward more shadcn/ui components ([#33](https://github.com/karsanda/blueprint/issues/33)). Its cost is one dependency.
+- The 2-second refresh runs while the pane is shown and its window is in view, as before.
 - Main owns the snapshots and the git calls. How the list and the difference reach the renderer is left to the build.
 
 ## Drawing the difference
