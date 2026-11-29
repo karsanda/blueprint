@@ -193,9 +193,14 @@
 .bp-overlap {
   flex: none;
   margin-right: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 10px;
   line-height: 1;
   color: var(--bp-del);
+  cursor: pointer;
 }
 .bp-mark-outside {
   color: var(--bp-muted);

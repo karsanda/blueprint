@@ -101,7 +101,7 @@ Claude Code can run a subagent in the background. The turn then ends at once. Th
 
 Blueprint keeps one touch log for the Folder: each touch records the path, the session's tab and a sequence number. A range starts at the sequence number reached when its base was taken: the shown session's latest Developer prompt for This turn, its start for This session. So a path Claude touched before the range and the Developer changed since counts as outside Claude. A closed session's touches stay in the log, under its last name.
 
-Two sessions overlap when both touched the same path since each of them started. Both tabs then show an overlap mark that names the other session and lists the paths. The mark goes when one of the two closes or restarts.
+Two sessions overlap when both touched the same path since each of them started. Both tabs then show an overlap mark that names the other session and lists the paths. The mark goes when one of the two closes or restarts, or when the Developer clears it from the mark's menu on either tab ([#24](https://github.com/karsanda/blueprint/issues/24)). Clearing records the touch log's sequence number for each pair the tab overlaps with. From then on that pair counts only paths one of them touched after it, so the mark shows again once either touches a path both touched. Clearing lasts for the run: a reopen that resumes kept sessions computes their overlaps afresh.
 
 Known gaps, also listed in the use case:
 
@@ -109,7 +109,6 @@ Known gaps, also listed in the use case:
 - A Developer edit made while a Claude `Bash` command runs counts as Claude's. So does one made while its permission prompt waits: the prompt falls between `PreToolUse` and `PostToolUse`.
 - A file that both Claude and the Developer changed counts as Claude's.
 - While one session runs a `Bash` command, another session's edits in that time count as the first session's too.
-- An overlap mark stays until one of the two sessions closes or restarts.
 - MCP tools are not in the `PreToolUse` and `PostToolUse` handling. Files they change count as outside Claude.
 - Files stored with Git LFS are not listed. Snapshots leave them out.
 

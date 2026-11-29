@@ -55,6 +55,29 @@ describe('attribution', () => {
     ])
   })
 
+  it('a cleared overlap stays gone until either session touches a path both touched again', () => {
+    const log = new TouchLog()
+    const since = log.mark()
+    log.touch('x', 'A')
+    log.touch('x', 'B')
+    log.touch('y', 'A')
+    log.touch('y', 'C')
+    const open = [
+      { tabId: 'A', since },
+      { tabId: 'B', since },
+      { tabId: 'C', since },
+    ]
+    log.clearOverlaps('B', ['A'])
+    expect(log.overlaps(open)).toEqual([
+      { tabId: 'A', others: ['C'], paths: ['y'] },
+      { tabId: 'C', others: ['A'], paths: ['y'] },
+    ])
+    log.touch('z', 'B')
+    expect(log.overlaps(open).find((o) => o.tabId === 'B')).toBeUndefined()
+    log.touch('x', 'B')
+    expect(log.overlaps(open)).toContainEqual({ tabId: 'B', others: ['A'], paths: ['x'] })
+  })
+
   it('stays fast for a Bash change of 20,000 files', () => {
     const log = new TouchLog()
     const paths = Array.from({ length: 20_000 }, (_, i) => `dir/file_${i}.txt`)
