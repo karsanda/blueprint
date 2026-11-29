@@ -38,6 +38,7 @@ git write-tree
 ### Slow and failing Git
 
 - Claude's start waits for the session base, and the reply to `UserPromptSubmit` and `PreToolUse` waits for its snapshot. Each wait races one 8-second timer that covers the queue too. A wait never exceeds 8 seconds, under the 10-second timeout of those hooks.
+- A session or turn base whose wait ran out is late: Claude Code went on before Git read the Folder, so Claude's first changes may be in the base and missing from the list. Its Changes say `Git read this Folder slowly, so Claude's first changes in this turn may be missing.` (or `in this session`) above the list ([#23](https://github.com/karsanda/blueprint/issues/23)). A session base whose wait ran out while the store still opened is late too. A kept base, a failed one and a snapshot before a command never are.
 - Git goes on after the wait ends. A git command is stopped only after 5 minutes, which frees the snapshots queued behind a hung git. Stopping it sooner saves no work: the next `git add` would start cold again. A snapshot that fails frees the next one.
 - `rev-parse` is stopped after 8 seconds: it reads no working files, and the window waits for it. One that gives no answer says nothing about the Folder. The Changes pane says Git could not read it, and each refresh tries to open the store again until it opens.
 - A snapshot that lands after its wait ended still counts:
@@ -63,6 +64,7 @@ git write-tree
 - Claude Code waits for the reply to `UserPromptSubmit` and `PreToolUse` hooks, up to the hook's timeout. Holding the reply until the snapshot is written puts the base before Claude's first edit. These two hooks get a 10-second timeout, and Blueprint holds the reply at most 8 seconds. Past their timeout, Claude Code goes on silently.
 - Claude Code also fires `UserPromptSubmit` for its own messages: `<task-notification>` when a background command ends, and `<agent-message from="…">` when a subagent hands back. A prompt that begins with either does not start a turn: This turn stays on the Developer's last prompt. It still marks the session Working. The format is not documented: Blueprint relies only on these two openings.
 - A refresh that finds a snapshot already running waits for it, then refreshes once, however many refreshes asked meanwhile. The running snapshot may have read the Folder before the latest change ([#63](https://github.com/karsanda/blueprint/issues/63)). While the shown range's base is read, a refresh says so at once instead.
+- A refresh also waits for the refresh before it to send its list. Each refresh that takes a snapshot drops the list an earlier one still builds. On a Folder Git reads slower than refreshes come, such as the 2-second poll, the pane would never show a list. Under a test git 40 ms slower per call, 29 review unit tests failed that way. A change of view, Folder or session still drops the older list at once.
 - Review state belongs to one Claude start of a tab, keyed by its start key like the hooks: the session base, the turn base and the touched paths. Restarting the tab replaces it. `/clear` keeps it, although Claude Code's `session_id` changes.
 
 ### Kept sessions

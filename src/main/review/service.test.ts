@@ -54,6 +54,7 @@ function makeRepo(): string {
 
 /** How long an `add` of the slow fake git sleeps after it ran. Longer than WAIT_MS, far under KILL_MS. */
 const SLOW_MS = 800
+const SLOW_DIFF_MS = 300
 const WAIT_MS = 200
 const KILL_MS = 5000
 
@@ -67,6 +68,8 @@ interface FakeGit {
   set(switches: {
     hangs?: number
     slow?: boolean
+    /** Each `git diff`, which builds the list, takes SLOW_DIFF_MS longer. */
+    slowDiff?: boolean
     hangOpen?: boolean
     lateWrite?: { from: string; to: string }
   }): void
@@ -91,6 +94,7 @@ function fakeGit(): FakeGit {
       '  if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$d/hangs"; exec sleep 5; fi',
       `  if [ -e "$d/slow" ]; then git "$@"; s=$?; sleep ${SLOW_MS / 1000}; exit $s; fi`,
       'fi',
+      `if [ "$1" = diff ] && [ -e "$d/slow-diff" ]; then sleep ${SLOW_DIFF_MS / 1000}; fi`,
       'exec git "$@"',
       '',
     ].join('\n'),
@@ -102,10 +106,11 @@ function fakeGit(): FakeGit {
   }
   return {
     git: program,
-    set({ hangs, slow, hangOpen, lateWrite }) {
+    set({ hangs, slow, slowDiff, hangOpen, lateWrite }) {
       if (lateWrite) writeFileSync(join(dir, 'late-write'), `${lateWrite.from}\n${lateWrite.to}\n`)
       if (hangs !== undefined) writeFileSync(join(dir, 'hangs'), String(hangs))
       if (slow !== undefined) flag('slow', slow)
+      if (slowDiff !== undefined) flag('slow-diff', slowDiff)
       if (hangOpen !== undefined) flag('hang-open', hangOpen)
     },
   }
@@ -117,6 +122,8 @@ const GIT_FAILED: ReviewState = {
   kind: 'waiting',
   message: 'Review could not read this Folder with Git. It tries again shortly.',
 }
+const LATE_TURN = "Git read this Folder slowly, so Claude's first changes in this turn may be missing."
+const LATE_SESSION = "Git read this Folder slowly, so Claude's first changes in this session may be missing."
 const NO_PROMPT: ReviewState = {
   kind: 'waiting',
   message: 'No prompt yet. Changes show here after your first prompt.',
@@ -382,12 +389,27 @@ describe('ReviewService', () => {
     expect(r.last()).toEqual(READING)
     // The snapshots already started stay slow; the rest of the test need not be.
     fake.set({ slow: false })
-    await vi.waitFor(() => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [] }), {
-      timeout: 10_000,
-    })
+    // Claude went on before either base was read, so its first changes may be in them.
+    await vi.waitFor(
+      () => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [], note: LATE_TURN }),
+      { timeout: 10_000 },
+    )
     await r.claudeWrites('c.txt')
     expect(await r.listed('turn', [['c.txt', ['claude-1']]], 10_000)).toEqual([['c.txt', ['claude-1']]])
+    r.svc.setView({ range: 'session', visible: false, tabId: null })
+    await vi.waitFor(() => expect(r.last()).toMatchObject({ range: 'session', note: LATE_SESSION }))
   }, 30_000)
+
+  it('bases read within the wait bound add no note', async () => {
+    const r = await rig()
+    await r.svc.hook(KEY, prompt())
+    await r.claudeWrites('d.txt')
+    await r.listed('turn', [['d.txt', ['claude-1']]])
+    expect(r.last()).not.toHaveProperty('note')
+    r.svc.setView({ range: 'session', visible: false, tabId: null })
+    await vi.waitFor(() => expect(r.last()).toMatchObject({ range: 'session' }))
+    expect(r.last()).not.toHaveProperty('note')
+  })
 
   it("with a git slower than the wait bound, a file Claude's shell command writes is still Claude's", async () => {
     const fake = fakeGit()
@@ -433,9 +455,12 @@ describe('ReviewService', () => {
     // The second prompt's base reads the Folder once the first one lands, x.txt included.
     await r.svc.hook(KEY, prompt())
     fake.set({ slow: false })
-    await vi.waitFor(() => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [] }), {
-      timeout: 5000,
-    })
+    await vi.waitFor(
+      () => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [], note: LATE_TURN }),
+      {
+        timeout: 5000,
+      },
+    )
     await r.claudeWrites('c.txt')
     expect(await r.listed('turn', [['c.txt', ['claude-1']]], 5000)).toEqual([['c.txt', ['claude-1']]])
   }, 30_000)
@@ -456,7 +481,7 @@ describe('ReviewService', () => {
       },
       { timeout: 5000, interval: 20 },
     )
-    expect(r.last()).toEqual({ kind: 'changes', range: 'session', changes: [] })
+    expect(r.last()).toEqual({ kind: 'changes', range: 'session', changes: [], note: LATE_SESSION })
   }, 30_000)
 
   it('a git that hangs past the kill limit says so, and the review recovers, its base taken again', async () => {
@@ -477,7 +502,7 @@ describe('ReviewService', () => {
       await vi.waitFor(
         async () => {
           await r.svc.refresh()
-          expect(r.last()).toEqual({ kind: 'changes', range: 'session', changes: [] })
+          expect(r.last()).toEqual({ kind: 'changes', range: 'session', changes: [], note: LATE_SESSION })
         },
         { timeout: 3000 },
       )
@@ -549,6 +574,25 @@ describe('ReviewService', () => {
       () => expect(r.last()).toMatchObject({ kind: 'changes', changes: [{ path: 'late.txt' }] }),
       { timeout: 3000 },
     )
+  })
+
+  it('refreshes asked for faster than a slow Folder lists its Changes still show the list', async () => {
+    const fake = fakeGit()
+    const r = await rig({ git: fake.git, waitMs: WAIT_MS, timeoutMs: KILL_MS })
+    await r.svc.hook(KEY, prompt())
+    expect(await r.listed('turn', [])).toEqual([])
+    fake.set({ slowDiff: true })
+    r.write('p.txt')
+    // Like a poll on a Folder that Git reads slower than the poll comes.
+    const asking = setInterval(() => void r.svc.refresh(), 50)
+    try {
+      await vi.waitFor(
+        () => expect(r.last()).toMatchObject({ kind: 'changes', changes: [{ path: 'p.txt' }] }),
+        { timeout: 3000 },
+      )
+    } finally {
+      clearInterval(asking)
+    }
   })
 
   it('polls only while the Changes pane is visible', async () => {
