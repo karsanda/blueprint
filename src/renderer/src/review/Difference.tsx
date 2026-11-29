@@ -11,14 +11,36 @@ const INSET = 4
 
 type Shown =
   | { kind: 'empty' }
-  | { kind: 'binary' }
+  | { kind: 'binary'; path: string }
   | { kind: 'text'; path: string; patch: string; byClaude: boolean }
+
+interface Highlighted {
+  path: string
+  patch: string
+  lines: Token[][]
+}
+
+/**
+ * The last difference shown, and its highlighting. The Changes pane rebuilds this part when its arrangement or
+ * window changes; it then shows them at once, instead of the empty note and plain rows until they come again.
+ */
+let lastShown: Shown = { kind: 'empty' }
+let lastHighlighted: Highlighted | null = null
+
+function show(shown: Shown): Shown {
+  lastShown = shown
+  return shown
+}
 
 /** The picked Change's difference, with a revision cloud around each block Claude changed. */
 export function Difference() {
   const picked = useReview((s) => s.picked)
   const state = useReview((s) => s.state)
-  const [shown, setShown] = useState<Shown>({ kind: 'empty' })
+  const [shown, setShown] = useState<Shown>(() =>
+    lastShown.kind !== 'empty' && lastShown.path === useReview.getState().picked
+      ? lastShown
+      : { kind: 'empty' },
+  )
 
   // Asked again on every review update, so the difference follows a file that changes again.
   useEffect(() => {
@@ -28,11 +50,13 @@ export function Difference() {
       (diff: FileDiff) => {
         if (!current) return
         setShown(
-          diff.kind === 'text'
-            ? { kind: 'text', path: picked, patch: diff.patch, byClaude: diff.byClaude }
-            : diff.kind === 'binary'
-              ? { kind: 'binary' }
-              : { kind: 'empty' },
+          show(
+            diff.kind === 'text'
+              ? { kind: 'text', path: picked, patch: diff.patch, byClaude: diff.byClaude }
+              : diff.kind === 'binary'
+                ? { kind: 'binary', path: picked }
+                : { kind: 'empty' },
+          ),
         )
       },
       () => undefined,
@@ -44,7 +68,7 @@ export function Difference() {
   }, [picked, state])
 
   return (
-    <div className="bp-review-part bp-diff" data-part="difference">
+    <div className="bp-diff">
       {picked === null || shown.kind === 'empty' ? (
         <p className="bp-changes-note">Pick a change to see its difference.</p>
       ) : shown.kind === 'binary' ? (
@@ -58,7 +82,7 @@ export function Difference() {
 
 function TextDiff({ path, patch, byClaude }: { path: string; patch: string; byClaude: boolean }) {
   const rows = useMemo(() => parsePatch(patch), [patch])
-  const tokens = useHighlight(path, rows)
+  const tokens = useHighlight(path, patch, rows)
   const out: ReactNode[] = []
   for (let i = 0; i < rows.length;) {
     const block = rows[i].block
@@ -84,31 +108,37 @@ function TextDiff({ path, patch, byClaude }: { path: string; patch: string; byCl
   )
 }
 
-/** Highlighted tokens per row, once the language is loaded. Rows stay plain until then. */
-function useHighlight(path: string, rows: DiffRow[]): Map<DiffRow, Token[]> | null {
-  const [result, setResult] = useState<{ rows: DiffRow[]; lines: Token[][] } | null>(null)
+/**
+ * Highlighted tokens per row, once the language is loaded. Rows stay plain until then, unless this difference
+ * was highlighted last. The lines follow the code rows in order, so they fit rows parsed again from the patch.
+ */
+function useHighlight(path: string, patch: string, rows: DiffRow[]): Map<DiffRow, Token[]> | null {
+  const [result, setResult] = useState<Highlighted | null>(() => lastHighlighted)
   useEffect(() => {
     let current = true
-    const code = rows.filter((r) => r.kind !== 'hunk')
     void highlightLines(
       path,
-      code.map((r) => r.text),
+      rows.filter((r) => r.kind !== 'hunk').map((r) => r.text),
     ).then(
       (lines) => {
-        if (current && lines) setResult({ rows: code, lines })
+        if (!current || !lines) return
+        lastHighlighted = { path, patch, lines }
+        setResult(lastHighlighted)
       },
       () => undefined,
     )
     return () => {
       current = false
     }
-  }, [path, rows])
-  if (result === null) return null
+  }, [path, patch, rows])
+  if (result === null || result.path !== path || result.patch !== patch) return null
   const map = new Map<DiffRow, Token[]>()
-  result.rows.forEach((r, i) => {
-    const line = result.lines[i]
-    if (line) map.set(r, line)
-  })
+  rows
+    .filter((r) => r.kind !== 'hunk')
+    .forEach((r, i) => {
+      const line = result.lines[i]
+      if (line) map.set(r, line)
+    })
   return map
 }
 

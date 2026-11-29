@@ -1,5 +1,5 @@
 import type { IDockviewPanelProps } from 'dockview-react'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Change, ReviewRange } from '../../../shared/api'
 import { useShallow } from 'zustand/react/shallow'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
@@ -13,6 +13,16 @@ const RANGES: { range: ReviewRange; label: string }[] = [
 ]
 const LETTER = { added: 'A', modified: 'M', deleted: 'D' } as const
 
+/** The divider's panels. They become DOM ids, so they name the pane. */
+const LIST = 'changes-list'
+const DIFFERENCE = 'changes-difference'
+
+type PartName = 'list' | 'difference'
+interface ScrollPosition {
+  top: number
+  left: number
+}
+
 /** The Changes pane: the list of Changes, and the difference of the picked one beside or below it. */
 export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   const state = useReview((s) => s.state)
@@ -23,6 +33,15 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   const arrangement = useArrangement(api)
   const root = useRef<HTMLDivElement>(null)
   const pages = usePageChanges(api, root)
+  // Outlives the divider, so each part takes back its scroll position when the divider is rebuilt.
+  const scroll = useRef<Record<PartName, ScrollPosition>>({
+    list: { top: 0, left: 0 },
+    difference: { top: 0, left: 0 },
+  })
+  const keepScroll = (name: PartName, position: ScrollPosition) => {
+    scroll.current[name] = position
+  }
+  const keptScroll = (name: PartName) => scroll.current[name]
   const size = readListSize(params)[arrangement]
   useEffect(() => {
     window.blueprint.setReviewView({ range, visible, tabId: shownTab })
@@ -45,15 +64,15 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
         orientation={arrangement === 'beside' ? 'horizontal' : 'vertical'}
         onLayoutChanged={(layout, meta) => {
           // Only the Developer's drags and keys are saved, once each ends.
-          const value = (meta.requestedLayout ?? layout)['list']
+          const value = (meta.requestedLayout ?? layout)[LIST]
           if (!meta.isUserInteraction || value === undefined) return
           api.updateParameters({
             listSize: { ...readListSize(params), [arrangement]: Math.round(value * 10) / 10 },
           })
         }}
       >
-        <ResizablePanel id="list" defaultSize={String(size)} minSize={String(MIN_PART_SIZE)}>
-          <div className="bp-review-part" data-part="list">
+        <ResizablePanel id={LIST} defaultSize={String(size)} minSize={String(MIN_PART_SIZE)}>
+          <Part name="list" kept={keptScroll} onScrolled={keepScroll}>
             <div className="bp-changes-head">
               <span className="bp-changes-session">{shownName}</span>
               {RANGES.map((r) => (
@@ -83,13 +102,48 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
                 ))}
               </ul>
             )}
-          </div>
+          </Part>
         </ResizablePanel>
-        <ResizableHandle />
-        <ResizablePanel id="difference" minSize={String(MIN_PART_SIZE)}>
-          <Difference />
+        <ResizableHandle aria-label="Resize the list" />
+        <ResizablePanel id={DIFFERENCE} minSize={String(MIN_PART_SIZE)}>
+          <Part name="difference" kept={keptScroll} onScrolled={keepScroll}>
+            <Difference />
+          </Part>
         </ResizablePanel>
       </ResizablePanelGroup>
+    </div>
+  )
+}
+
+/** One part of the pane. It scrolls on its own, and takes back its scroll position when the divider is rebuilt. */
+function Part({
+  name,
+  kept,
+  onScrolled,
+  children,
+}: {
+  name: PartName
+  kept: (name: PartName) => ScrollPosition
+  onScrolled: (name: PartName, position: ScrollPosition) => void
+  children: ReactNode
+}) {
+  const el = useRef<HTMLDivElement>(null)
+  // Once, after the part's content is in place and before the rebuilt part is drawn.
+  useLayoutEffect(() => {
+    const position = kept(name)
+    if (!el.current) return
+    el.current.scrollTop = position.top
+    el.current.scrollLeft = position.left
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only a newly built part takes it back
+  }, [])
+  return (
+    <div
+      ref={el}
+      className="bp-review-part"
+      data-part={name}
+      onScroll={(e) => onScrolled(name, { top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft })}
+    >
+      {children}
     </div>
   )
 }
