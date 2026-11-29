@@ -28,17 +28,17 @@ test('Ctrl+Shift+H, J, K and L move the keyboard between panes', async () => {
   await ready(page)
   await focusTerminal(page, 'claude-1')
   await page.keyboard.press('Control+Shift+KeyL')
-  await expect(groupWith(page, 'Difference')).toHaveClass(/dv-active-group/)
+  await expect(groupWith(page, 'Changes')).toHaveClass(/dv-active-group/)
+  // Claude and Shell tie for the pane left of Changes; either one takes the keyboard.
+  await page.keyboard.press('Control+Shift+KeyH')
+  await expect(page.locator('.xterm-helper-textarea:focus')).toHaveCount(1)
+  await expect(groupWith(page, 'Changes')).toHaveClass(/dv-inactive-group/)
+  // Claude sits at the window's left edge: nothing lies further left.
+  await focusTerminal(page, 'claude-1')
   await page.keyboard.press('Control+Shift+KeyH')
   await expect(textarea(page, 'claude-1')).toBeFocused()
-  await page.keyboard.press('Control+Shift+KeyH')
-  await expect(groupWith(page, 'Changes')).toHaveClass(/dv-active-group/)
-  await page.keyboard.press('Control+Shift+KeyH')
-  await expect(groupWith(page, 'Changes')).toHaveClass(/dv-active-group/)
-  await focusTerminal(page, 'claude-1')
   await page.keyboard.press('Control+Shift+KeyJ')
   await expect(textarea(page, 'shell-1')).toBeFocused()
-  // Claude and Difference both sit above the Shell pane; the nearest one takes the keyboard.
   await page.keyboard.press('Control+Shift+KeyK')
   await expect(groupWith(page, 'Shell')).toHaveClass(/dv-inactive-group/)
   await app.close()
@@ -49,8 +49,8 @@ test('Ctrl+Shift+Alt+L moves the tab to the pane on the right', async () => {
   await ready(page)
   await focusTerminal(page, 'claude-1')
   await page.keyboard.press('Control+Shift+Alt+KeyL')
-  await expect(page.locator('.dv-groupview')).toHaveCount(3)
-  const group = groupWith(page, 'Difference')
+  await expect(page.locator('.dv-groupview')).toHaveCount(2)
+  const group = groupWith(page, 'Changes')
   await expect(group.locator('.dv-tab.dv-active-tab')).toHaveText('Claude')
   await expect(textarea(page, 'claude-1')).toBeFocused()
   await app.close()
@@ -105,10 +105,14 @@ test('keys the programs use still reach them', async () => {
   }
   await page.keyboard.type('.')
   await expect.poll(() => readLog(log, 'fake-shell.input')).toContain('.')
-  // Ctrl+Shift+H is Blueprint's: it moves the keyboard to the pane on the left and sends nothing.
+  // Ctrl+Shift+H and L are Blueprint's and send nothing. The shell sits at the left edge, so H does nothing;
+  // L moves the keyboard to Changes.
   await page.keyboard.press('Control+Shift+KeyH')
+  await expect(textarea(page, 'shell-1')).toBeFocused()
+  await page.keyboard.press('Control+Shift+KeyL')
   await expect(textarea(page, 'shell-1')).not.toBeFocused()
   const input = readLog(log, 'fake-shell.input')
+  expect(input).not.toContain('\x0c')
   expect(input).toContain('\x1b[1;5D')
   expect(input).toContain('\x1b[1;6D')
   expect(input).toContain('\x1bc')

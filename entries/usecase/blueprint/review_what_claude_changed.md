@@ -19,7 +19,7 @@ Changes count from the moment the Developer sent the prompt. Edits the Developer
 3. Claude Code changes files during the turn.
 4. System lists each Change since the prompt, with the session that made it.
 5. Developer picks a Change.
-6. System shows the difference, with Claude's changes marked as revisions.
+6. System shows the difference in the same pane as the list, with Claude's changes marked as revisions.
 7. Developer reads the difference and continues the conversation.
 
 ## Alternative Flow 1: This session
@@ -45,6 +45,10 @@ At step 2, Git cannot record the Folder. System explains that review needs Git.
 ## Alternative Flow 6: Git reads the Folder slowly
 
 At step 2, Git takes longer than System waits, and Claude Code goes on. Claude's first changes may be in the record. System lists the Changes and says Claude's first changes may be missing.
+
+## Alternative Flow 7: Resize the list
+
+At step 6, Developer drags the line between the list and the difference. System resizes both. They keep their sizes when the Folder opens again.
 
 ## Slice 1: This turn
 
@@ -93,6 +97,27 @@ Work items:
 Test cases:
 
 - Given Git reads the Folder slowly, when the Developer sends a prompt, then Changes says Claude's first changes may be missing.
+
+## Slice 4: One pane
+
+The list and the difference share one pane. The list sits beside the difference when the pane is wide, and above it when the pane is narrow.
+
+Covers: Basic Flow steps 4 to 6, Alternative Flow 7.
+
+Work items:
+
+- [x] Show the list and the difference in one pane, beside or above by the pane's width ([#35](https://github.com/karsanda/blueprint/issues/35))
+- [x] Resize the list against the difference, and keep the sizes per Folder ([#35](https://github.com/karsanda/blueprint/issues/35))
+- [x] Turn a layout saved with Changes and Difference apart into one pane ([#35](https://github.com/karsanda/blueprint/issues/35))
+
+Test cases:
+
+- Given a listed file, when the Developer picks it, then its difference shows and the list stays in view.
+- Given a wide pane, when the Developer narrows it, then the list moves above the difference.
+- Given the list and the difference, when the Developer drags the line between them, then both resize.
+- Given the Developer resized them while narrow, when the pane widens and narrows again, then the narrow sizes return.
+- Given resized list and difference, when the Developer reopens the Folder, then both keep their sizes.
+- Given a layout saved with Changes and Difference apart, when the Developer reopens the Folder, then one pane holds both.
 
 ## Known gaps
 

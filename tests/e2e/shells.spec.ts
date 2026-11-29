@@ -83,7 +83,7 @@ test('a shell dragged into the Claude pane gets both actions there', async () =>
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
   const target = (await groupWith(page, 'Claude').locator('.dv-content-container').boundingBox())!
   await dropTab(page, 'Shell', target.x + target.width / 2, target.y + target.height / 2)
-  await expect(page.locator('.dv-groupview')).toHaveCount(3)
+  await expect(page.locator('.dv-groupview')).toHaveCount(2)
   const group = groupWith(page, 'Claude')
   await expect(group.getByRole('button', { name: 'New shell' })).toBeVisible()
   await expect(group.getByRole('button', { name: 'New Claude session' })).toBeVisible()

@@ -390,7 +390,7 @@ test('closing the first Claude tab keeps the saved layout', async () => {
     await expect(tab(second.page, 'docs')).toBeVisible()
     await expect(second.page.locator('.dv-tab', { hasText: /^\s*⚠?\s*Claude\s*$/ })).toHaveCount(0)
     await expect(tab(second.page, 'Changes')).toBeVisible()
-    await expect(tab(second.page, 'Difference')).toBeVisible()
+    await expect(tab(second.page, 'Difference')).toHaveCount(0)
     await expect.poll(() => probeText(second.page, 'claude-2')).toContain('claude ready')
   } finally {
     await second.app.close()
@@ -430,7 +430,7 @@ test("clicking a session's tab in another pane puts the keyboard in its terminal
   const content = await groupWith(page, 'Claude').locator('.dv-content-container').boundingBox()
   if (!content) throw new Error('No Claude pane')
   await dropTab(page, 'Claude 2', content.x + content.width * 0.95, content.y + content.height / 2)
-  await expect(page.locator('.dv-groupview')).toHaveCount(5)
+  await expect(page.locator('.dv-groupview')).toHaveCount(4)
   await clickTab(page, 'Claude')
   await page.keyboard.type('p')
   await expect.poll(() => promptsOf(log, 'claude.hooks')).toBe(1)

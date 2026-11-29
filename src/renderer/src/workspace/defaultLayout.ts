@@ -2,9 +2,9 @@ import type { DockviewApi } from 'dockview-react'
 import { isClaudeTab, isShellTab } from './sessions'
 
 /**
- * Adds each default pane that is missing, where the default layout puts it: Changes on the left at
- * full height, Claude and Difference side by side, and a shell below them both. A restored layout
- * keeps the panes it has; it gets a shell only when it has none.
+ * Adds each default pane that is missing, where the default layout puts it: Claude top left, a shell below
+ * it, and Changes on the right at full height, half the window wide. A restored layout keeps the panes it
+ * has; it gets a shell only when it has none.
  */
 export function addDefaultPanels(api: DockviewApi): void {
   const firstClaude = api.panels.find((p) => isClaudeTab(p.id))
@@ -22,14 +22,14 @@ export function addDefaultPanels(api: DockviewApi): void {
       renderer: 'always',
     })
   }
+  // Changes goes in first, so the shell then splits only Claude's pane. A split gives each side half.
   if (!api.getPanel('changes')) {
     api.addPanel({
       id: 'changes',
       component: 'changes',
       title: 'Changes',
-      initialWidth: 250,
       inactive,
-      position: { referencePanel: claudeId, direction: 'left' },
+      position: { referencePanel: claudeId, direction: 'right' },
     })
   }
   // A layout keeps its shells under any number: the first may have closed.
@@ -42,15 +42,6 @@ export function addDefaultPanels(api: DockviewApi): void {
       renderer: 'always',
       inactive,
       position: { referencePanel: claudeId, direction: 'below' },
-    })
-  }
-  if (!api.getPanel('difference')) {
-    api.addPanel({
-      id: 'difference',
-      component: 'difference',
-      title: 'Difference',
-      inactive,
-      position: { referencePanel: claudeId, direction: 'right' },
     })
   }
   if (fresh) api.getPanel(claudeId)?.api.setActive()

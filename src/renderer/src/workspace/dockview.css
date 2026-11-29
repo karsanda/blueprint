@@ -129,14 +129,18 @@
   border: 1px solid var(--bp-muted);
 }
 
-/* The Changes pane: a range switch, then one row per Change. */
+/* The Changes pane: the list (a range switch, then one row per Change) and the picked Change's difference,
+   side by side when the pane is wide and stacked when it is narrow. */
 .bp-changes {
   height: 100%;
-  overflow: auto;
-  padding: 6px;
   font-family: var(--bp-font-ui);
   font-size: 12px;
   color: var(--bp-ink);
+}
+.bp-review-part {
+  height: 100%;
+  overflow: auto;
+  padding: 6px;
 }
 .bp-changes-head {
   display: flex;
@@ -231,7 +235,7 @@
   color: var(--bp-muted);
 }
 
-/* The Difference pane: one row per line, a revision cloud round each block Claude changed. */
+/* The difference: one row per line, a revision cloud round each block Claude changed. */
 .bp-diff {
   --bp-code-foreground: var(--bp-ink);
   --bp-code-background: transparent;

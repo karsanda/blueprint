@@ -15,7 +15,7 @@ type Shown =
   | { kind: 'text'; path: string; patch: string; byClaude: boolean }
 
 /** The picked Change's difference, with a revision cloud around each block Claude changed. */
-export function DifferencePanel() {
+export function Difference() {
   const picked = useReview((s) => s.picked)
   const state = useReview((s) => s.state)
   const [shown, setShown] = useState<Shown>({ kind: 'empty' })
@@ -44,7 +44,7 @@ export function DifferencePanel() {
   }, [picked, state])
 
   return (
-    <div className="bp-changes bp-diff" data-tab="difference">
+    <div className="bp-review-part bp-diff" data-part="difference">
       {picked === null || shown.kind === 'empty' ? (
         <p className="bp-changes-note">Pick a change to see its difference.</p>
       ) : shown.kind === 'binary' ? (
