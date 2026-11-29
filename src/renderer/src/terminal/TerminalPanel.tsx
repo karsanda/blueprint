@@ -21,8 +21,14 @@ export function TerminalPanel({ api, params }: IDockviewPanelProps<TerminalParam
   const session = getSession(api.id, params.kind, params.conversation)
   const cols = useCols(session)
   useEffect(() => {
+    // A tab that opens hidden takes no WebGL context until it shows.
+    session.setVisible(api.isVisible)
+    const sub = api.onDidVisibilityChange((e) => session.setVisible(e.isVisible))
     if (host.current) session.attach(host.current)
-    return () => session.detach()
+    return () => {
+      sub.dispose()
+      session.detach()
+    }
     // The session is the one for this tab and kind, so those are what re-attach it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api.id, params.kind])

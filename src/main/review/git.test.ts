@@ -267,6 +267,22 @@ describe('SnapshotStore', () => {
     expect(await store.snapshot()).toMatch(/^[0-9a-f]{40}$/)
   })
 
+  it('content only a dangling blob of the repository held still compares after git gc prunes it', async () => {
+    const repo = makeRepo()
+    const store = await open(repo)
+    const before = await store.snapshot()
+    // Staged, then unstaged: the repository keeps this content only as a dangling blob.
+    const content = 'kept only as a dangling blob\n'
+    writeFileSync(join(repo, 'c.txt'), content)
+    git(repo, 'add', 'c.txt')
+    git(repo, 'reset', '-q', '--', 'c.txt')
+    const after = await store.snapshot()
+    git(repo, 'gc', '-q', '--prune=now')
+    expect(() => git(repo, 'cat-file', '-e', blob(content))).toThrow(/Command failed/)
+    expect((await store.changes(before, after)).map((c) => c.path)).toEqual(['c.txt'])
+    expect(await store.diff(before, after, 'c.txt')).toContain('+kept only as a dangling blob')
+  })
+
   it('a repository with no commits works, Git LFS files included', async () => {
     const repo = temp('bp-repo-')
     git(repo, 'init', '-q')

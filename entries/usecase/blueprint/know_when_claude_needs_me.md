@@ -45,6 +45,10 @@ At step 1, Claude Code ends its turn on a question in plain text. System marks t
 
 At step 1, Claude Code's settings keep it from telling System about the session. System says so in the session's pane, naming the setting and its file.
 
+## Alternative Flow 7: Claude Code asks to trust the Folder or to sign in
+
+At step 1, Claude Code asks the Developer to trust the Folder or to sign in. System marks the session as Needs you, as at step 2. Once the Developer answers, System marks it Idle.
+
 ## Slice 1: Status and notification
 
 Covers: Basic Flow, Alternative Flow 1, Alternative Flow 2, Alternative Flow 3, Alternative Flow 4.
@@ -68,21 +72,22 @@ Test cases:
 
 ## Slice 2: Questions and blocked hooks
 
-Covers: Alternative Flow 5, Alternative Flow 6.
+Covers: Alternative Flow 5, Alternative Flow 6, Alternative Flow 7.
 
 Work items:
 
 - [x] Mark Needs you when Claude Code ends its turn on a question ([#16](https://github.com/karsanda/blueprint/issues/16))
 - [x] Say in the pane when Claude Code's settings turn off its hooks ([#15](https://github.com/karsanda/blueprint/issues/15))
+- [x] Mark Needs you while Claude Code asks to trust the Folder or to sign in ([#16](https://github.com/karsanda/blueprint/issues/16))
 
 Test cases:
 
 - Given a working session, when Claude Code ends its turn on a question, then it shows Needs you.
 - Given settings that turn off hooks, when a Claude session starts, then its pane names the setting and its file.
+- Given a starting session, when Claude Code asks to trust the Folder, then it shows Needs you until the Developer answers.
 
 ## Known gaps
 
-- Claude Code may first ask the Developer to trust the Folder or to sign in. The session shows as idle meanwhile.
 - System reads Claude Code's settings files only. Settings from a device profile or the organization's server are not checked.
 - When an MCP server asks the Developer for input, Needs you shows about 6 seconds after the question appears.
 

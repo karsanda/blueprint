@@ -7,6 +7,7 @@ import {
   type DockviewTheme,
   type IDockviewPanelHeaderProps,
 } from 'dockview-react'
+import { Menu } from '@base-ui/react/menu'
 import { useEffect, useRef, useState } from 'react'
 import type { TerminalKind } from '../../../shared/api'
 import { ChangesPanel } from '../review/ChangesPanel'
@@ -26,6 +27,7 @@ import { CloseDialog, requestClose } from './CloseDialog'
 import { installKeys } from './commands'
 import { installPopoutIsolation } from './isolate'
 import { GroupActions } from './GroupActions'
+import { MENU_ITEM, MENU_POPUP } from './PaneMenu'
 import { tabKind } from './sessions'
 
 const blueprintTheme: DockviewTheme = { name: 'blueprint', className: 'dockview-theme-blueprint', gap: 6 }
@@ -49,22 +51,36 @@ function useTabCount(api: DockviewApi, kind: TerminalKind | undefined): number {
   return n
 }
 
-/** The mark on a tab whose session changed files that another open session changed too. */
-function OverlapMark({ tabId }: { tabId: string }) {
+/**
+ * The mark on a tab whose session changed files that another open session changed too. Its menu clears it
+ * on both tabs, until the two change a file both changed again. The menu opens in the tab's own window.
+ */
+function OverlapMark({ tabId, container }: { tabId: string; container: HTMLElement }) {
   const overlap = useReview((s) => s.overlaps.find((o) => o.tabId === tabId))
   const names = useReview(useShallow((s) => (overlap?.others ?? []).map((id) => s.names[id] ?? id))).join(
     ', ',
   )
   if (!overlap) return null
+  const changed = `Also changed by ${names}: ${overlap.paths.join(', ')}`
   return (
-    <span
-      role="img"
-      aria-label={`Overlap with ${names}`}
-      title={`Also changed by ${names}: ${overlap.paths.join(', ')}`}
-      className="bp-overlap"
-    >
-      ⚠
-    </span>
+    <Menu.Root>
+      <Menu.Trigger className="bp-overlap">
+        <span role="img" aria-label={`Overlap with ${names}`} title={changed}>
+          ⚠
+        </span>
+      </Menu.Trigger>
+      <Menu.Portal container={container}>
+        {/* Above dockview's floating panes (z-index 997), which would otherwise catch the clicks. */}
+        <Menu.Positioner align="start" sideOffset={2} className="z-[1000]">
+          <Menu.Popup className={MENU_POPUP}>
+            <p className="max-w-72 px-3 py-1.5 text-bp-muted">{changed}</p>
+            <Menu.Item className={MENU_ITEM} onClick={() => window.blueprint.clearOverlap(tabId)}>
+              Clear warning
+            </Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   )
 }
 
@@ -125,8 +141,12 @@ function BlueprintTab(props: IDockviewPanelHeaderProps) {
       onMouseDown={(e) => {
         // The press moves the browser's focus onto the tab; a tab that is already active fires no
         // activation event, so put the keyboard back in its terminal once that has happened. A press on the
-        // close action is left alone.
-        if (editing || (e.target instanceof Element && e.target.closest('.dv-default-tab-action'))) return
+        // close action, or on the overlap mark, whose menu takes the keyboard, is left alone.
+        if (
+          editing ||
+          (e.target instanceof Element && e.target.closest('.dv-default-tab-action, .bp-overlap'))
+        )
+          return
         // The tab's own window: in a pop-out, focus and frames are that window's.
         const doc = e.currentTarget.ownerDocument
         ;(doc.defaultView ?? window).requestAnimationFrame(() => {
@@ -137,7 +157,7 @@ function BlueprintTab(props: IDockviewPanelHeaderProps) {
       onDoubleClick={kind ? () => setEditing(true) : undefined}
     >
       <StatusLight tabId={props.api.id} />
-      <OverlapMark tabId={props.api.id} />
+      <OverlapMark tabId={props.api.id} container={props.api.group.element.ownerDocument.body} />
       {editing ? (
         <NameField
           name={props.api.title ?? props.api.id}

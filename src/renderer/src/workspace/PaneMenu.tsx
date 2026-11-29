@@ -68,7 +68,10 @@ function useLocation(group: DockviewGroupPanel): string {
   return useSyncExternalStore(subscribe, () => group.api.location.type)
 }
 
-const ITEM =
+export const MENU_POPUP =
+  'min-w-28 border border-bp-line bg-bp-sheet py-1 text-xs text-bp-ink shadow-lg outline-none'
+/** The look of a menu item, and of a menu's popup, shared with the overlap mark's menu. */
+export const MENU_ITEM =
   'flex cursor-default items-center px-3 py-1.5 outline-none select-none data-[highlighted]:bg-bp-line-soft'
 
 /**
@@ -89,24 +92,24 @@ export function PaneMenu({ containerApi, group }: IDockviewHeaderActionsProps) {
       <Menu.Portal container={group.element.ownerDocument.body}>
         {/* Above dockview's floating panes (z-index 997), which would otherwise catch the clicks. */}
         <Menu.Positioner align="end" sideOffset={2} className="z-[1000]">
-          <Menu.Popup className="min-w-28 border border-bp-line bg-bp-sheet py-1 text-xs text-bp-ink shadow-lg outline-none">
+          <Menu.Popup className={MENU_POPUP}>
             {location === 'grid' && (
-              <Menu.Item className={ITEM} onClick={() => floatPane(containerApi, group)}>
+              <Menu.Item className={MENU_ITEM} onClick={() => floatPane(containerApi, group)}>
                 Float
               </Menu.Item>
             )}
             {location !== 'popout' && (
-              <Menu.Item className={ITEM} onClick={() => popOut(containerApi, group)}>
+              <Menu.Item className={MENU_ITEM} onClick={() => popOut(containerApi, group)}>
                 Pop out
               </Menu.Item>
             )}
             {location === 'floating' && (
-              <Menu.Item className={ITEM} onClick={() => dockPane(containerApi, group)}>
+              <Menu.Item className={MENU_ITEM} onClick={() => dockPane(containerApi, group)}>
                 Dock
               </Menu.Item>
             )}
             {location === 'popout' && (
-              <Menu.Item className={ITEM} onClick={() => dockPopout(group)}>
+              <Menu.Item className={MENU_ITEM} onClick={() => dockPopout(group)}>
                 Dock
               </Menu.Item>
             )}

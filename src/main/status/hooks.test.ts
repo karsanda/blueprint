@@ -13,7 +13,7 @@ import {
 } from './hooks'
 
 describe('hookSettings', () => {
-  it('points the seven events at the listener with the token', () => {
+  it('points the eight events at the listener with the token', () => {
     const { hooks } = hookSettings('http://127.0.0.1:9/hook', 'tok')
     expect(Object.keys(hooks)).toEqual([...HOOK_EVENTS])
     expect(hooks.Stop[0]).toEqual({
@@ -27,7 +27,7 @@ describe('hookSettings', () => {
       ],
     })
     expect(hooks.PreToolUse[0]).toEqual({
-      matcher: 'Bash',
+      matcher: 'Bash|mcp__.*',
       hooks: [
         {
           type: 'http',
@@ -41,7 +41,7 @@ describe('hookSettings', () => {
     const withMatcher = HOOK_EVENTS.filter((e) => 'matcher' in hooks[e][0])
     expect(withMatcher).toEqual(['PreToolUse', 'PermissionRequest', 'PostToolUse', 'PostToolUseFailure'])
     expect(hooks.PostToolUseFailure[0]).toEqual({
-      matcher: 'Bash',
+      matcher: 'Bash|mcp__.*',
       hooks: [
         {
           type: 'http',

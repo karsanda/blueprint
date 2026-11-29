@@ -84,6 +84,7 @@ export function registerIpc(win: BrowserWindow, deps: IpcDeps, userData: string)
   ipcMain.on('status:notify', (_e, tabId: string, tabTitle: string) => deps.notifier.notify(tabId, tabTitle))
 
   ipcMain.on('review:view', (_e, view: ReviewView) => deps.review.setView(view))
+  ipcMain.on('review:clear-overlap', (_e, tabId: string) => deps.review.clearOverlap(tabId))
   ipcMain.handle('review:diff', (_e, path: string): Promise<FileDiff> => deps.review.diff(path))
 
   ipcMain.handle('layout:get', (): unknown => {

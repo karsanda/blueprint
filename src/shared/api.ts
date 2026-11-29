@@ -95,7 +95,8 @@ export interface Overlap {
 export type ReviewState =
   | { kind: 'no-git'; message: string }
   | { kind: 'waiting'; message: string }
-  | { kind: 'changes'; range: ReviewRange; changes: Change[] }
+  /** `note` says why the list may be short, as when Claude went on before its base was read. */
+  | { kind: 'changes'; range: ReviewRange; changes: Change[]; note?: string }
 export type FileDiff =
   | { kind: 'text'; patch: string; byClaude: boolean }
   | { kind: 'binary' }
@@ -135,6 +136,8 @@ export interface BlueprintApi {
   onConversation(cb: (tabId: string, conversation: SavedConversation | null) => void): () => void
   /** Tells main which range the Changes pane shows and whether the Developer can see it. */
   setReviewView(view: ReviewView): void
+  /** Clears the overlap warning on a session's tab, and on the tabs it overlaps with, until they overlap again. */
+  clearOverlap(tabId: string): void
   /** The difference of one Change, by its path relative to the Folder. */
   reviewDiff(path: string): Promise<FileDiff>
   /** The saved dockview layout of the open Folder, or null when there is none. */

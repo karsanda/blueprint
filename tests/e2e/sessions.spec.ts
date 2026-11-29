@@ -251,6 +251,24 @@ test('both tabs warn when two sessions change the same file', async () => {
   await app.close()
 })
 
+test('clearing an overlap warning on one tab removes it from both, until they change the same file again', async () => {
+  const { app, page, log } = await twoSessions()
+  await typeIn(page, log, 'Claude', 'claude-1', 'pes')
+  await typeIn(page, log, 'Claude 2', 'claude-2', 'pes')
+  const mark1 = tab(page, 'Claude 2').getByRole('img', { name: 'Overlap with Claude', exact: true })
+  const mark2 = page.locator('.dv-tab').getByRole('img', { name: 'Overlap with Claude 2', exact: true })
+  await expect(mark1).toBeVisible()
+  await mark1.click()
+  await expect(page.getByRole('menu')).toContainText('Also changed by Claude: notes.txt')
+  await page.getByRole('menuitem', { name: 'Clear warning' }).click()
+  await expect(mark1).toHaveCount(0)
+  await expect(mark2).toHaveCount(0)
+  await typeIn(page, log, 'Claude', 'claude-1', 'es')
+  await expect(mark1).toBeVisible()
+  await expect(mark2).toBeVisible()
+  await app.close()
+})
+
 test('the Changes pane follows the session focused last', async () => {
   const { app, page } = await twoSessions()
   await focusClaude(page, 'Claude')

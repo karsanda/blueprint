@@ -241,13 +241,22 @@ export class SnapshotStore {
     return this.running > 0
   }
 
+  /** Settles once every snapshot started so far has finished, whether it worked or failed. */
+  idle(): Promise<void> {
+    return this.chain.then(() => undefined)
+  }
+
   /** Records the Folder as it is now and returns the tree id. Snapshots run one at a time, in call order. */
   snapshot(): Promise<string> {
     this.running++
     const result = this.chain.then(async () => {
       await this.exec(['add', '-A', '--', '.', NOT_LFS])
       await this.syncLfs()
-      return (await this.exec(['write-tree'])).trim()
+      const tree = (await this.exec(['write-tree'])).trim()
+      await this.keepBlobs(tree).catch((error: unknown) => {
+        console.warn('Review could not copy the content only the repository keeps:', error)
+      })
+      return tree
     })
     this.chain = result.then(
       () => undefined,
@@ -361,6 +370,51 @@ export class SnapshotStore {
     const blob = (await this.exec(['hash-object', '-w', '--stdin'], this.env, pointer)).trim()
     this.lfsPointers.set(path, { size: stat.size, mtimeMs: stat.mtimeMs, ino: stat.ino, blob })
     return { mode, blob }
+  }
+
+  /**
+   * Copies into the store the blobs of `tree` that it reads only from the repository, unless HEAD names
+   * them. The repository may hold such a blob as unreachable, staged once and then unstaged for example,
+   * and a git gc would then prune it from under the store's trees.
+   */
+  private async keepBlobs(tree: string): Promise<void> {
+    const head = await this.exec(['rev-parse', '-q', '--verify', 'HEAD^{tree}']).catch(() =>
+      // No commit yet: the empty tree.
+      this.exec(['hash-object', '-t', 'tree', '/dev/null']),
+    )
+    const raw = await this.exec([
+      'diff-tree',
+      '-r',
+      '-z',
+      '--no-renames',
+      '--no-abbrev',
+      '--diff-filter=AMT',
+      head.trim(),
+      tree,
+    ])
+    const blobs = new Set<string>()
+    const tokens = raw.split('\0')
+    for (let i = 0; i + 1 < tokens.length; i += 2) {
+      // `:<old mode> <new mode> <old blob> <new blob> <status>`; a submodule's commit is not the store's.
+      const [, newMode, , newBlob] = tokens[i].split(' ')
+      if (newBlob && newMode !== '160000') blobs.add(newBlob)
+    }
+    if (blobs.size === 0) return
+    const own = { ...this.env }
+    delete own['GIT_ALTERNATE_OBJECT_DIRECTORIES']
+    const check = await this.exec(['cat-file', '--batch-check'], own, [...blobs].join('\n') + '\n')
+    const missing = check
+      .split('\n')
+      .filter((line) => line.endsWith(' missing'))
+      .map((line) => line.split(' ')[0])
+    if (missing.length === 0) return
+    const objects = this.env['GIT_OBJECT_DIRECTORY'] ?? ''
+    mkdirSync(join(objects, 'pack'), { recursive: true })
+    await this.exec(
+      ['pack-objects', '-q', join(objects, 'pack', 'pack')],
+      this.env,
+      missing.join('\n') + '\n',
+    )
   }
 
   private exec(args: string[], env = this.env, input?: string): Promise<string> {
