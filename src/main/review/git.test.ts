@@ -276,6 +276,8 @@ describe('SnapshotStore', () => {
     git(repo, 'add', 'c.txt')
     git(repo, 'reset', '-q', '--', 'c.txt')
     const after = await store.snapshot()
+    // The copy runs once the tree is known, before the next snapshot.
+    await store.idle()
     git(repo, 'gc', '-q', '--prune=now')
     expect(() => git(repo, 'cat-file', '-e', blob(content))).toThrow(/Command failed/)
     expect((await store.changes(before, after)).map((c) => c.path)).toEqual(['c.txt'])
