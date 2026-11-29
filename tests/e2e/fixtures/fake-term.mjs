@@ -155,15 +155,17 @@ const hookKeys = {
   // Claude Code's own message, as when a background command ends.
   g: () =>
     post('UserPromptSubmit', { prompt: '<task-notification>\n<task-id>b1</task-id>\n</task-notification>' }),
-  // Stands in for /clear: Claude Code gives the conversation a new session id and a new transcript.
-  // It waits behind earlier posts, so they still carry the old session.
-  c: () =>
+  // Stands in for /clear: Claude Code ends the session, with reason `clear`, then gives the conversation a
+  // new session id and a new transcript. It waits behind earlier posts, so they still carry the old session.
+  c: () => {
+    post('SessionEnd', { reason: 'clear' })
     later(() => {
       sessionId = randomUUID()
       transcript = join(log, `${sessionId}.jsonl`)
       out('sessions', `${sessionId}\n`)
       out('hooks', 'clear\n')
-    }),
+    })
+  },
   x: () => appendFileSync(transcript, interrupt + '\n'),
   // Focus reporting stays off until a test asks: two tests check the exact bytes typed into the fake.
   r: () => process.stdout.write('\x1b[?1004h'),

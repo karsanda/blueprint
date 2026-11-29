@@ -526,6 +526,25 @@ describe('ReviewService', () => {
     await r.svc.hook(KEY, prompt())
   })
 
+  it('a refresh asked for while a snapshot runs comes once that snapshot is done', async () => {
+    const fake = fakeGit()
+    const r = await rig({ git: fake.git, waitMs: WAIT_MS, timeoutMs: KILL_MS })
+    await r.svc.hook(KEY, prompt())
+    expect(await r.listed('turn', [])).toEqual([])
+    fake.set({ slow: true })
+    const running = r.svc.refresh()
+    // The snapshot has read the Folder, and runs SLOW_MS more.
+    await sleep(300)
+    r.write('late.txt')
+    await r.svc.refresh()
+    fake.set({ slow: false })
+    await running
+    await vi.waitFor(
+      () => expect(r.last()).toMatchObject({ kind: 'changes', changes: [{ path: 'late.txt' }] }),
+      { timeout: 3000 },
+    )
+  })
+
   it('polls only while the Changes pane is visible', async () => {
     const r = await rig()
     await r.svc.hook(KEY, prompt())

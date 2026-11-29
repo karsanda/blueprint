@@ -99,6 +99,8 @@ export class ReviewService {
   private view: ReviewView = { range: 'turn', visible: false, tabId: null }
   private poll: ReturnType<typeof setInterval> | undefined
   private lastSent: string | undefined
+  /** Whether a refresh asked for while a snapshot ran still waits for it to finish. */
+  private refreshQueued = false
   private generation = 0
   private closed = false
   /** Counts Folder changes, so work that began under an earlier Folder can tell. */
@@ -404,7 +406,8 @@ export class ReviewService {
   }
 
   /**
-   * Takes a snapshot and sends the state if it changed. Skips while another snapshot runs. While the shown
+   * Takes a snapshot and sends the state if it changed. While another snapshot runs, it refreshes once that
+   * snapshot is done: the running one may have read the Folder before the latest change. While the shown
    * range's base is read, it says so at once. When Git fails, it sends that the review could not read the
    * Folder, until a later refresh succeeds. A store that could not open is tried again.
    */
@@ -418,7 +421,10 @@ export class ReviewService {
     }
     // While another snapshot runs, the latest tree is a little old, but the range may have changed.
     const busy = this.store?.busy ?? false
-    if (busy && !force) return
+    if (busy && !force) {
+      this.refreshWhenIdle()
+      return
+    }
     const generation = busy ? this.generation : ++this.generation
     let state: ReviewState
     try {
@@ -563,6 +569,18 @@ export class ReviewService {
     if (!force && text === this.lastSent) return
     this.lastSent = text
     this.send(state)
+  }
+
+  /** Refreshes once the snapshots running now are done, however many refreshes asked for it meanwhile. */
+  private refreshWhenIdle(): void {
+    const store = this.store
+    if (!store || this.refreshQueued) return
+    this.refreshQueued = true
+    this.background(async () => {
+      await store.idle()
+      this.refreshQueued = false
+      await this.refresh()
+    })
   }
 
   private background(task: () => Promise<void>): void {
