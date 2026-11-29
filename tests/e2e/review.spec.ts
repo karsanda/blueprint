@@ -308,6 +308,8 @@ test('a new file and a deleted file show whole, and a binary file says so', asyn
 })
 
 test('This session keeps its Changes across a reopen', async () => {
+  // Two launches, and on macOS CI the first app's process sometimes takes 15 s or more to end after it quits (#74).
+  test.setTimeout(60_000)
   const folder = gitFolder()
   const first = await launch({ folder })
   await readyClaude(first.page)
