@@ -686,6 +686,23 @@ describe('ReviewService', () => {
     expect(r.overlaps.at(-1)).toEqual([])
   })
 
+  it('a cleared overlap goes from both sessions until one changes that file again', async () => {
+    const r = await rig()
+    await r.svc.startSession('claude-2', 'k2')
+    await r.svc.hook(KEY, prompt())
+    await r.svc.hook('k2', prompt())
+    r.write('notes.txt')
+    await r.svc.hook(KEY, post(join(r.repo, 'notes.txt')))
+    await r.svc.hook('k2', post(join(r.repo, 'notes.txt')))
+    r.svc.clearOverlap('claude-2')
+    expect(r.overlaps.at(-1)).toEqual([])
+    await r.svc.hook(KEY, post(join(r.repo, 'notes.txt')))
+    expect(r.overlaps.at(-1)).toEqual([
+      { tabId: 'claude-1', others: ['claude-2'], paths: ['notes.txt'] },
+      { tabId: 'claude-2', others: ['claude-1'], paths: ['notes.txt'] },
+    ])
+  })
+
   it("an ended session's Changes keep its tab", async () => {
     const r = await rig()
     await r.svc.startSession('claude-2', 'k2')

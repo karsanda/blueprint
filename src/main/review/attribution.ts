@@ -20,6 +20,8 @@ export class TouchLog {
   private readonly byPath = new Map<string, { tabId: string; seq: number }[]>()
   /** The latest sequence number at which each tab touched each path. */
   private readonly lastByTab = new Map<string, Map<string, number>>()
+  /** For each pair of tabs, the sequence number at which the Developer cleared their overlap. */
+  private readonly cleared = new Map<string, number>()
 
   touch(path: string, tabId: string): void {
     const seq = ++this.seq
@@ -58,11 +60,19 @@ export class TouchLog {
     return tabs
   }
 
-  /** Each open session with the sessions that touched the same paths, after each one's own `since`. */
+  /** Clears the tab's overlap with each of `others`, until either touches a path both touched again. */
+  clearOverlaps(tabId: string, others: string[]): void {
+    for (const other of others) this.cleared.set(pairKey(tabId, other), this.seq)
+  }
+
+  /**
+   * Each open session with the sessions that touched the same paths, after each one's own `since`. A pair
+   * the Developer cleared counts only paths one of them touched since.
+   */
   overlaps(open: { tabId: string; since: number }[]): Overlap[] {
     const touched = open.map(({ tabId, since }) => {
-      const paths = new Set<string>()
-      for (const [path, seq] of this.lastByTab.get(tabId) ?? []) if (seq > since) paths.add(path)
+      const paths = new Map<string, number>()
+      for (const [path, seq] of this.lastByTab.get(tabId) ?? []) if (seq > since) paths.set(path, seq)
       return { tabId, paths }
     })
     const result: Overlap[] = []
@@ -71,9 +81,11 @@ export class TouchLog {
       const paths = new Set<string>()
       for (const b of touched) {
         if (b.tabId === a.tabId) continue
+        const cleared = this.cleared.get(pairKey(a.tabId, b.tabId)) ?? 0
         let any = false
-        for (const p of a.paths) {
-          if (!b.paths.has(p)) continue
+        for (const [p, seqA] of a.paths) {
+          const seqB = b.paths.get(p)
+          if (seqB === undefined || Math.max(seqA, seqB) <= cleared) continue
           any = true
           paths.add(p)
         }
@@ -83,4 +95,9 @@ export class TouchLog {
     }
     return result
   }
+}
+
+/** One key for a pair of tabs, whichever comes first. */
+function pairKey(a: string, b: string): string {
+  return a < b ? `${a}\0${b}` : `${b}\0${a}`
 }

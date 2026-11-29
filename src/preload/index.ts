@@ -75,6 +75,7 @@ const api: BlueprintApi = {
     }
   },
   setReviewView: (view) => ipcRenderer.send('review:view', view),
+  clearOverlap: (tabId) => ipcRenderer.send('review:clear-overlap', tabId),
   reviewDiff: (path) => ipcRenderer.invoke('review:diff', path),
   getLayout: (): Promise<unknown> => ipcRenderer.invoke('layout:get'),
   saveLayout: (layout) => ipcRenderer.send('layout:save', layout),

@@ -32,6 +32,10 @@ At any step, Developer renames a session's tab, such as "api retries". System us
 
 At any step, Developer closes the tab of a working session. System asks the Developer to confirm first.
 
+## Alternative Flow 4: Clear an overlap warning
+
+At Alternative Flow 1, the Developer clears the overlap warning on either tab. System removes it from both tabs. It shows again once either session changes a file both changed.
+
 ## Slice 1: Sessions side by side
 
 Covers: Basic Flow, Alternative Flow 1, Alternative Flow 3.
@@ -62,11 +66,22 @@ Test cases:
 
 - Given a renamed session, when it edits a file, then the Change shows the new name.
 
+## Slice 3: Clear an overlap warning
+
+Covers: Alternative Flow 4.
+
+Work items:
+
+- [x] Let the Developer clear an overlap warning ([#24](https://github.com/karsanda/blueprint/issues/24))
+
+Test cases:
+
+- Given two tabs show an overlap warning, when the Developer clears it on one, then it goes from both until they change the same file again.
+
 ## Known gaps
 
 - All sessions share one Folder. To keep a second session apart, the Developer opens Blueprint on a second working copy that Git makes. [Give a session its own working copy](give_a_session_its_own_working_copy.md) would do it in one window, and is retired.
 - While Claude Code runs a command or another program's tool for one session, another session's changes count as the first's.
-- An overlap warning stays until one of the two sessions closes or restarts.
 
 ## Resources
 

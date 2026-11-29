@@ -385,9 +385,19 @@ export class ReviewService {
     }
   }
 
+  /** Clears the overlap warning of a tab's session, with every session it overlaps with now. */
+  clearOverlap(tabId: string): void {
+    const overlap = this.log.overlaps(this.openRanges()).find((o) => o.tabId === tabId)
+    if (overlap) this.log.clearOverlaps(tabId, overlap.others)
+    this.sendOverlapsIfChanged()
+  }
+
+  private openRanges(): { tabId: string; since: number }[] {
+    return [...this.sessions.values()].map((s) => ({ tabId: s.tabId, since: s.start }))
+  }
+
   private sendOverlapsIfChanged(): void {
-    const open = [...this.sessions.values()].map((s) => ({ tabId: s.tabId, since: s.start }))
-    const overlaps = this.log.overlaps(open)
+    const overlaps = this.log.overlaps(this.openRanges())
     const text = JSON.stringify(overlaps)
     if (text === this.lastOverlaps) return
     this.lastOverlaps = text
