@@ -28,6 +28,7 @@ function parseHookInput(body: string): HookInput | null {
       tool_name,
       tool_use_id,
       last_assistant_message,
+      reason,
     } = value
     if (typeof hook_event_name !== 'string' || typeof session_id !== 'string') return null
     const input = isRecord(value['tool_input']) ? value['tool_input'] : {}
@@ -47,6 +48,7 @@ function parseHookInput(body: string): HookInput | null {
       ...(typeof tool_use_id === 'string' && { tool_use_id }),
       ...(file_path !== undefined && { file_path }),
       ...(typeof last_assistant_message === 'string' && { last_assistant_message }),
+      ...(typeof reason === 'string' && { reason }),
     }
   } catch {
     return null
