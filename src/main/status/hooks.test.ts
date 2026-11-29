@@ -27,7 +27,7 @@ describe('hookSettings', () => {
       ],
     })
     expect(hooks.PreToolUse[0]).toEqual({
-      matcher: 'Bash',
+      matcher: 'Bash|mcp__.*',
       hooks: [
         {
           type: 'http',
@@ -41,7 +41,7 @@ describe('hookSettings', () => {
     const withMatcher = HOOK_EVENTS.filter((e) => 'matcher' in hooks[e][0])
     expect(withMatcher).toEqual(['PreToolUse', 'PermissionRequest', 'PostToolUse', 'PostToolUseFailure'])
     expect(hooks.PostToolUseFailure[0]).toEqual({
-      matcher: 'Bash',
+      matcher: 'Bash|mcp__.*',
       hooks: [
         {
           type: 'http',

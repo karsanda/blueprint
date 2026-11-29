@@ -31,6 +31,17 @@ export const HOOK_EVENTS = [
 ] as const
 export type HookEvent = (typeof HOOK_EVENTS)[number]
 
+/**
+ * The tools whose changes Blueprint learns only by comparing snapshots before and after: shell commands, and
+ * other programs' tools, which Claude Code names `mcp__<server>__<tool>`. A matcher for both.
+ */
+export const COMMAND_TOOLS = 'Bash|mcp__.*'
+
+/** Whether a tool is one of COMMAND_TOOLS. */
+export function isCommandTool(toolName: string | undefined): boolean {
+  return toolName === 'Bash' || (toolName?.startsWith('mcp__') ?? false)
+}
+
 export interface HookMatcher {
   matcher?: string
   hooks: { type: 'http'; url: string; headers: { Authorization: string }; timeout: number }[]
@@ -49,9 +60,9 @@ export function hookSettings(url: string, token: string): { hooks: Record<HookEv
       case 'UserPromptSubmit':
         return { hooks: [hook(10)] }
       case 'PreToolUse':
-        return { matcher: 'Bash', hooks: [hook(10)] }
+        return { matcher: COMMAND_TOOLS, hooks: [hook(10)] }
       case 'PostToolUseFailure':
-        return { matcher: 'Bash', hooks: [hook(2)] }
+        return { matcher: COMMAND_TOOLS, hooks: [hook(2)] }
       case 'PermissionRequest':
       case 'PostToolUse':
         return { matcher: '*', hooks: [hook(2)] }

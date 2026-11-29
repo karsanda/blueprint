@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Change, FileDiff, Overlap, ReviewState, ReviewView } from '../../shared/api'
-import type { HookInput } from '../status/hooks'
+import { type HookInput, isCommandTool } from '../status/hooks'
 import { isClaudeCodesOwnPrompt, pathInFolder, TouchLog } from './attribution'
 import { GitTimeout, SnapshotStore, type GitProblem } from './git'
 import { forgetKept, type KeptSession, pruneKept, readKept, writeKept } from './kept'
@@ -271,22 +271,22 @@ export class ReviewService {
         session.turnBase = turnBase
         if (turnBase) await this.hold(turnBase.done, 'take the turn base', true)
         this.background(() => this.refresh())
-      } else if (e.hook_event_name === 'PreToolUse' && e.tool_name === 'Bash' && e.tool_use_id) {
+      } else if (e.hook_event_name === 'PreToolUse' && isCommandTool(e.tool_name) && e.tool_use_id) {
         if (!store) return
         const before = this.snapshot(store)
         session.before.set(e.tool_use_id, before)
         await this.hold(before, 'take the snapshot before a command', false)
       } else if (
         e.hook_event_name === 'PostToolUse' ||
-        (e.hook_event_name === 'PostToolUseFailure' && e.tool_name === 'Bash')
+        (e.hook_event_name === 'PostToolUseFailure' && isCommandTool(e.tool_name))
       ) {
         if (e.tool_name && EDIT_TOOLS.has(e.tool_name) && e.file_path) {
           for (const path of editedPaths(folder, folderReal, e.file_path)) this.touch(path, session.tabId)
         }
         const before = e.tool_use_id ? session.before.get(e.tool_use_id) : undefined
-        if (e.tool_name === 'Bash' && e.tool_use_id) session.before.delete(e.tool_use_id)
+        if (isCommandTool(e.tool_name) && e.tool_use_id) session.before.delete(e.tool_use_id)
         // Queued now, behind the snapshot before the command, which may still be running.
-        const after = store && e.tool_name === 'Bash' && before ? this.snapshot(store) : undefined
+        const after = store && isCommandTool(e.tool_name) && before ? this.snapshot(store) : undefined
         this.background(async () => {
           try {
             if (store && before && after) {
