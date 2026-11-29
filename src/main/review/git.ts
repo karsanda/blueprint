@@ -179,6 +179,11 @@ export class SnapshotStore {
     return this.running > 0
   }
 
+  /** Settles once every snapshot started so far has finished, whether it worked or failed. */
+  idle(): Promise<void> {
+    return this.chain.then(() => undefined)
+  }
+
   /** Records the Folder as it is now and returns the tree id. Snapshots run one at a time, in call order. */
   snapshot(): Promise<string> {
     this.running++
