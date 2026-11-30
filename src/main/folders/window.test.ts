@@ -309,4 +309,16 @@ describe('FolderWindow', () => {
     expect(writes.filter((w) => w.open !== undefined)).toHaveLength(1)
     expect(file()).toMatchObject({ open: ['/a', '/c'], shown: '/a', recent: ['/b'] })
   })
+
+  it('closes Settings when a Folder opens or shows, since the Developer wants to see it', async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    folders.setSettingsOpen(true)
+    expect(folders.state().settings).toBe(true)
+    await folders.add('/b')
+    expect(folders.state().settings).toBe(false)
+    folders.setSettingsOpen(true)
+    folders.show(folderKey('/a'))
+    expect(folders.state().settings).toBe(false)
+  })
 })

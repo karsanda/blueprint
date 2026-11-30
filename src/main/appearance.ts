@@ -1,17 +1,16 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Appearance, Theme, ThemeChoice } from '../shared/api'
+import { isThemeChoice } from '../shared/theme'
 import { newerVersion, readRecord } from './layout/store'
+
+export { isThemeChoice }
 
 /** Each theme's window background, which shows before a page draws: the theme's `--bp-bg`. */
 export const THEME_BACKGROUND: Record<Theme, string> = {
   blueprint: '#163b6a',
   light: '#eef2f8',
   dark: '#0d1b2e',
-}
-
-export function isThemeChoice(value: unknown): value is ThemeChoice {
-  return value === 'blueprint' || value === 'light' || value === 'dark' || value === 'system'
 }
 
 /** The theme a choice draws in: Match the desktop is Dark on a dark desktop and Light on a light one. */

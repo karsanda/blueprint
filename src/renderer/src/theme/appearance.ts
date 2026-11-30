@@ -2,8 +2,10 @@ import type { DockviewApi } from 'dockview-react'
 import { create } from 'zustand'
 import type { Appearance } from '../../../shared/api'
 
-/** The Developer's theme choice and the theme it draws in, as main last said. Blueprint until it answers. */
-export const useAppearance = create<Appearance>(() => ({ choice: 'blueprint', theme: 'blueprint' }))
+/** The Developer's theme choice and the theme it draws in, as main last said: first when the page loaded. */
+export const useAppearance = create<Appearance>(
+  () => window.blueprint.appearance ?? { choice: 'blueprint', theme: 'blueprint' },
+)
 
 /** Draws a document, this page's or a pop-out's, in the current theme. */
 export function themeDocument(doc: Document): void {
@@ -36,13 +38,17 @@ export function installAppearance(): () => void {
  * Keeps each pop-out window in the theme with its Folder's page: dockview copies the page's styles into a
  * pop-out, but not the theme on its <html>. Installed before the layout loads, so restored pop-outs get it.
  */
-export function installPopoutAppearance(api: DockviewApi): void {
+export function installPopoutAppearance(api: DockviewApi): () => void {
   const all = (): void => {
     for (const p of api.getPopouts()) if (p.window) themeDocument(p.window.document)
   }
   all()
-  api.onDidAddPopoutGroup((p) => {
+  const added = api.onDidAddPopoutGroup((p) => {
     if (p.window) themeDocument(p.window.document)
   })
-  useAppearance.subscribe(all)
+  const unsubscribe = useAppearance.subscribe(all)
+  return () => {
+    added.dispose()
+    unsubscribe()
+  }
 }

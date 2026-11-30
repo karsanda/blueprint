@@ -128,6 +128,10 @@ export function registerIpc(routes: IpcRoutes, userData: string, appearance: App
     if (!routes.isShell(e.sender) && !routes.depsFor(e.sender)) throw refused()
     return appearance.get()
   })
+  // Answered at once, while the page's preload waits: a page draws in its theme from the first paint.
+  ipcMain.on('appearance:now', (e) => {
+    e.returnValue = routes.isShell(e.sender) || routes.depsFor(e.sender) ? appearance.get() : null
+  })
   ipcMain.on('appearance:set', (e, choice: unknown) => {
     if (routes.isShell(e.sender) && isThemeChoice(choice)) appearance.set(choice)
   })

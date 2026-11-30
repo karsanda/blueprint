@@ -165,6 +165,8 @@ export interface BlueprintApi {
   e2e: boolean
   /** The operating system Blueprint runs on, as Node names it (`linux`, `darwin`). */
   platform: string
+  /** The theme choice and theme when the page loaded, so it draws in its theme from the first paint. */
+  appearance: Appearance | null
   /** The Folder of the page that asks; only a Folder page gets an answer. */
   getFolder(): Promise<FolderState>
   /** The shell page's: the open Folders and the shown one. */

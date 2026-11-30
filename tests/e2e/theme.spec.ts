@@ -1,9 +1,11 @@
 import { expect, type Page, test } from '@playwright/test'
 import { folderKey } from '../../src/main/layout/store'
 import {
+  addFolder,
   keepKeyTrails,
   launch,
   type Launched,
+  newFolder,
   popOut,
   probeBackground,
   readLog,
@@ -130,4 +132,34 @@ test('Settings show on the start screen too, and the start screen comes back aft
   await run.shell.getByRole('button', { name: 'Settings' }).click()
   await expect(run.shell.getByRole('button', { name: 'Open Folder' })).toBeVisible()
   await run.app.close()
+})
+
+test('a Folder added while Settings show closes them and shows that Folder', async () => {
+  const run = await launch()
+  await ready(run.page)
+  await run.shell.getByRole('button', { name: 'Settings' }).click()
+  await expect(run.shell.getByRole('region', { name: 'Settings' })).toBeVisible()
+  const b = newFolder()
+  await addFolder(run, b)
+  await expect(run.shell.getByRole('region', { name: 'Settings' })).toHaveCount(0)
+  await expect.poll(() => shownFolders(run.app)).toEqual([folderKey(b)])
+  await run.app.close()
+})
+
+test('a page has its theme before it first draws', async () => {
+  const first = await launch()
+  await ready(first.page)
+  await pick(first, 'Dark')
+  await first.app.close()
+  const second = await launch({ folder: first.folder, home: first.home })
+  try {
+    // The preload read it, so the page did not start in Blueprint's colours.
+    for (const page of [second.shell, second.page])
+      expect(await page.evaluate(() => window.blueprint.appearance)).toEqual({
+        choice: 'dark',
+        theme: 'dark',
+      })
+  } finally {
+    await second.app.close()
+  }
 })

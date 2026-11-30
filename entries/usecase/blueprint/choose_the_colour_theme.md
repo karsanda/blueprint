@@ -36,7 +36,7 @@ At step 1, the window shows the start screen. System shows Settings in its place
 
 ## Alternative Flow 3: Leave Settings another way
 
-At step 5, Developer presses Escape, opens Settings' button again, or picks a Folder in the sidebar. System closes Settings and shows that Folder.
+At step 5, Developer presses Escape, clicks the Settings button again, or picks a Folder in the sidebar. System closes Settings and shows that Folder.
 
 ## Slice 1: Pick a theme
 

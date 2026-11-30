@@ -418,19 +418,23 @@ export class FolderWindow implements IpcRoutes {
     view.setBackgroundColor(this.background)
     const host: FolderHost = { id, runtime, view, popouts: new Set() }
     const contents = view.webContents
-    guardFolderPage(contents, (child) => {
-      host.popouts.add(child)
-      child.setBackgroundColor(this.background)
-      child.once('closed', () => host.popouts.delete(child))
-      // A minimized pop-out stays in the Dock or taskbar while its Folder is hidden. Brought back from there,
-      // it shows its Folder: its page draws only while the Folder shows.
-      child.on('restore', () => {
-        const open = this.hosts.find(host.id) === host && !this.closing && !this.closingHosts.has(host)
-        if (open && this.hosts.shown !== host) this.show(host.id)
-      })
-      // A pop-out that opens while its Folder is hidden is hidden at once.
-      if (this.hosts.shown !== host) this.hidePopout(child)
-    })
+    guardFolderPage(
+      contents,
+      () => this.background,
+      (child) => {
+        host.popouts.add(child)
+        child.setBackgroundColor(this.background)
+        child.once('closed', () => host.popouts.delete(child))
+        // A minimized pop-out stays in the Dock or taskbar while its Folder is hidden. Brought back from there,
+        // it shows its Folder: its page draws only while the Folder shows.
+        child.on('restore', () => {
+          const open = this.hosts.find(host.id) === host && !this.closing && !this.closingHosts.has(host)
+          if (open && this.hosts.shown !== host) this.show(host.id)
+        })
+        // A pop-out that opens while its Folder is hidden is hidden at once.
+        if (this.hosts.shown !== host) this.hidePopout(child)
+      },
+    )
     devToolsKey(contents)
     contents.on('page-title-updated', (_e, title) => {
       this.titles.set(host, title)
@@ -438,7 +442,7 @@ export class FolderWindow implements IpcRoutes {
     })
     // On startup the window is in front before the page has loaded, so its focus went nowhere.
     contents.on('did-finish-load', () => {
-      if (this.hosts.shown === host && this.win.isFocused()) contents.focus()
+      if (this.hosts.shown === host && !this.settings && this.win.isFocused()) contents.focus()
     })
     // A document that took the page's place has not said it listens yet. Only one that commits counts: the
     // page guard cancels every navigation the page starts itself, and the page stays as it was.
@@ -460,6 +464,8 @@ export class FolderWindow implements IpcRoutes {
     this.win.contentView.addChildView(view)
     this.hosts.add(host)
     this.problem = undefined
+    // A Folder the Developer opens is what they want to see.
+    this.settings = false
     this.setRecent(this.recent.filter((f) => folderKey(f) !== id))
     this.rememberOpen()
     this.apply()
@@ -479,7 +485,8 @@ export class FolderWindow implements IpcRoutes {
       // The pop-outs follow their Folder.
       for (const popout of host.popouts) {
         if (popout.isDestroyed()) continue
-        if (host !== shown) this.hidePopout(popout)
+        // Settings take the shown Folder's place, its pop-outs' too.
+        if (host !== shown || this.settings) this.hidePopout(popout)
         else this.showPopout(popout)
       }
     }
