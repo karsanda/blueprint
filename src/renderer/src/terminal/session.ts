@@ -7,6 +7,7 @@ import type { SavedConversation, TerminalKind } from '../../../shared/api'
 import { asksBeforeHooks } from '../status/screen'
 import { useClaudeStatus } from '../status/store'
 import { xtermTheme } from '../theme/xterm'
+import { TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT } from '../theme/sizes'
 import { terminalKeyAction } from './keys'
 import { useTerminalStatus } from './status'
 
@@ -53,7 +54,8 @@ export class TerminalSession {
     this.kind = kind
     this.term = new Terminal({
       fontFamily: '"Cascadia Code Variable", monospace',
-      fontSize: 13,
+      fontSize: TERMINAL_FONT_SIZE,
+      lineHeight: TERMINAL_LINE_HEIGHT,
       scrollback: 10_000,
       allowProposedApi: true,
       theme: xtermTheme,

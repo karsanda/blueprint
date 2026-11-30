@@ -1,7 +1,14 @@
-import { Dialog } from '@base-ui/react/dialog'
 import type { DockviewApi } from 'dockview-react'
 import { create } from 'zustand'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { useClaudeStatus } from '../status/store'
 import { useTerminalStatus } from '../terminal/status'
 import { closeTab, tabKind } from './sessions'
@@ -68,33 +75,27 @@ const dismiss = () => useRequest.setState({ request: null })
 export function CloseDialog() {
   const request = useRequest((s) => s.request)
   return (
-    <Dialog.Root open={request !== null} onOpenChange={(open) => !open && dismiss()}>
-      <Dialog.Portal container={request?.container}>
-        {/* Above dockview's floating panes (z-index 997). */}
-        <Dialog.Backdrop className="fixed inset-0 z-[1000] bg-black/40" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 z-[1000] w-80 -translate-x-1/2 -translate-y-1/2 border border-bp-line bg-bp-sheet p-4 text-bp-ink shadow-lg outline-none">
-          <Dialog.Title className="text-sm font-semibold text-bp-head">
-            {request ? `Close ${request.name}?` : ''}
-          </Dialog.Title>
-          <Dialog.Description className="mt-2 text-xs text-bp-muted">
-            {request ? description(request.reason) : ''}
-          </Dialog.Description>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={dismiss}>
-              Keep it
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                if (request) closeTab(request.api, request.tabId)
-                dismiss()
-              }}
-            >
-              {request?.reason.kind === 'program' ? 'Close shell' : 'Close session'}
-            </Button>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Dialog open={request !== null} onOpenChange={(open) => !open && dismiss()}>
+      <DialogContent container={request?.container}>
+        <DialogHeader>
+          <DialogTitle>{request ? `Close ${request.name}?` : ''}</DialogTitle>
+          <DialogDescription>{request ? description(request.reason) : ''}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={dismiss}>
+            Keep it
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              if (request) closeTab(request.api, request.tabId)
+              dismiss()
+            }}
+          >
+            {request?.reason.kind === 'program' ? 'Close shell' : 'Close session'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -69,7 +69,7 @@ function useLocation(group: DockviewGroupPanel): string {
 }
 
 export const MENU_POPUP =
-  'min-w-28 border border-bp-line bg-bp-sheet py-1 text-xs text-bp-ink shadow-lg outline-none'
+  'min-w-28 border border-bp-line bg-bp-sheet py-1 text-[length:var(--bp-size-tab)] text-bp-ink shadow-lg outline-none'
 /** The look of a menu item, and of a menu's popup, shared with the overlap mark's menu. */
 export const MENU_ITEM =
   'flex cursor-default items-center px-3 py-1.5 outline-none select-none data-[highlighted]:bg-bp-line-soft'

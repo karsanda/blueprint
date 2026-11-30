@@ -13,9 +13,16 @@ export function installProbe(): void {
     text(tabId) {
       const buffer = term(tabId)?.buffer.active
       if (!buffer) return ''
+      // A line the terminal wrapped joins the one before it, so text reads the same at any width.
+      // Untrimmed until the whole line is read: a line may wrap at a space.
       const lines: string[] = []
-      for (let i = 0; i < buffer.length; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? '')
-      return lines.join('\n')
+      for (let i = 0; i < buffer.length; i++) {
+        const line = buffer.getLine(i)
+        const text = line?.translateToString(false) ?? ''
+        if (line?.isWrapped && lines.length > 0) lines[lines.length - 1] = `${lines.at(-1) ?? ''}${text}`
+        else lines.push(text)
+      }
+      return lines.map((l) => l.trimEnd()).join('\n')
     },
     size(tabId) {
       const t = term(tabId)

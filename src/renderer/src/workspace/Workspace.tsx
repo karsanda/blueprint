@@ -8,6 +8,7 @@ import {
   type IDockviewPanelHeaderProps,
 } from 'dockview-react'
 import { Menu } from '@base-ui/react/menu'
+import { Input } from '@/components/ui/input'
 import { useEffect, useRef, useState } from 'react'
 import type { TerminalKind } from '../../../shared/api'
 import { ChangesPanel } from '../review/ChangesPanel'
@@ -101,8 +102,9 @@ function NameField({
     onDone(value)
   }
   return (
-    <input
-      className="bp-tab-name"
+    <Input
+      // bp-tab-name tells the key listeners that keys typed here stay here.
+      className="bp-tab-name h-6 w-[12ch] font-[inherit]"
       aria-label={label}
       defaultValue={name}
       // oxlint-disable-next-line jsx-a11y/no-autofocus -- the field opens on a double-click
