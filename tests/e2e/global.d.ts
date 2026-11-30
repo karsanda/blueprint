@@ -16,6 +16,8 @@ declare global {
   var folderClosingSince: number | undefined
   /** Set when a test's stub of a pop-out window's `hide` ran, in the main process. */
   var popoutHidden: boolean | undefined
+  /** Turns the desktop's look dark or light, through a test's stand-in for nativeTheme, in the main process. */
+  var turnDesktop: ((dark: boolean) => void) | undefined
 
   interface Window {
     /** The API the preload script exposes. */

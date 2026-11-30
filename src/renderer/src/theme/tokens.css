@@ -1,7 +1,10 @@
 @import 'tailwindcss';
 
-/* Blueprint Default scheme. Values from the prototype's blueprint-default tokens. */
+/* The colour themes (#31). Blueprint, the default, is the drafting blue; Light and Dark come from the
+   prototype's blueprint-light and blueprint-dark tokens. `data-theme` on <html> picks one; each page, pop-outs
+   included, sets it from the Developer's choice. */
 :root {
+  color-scheme: dark;
   --bp-bg: #163b6a;
   --bp-sheet: #0f2c52;
   --bp-grid1: rgba(207, 227, 255, 0.07);
@@ -18,6 +21,7 @@
   --bp-on-agent: #0f2c52;
   --bp-you: #a6d8ff;
   --bp-wait: #ffa24c;
+  --bp-on-wait: #0f2c52;
   --bp-ok: #8fdc9c;
   --bp-add: #8fdc9c;
   --bp-del: #ff8a7a;
@@ -31,6 +35,56 @@
   --bp-size-pane: 13px; /* the Changes pane's words, notices, dialogs */
   --bp-size-code: 13.5px; /* paths and the difference, in Cascadia Code */
   --bp-size-count: 12px; /* +/- counts beside a path */
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bp-bg: #eef2f8;
+  --bp-sheet: #fbfcfe;
+  --bp-grid1: rgba(29, 79, 145, 0.07);
+  --bp-grid2: rgba(29, 79, 145, 0.15);
+  --bp-chrome: #1d4f91;
+  --bp-head: #12305e;
+  --bp-ink: #12305e;
+  --bp-muted: #4f6587;
+  --bp-line: #1d4f91;
+  --bp-line-soft: rgba(29, 79, 145, 0.45);
+  --bp-line-faint: rgba(29, 79, 145, 0.25);
+  --bp-sel: rgba(29, 79, 145, 0.08);
+  --bp-agent: #b98200;
+  --bp-on-agent: #1a1200;
+  --bp-you: #1d4f91;
+  --bp-wait: #c2410c;
+  --bp-on-wait: #ffffff;
+  --bp-ok: #1c7a45;
+  --bp-add: #1c7a45;
+  --bp-del: #b3262e;
+  --bp-selection: rgba(29, 79, 145, 0.2);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bp-bg: #0d1b2e;
+  --bp-sheet: #081221;
+  --bp-grid1: rgba(185, 203, 230, 0.05);
+  --bp-grid2: rgba(185, 203, 230, 0.1);
+  --bp-chrome: #cfdcf0;
+  --bp-head: #dbe6f5;
+  --bp-ink: #dbe6f5;
+  --bp-muted: #8fa6c6;
+  --bp-line: #b9cbe6;
+  --bp-line-soft: rgba(185, 203, 230, 0.45);
+  --bp-line-faint: rgba(185, 203, 230, 0.25);
+  --bp-sel: rgba(185, 203, 230, 0.1);
+  --bp-agent: #ffd166;
+  --bp-on-agent: #0d1b2e;
+  --bp-you: #9cc9f5;
+  --bp-wait: #ffa24c;
+  --bp-on-wait: #0d1b2e;
+  --bp-ok: #8fdc9c;
+  --bp-add: #8fdc9c;
+  --bp-del: #ff8a7a;
+  --bp-selection: rgba(185, 203, 230, 0.25);
 }
 
 @theme inline {

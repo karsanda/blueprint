@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { clipboard, ipcMain, type WebContents } from 'electron'
 import type {
+  Appearance,
   ClaudeStatus,
   FileDiff,
   FolderArea,
@@ -13,7 +14,9 @@ import type {
   StartFailure,
   StartRequest,
   StartResult,
+  ThemeChoice,
 } from '../shared/api'
+import { isThemeChoice } from './appearance'
 import { isFolderStatus } from '../shared/status'
 import { isRecord, layoutFile, readLayout, writeLayout } from './layout/store'
 import type { NeedsYouNotifier } from './notify'
@@ -73,6 +76,14 @@ export interface IpcRoutes {
   forgetRecent(folder: string): void
   /** Carries out a Folder key. */
   runKey(action: FolderKeyAction): void
+  /** Shows or closes Settings in place of the shown Folder. */
+  setSettingsOpen(open: boolean): void
+}
+
+/** The theme choice and the theme it draws in, which every Blueprint page reads and the shell page sets. */
+export interface AppearanceRoute {
+  get(): Appearance
+  set(choice: ThemeChoice): void
 }
 
 /** The refusal of an `invoke` from a page that has no Folder here. */
@@ -112,7 +123,18 @@ function isFolderKeyAction(value: unknown): value is FolderKeyAction {
  * Registers the channels behind `window.blueprint`. Folder channels act on the runtime of the page that
  * calls, and the `folders:*` channels answer the shell page only.
  */
-export function registerIpc(routes: IpcRoutes, userData: string): void {
+export function registerIpc(routes: IpcRoutes, userData: string, appearance: AppearanceRoute): void {
+  ipcMain.handle('appearance:get', (e): Appearance => {
+    if (!routes.isShell(e.sender) && !routes.depsFor(e.sender)) throw refused()
+    return appearance.get()
+  })
+  ipcMain.on('appearance:set', (e, choice: unknown) => {
+    if (routes.isShell(e.sender) && isThemeChoice(choice)) appearance.set(choice)
+  })
+  ipcMain.on('folders:settings', (e, open: unknown) => {
+    if (routes.isShell(e.sender) && typeof open === 'boolean') routes.setSettingsOpen(open)
+  })
+
   ipcMain.handle('folder:get', (e): FolderState => {
     const deps = routes.depsFor(e.sender)
     if (!deps) throw refused()

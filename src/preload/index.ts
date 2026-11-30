@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
+  Appearance,
   BlueprintApi,
   ExitInfo,
   FolderArea,
@@ -56,6 +57,16 @@ const api: BlueprintApi = {
   openRecent: (folder) => ipcRenderer.send('folders:open-recent', folder),
   forgetRecent: (folder) => ipcRenderer.send('folders:forget-recent', folder),
   runFolderKey: (action) => ipcRenderer.send('folders:key', action),
+  setSettingsOpen: (open) => ipcRenderer.send('folders:settings', open),
+  getAppearance: (): Promise<Appearance> => ipcRenderer.invoke('appearance:get'),
+  onAppearance: (cb) => {
+    const listener = (_e: IpcRendererEvent, appearance: Appearance): void => cb(appearance)
+    ipcRenderer.on('appearance:update', listener)
+    return () => {
+      ipcRenderer.off('appearance:update', listener)
+    }
+  },
+  setThemeChoice: (choice) => ipcRenderer.send('appearance:set', choice),
   startTerminal: (req: StartRequest): Promise<StartResult> => ipcRenderer.invoke('terminal:start', req),
   stopTerminal: (tabId) => ipcRenderer.send('terminal:stop', tabId),
   foregroundProgram: (tabId): Promise<string | null> => ipcRenderer.invoke('terminal:foreground', tabId),

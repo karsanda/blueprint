@@ -43,6 +43,7 @@ The MVP is the six use cases below. We build them slice by slice, in this order:
 
 - [Arrange my panes](blueprint/arrange_my_panes.md)
 - [Work on several Folders](blueprint/work_on_several_folders.md)
+- [Choose the colour theme](blueprint/choose_the_colour_theme.md)
 
 ## usecase
 

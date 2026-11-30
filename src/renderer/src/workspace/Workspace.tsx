@@ -18,6 +18,7 @@ import { installReviewFollow } from '../review/install'
 import { StatusLight } from '../status/StatusLight'
 import { installNotifications } from '../status/notify'
 import { installTitle } from '../status/title'
+import { installPopoutAppearance } from '../theme/appearance'
 import { installConversationSaving } from '../terminal/conversation'
 import { findSession } from '../terminal/session'
 import { TerminalPanel } from '../terminal/TerminalPanel'
@@ -192,6 +193,7 @@ export function Workspace() {
           // Before the layout loads, so a close request is never dropped: it answers with the tabs open then.
           installFolderClosing(e.api)
           installPopoutIsolation(e.api)
+          installPopoutAppearance(e.api)
           void (async () => {
             try {
               const saved = await window.blueprint.getLayout().catch(() => null)
