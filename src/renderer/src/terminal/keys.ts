@@ -1,4 +1,4 @@
-import type { TerminalKind } from '../../../shared/api'
+import type { FolderKeyAction, TerminalKind } from '../../../shared/api'
 
 export interface KeyInput {
   type: string
@@ -54,4 +54,17 @@ export function workspaceKeyAction(e: KeyInput): WorkspaceAction | null {
   const direction = DIRECTIONS[e.code]
   if (direction) return { kind: e.altKey ? 'move' : 'focus', direction }
   return e.altKey ? null : (OTHER_KEYS[e.code] ?? null)
+}
+
+/**
+ * The Folder keys, which the window carries out: Ctrl+Shift+O adds a Folder, Ctrl+Shift+B hides or shows the
+ * sidebar, and Ctrl+Shift+1 to 9 show the first to ninth open Folder. By physical key, since Shift turns a
+ * digit into a symbol.
+ */
+export function folderKeyAction(e: KeyInput): FolderKeyAction | null {
+  if (e.type !== 'keydown' || e.isComposing || e.metaKey || e.altKey || !e.ctrlKey || !e.shiftKey) return null
+  if (e.code === 'KeyO') return { kind: 'add-folder' }
+  if (e.code === 'KeyB') return { kind: 'toggle-sidebar' }
+  const digit = /^Digit([1-9])$/.exec(e.code)?.[1]
+  return digit ? { kind: 'show-folder', index: Number(digit) - 1 } : null
 }

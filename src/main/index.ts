@@ -7,11 +7,12 @@ import type { WindowBounds } from '../shared/api'
 import { detachedArgs, devUserData, shouldDetach, takeDetachMarker } from './detach'
 import { e2eLog } from './e2e'
 import { loginEnvironment, mergeEnvironment, needsLoginEnvironment } from './environment'
-import { resolveFolder } from './folder'
+import { isDirectory, resolveFolder } from './folder'
 import { guardPage } from './guard'
 import { macMenuTemplate } from './menu'
 import { registerIpc } from './ipc'
 import type { RuntimeShared } from './folders/runtime'
+import { foldersToOpen } from './folders/start'
 import { foldersFile, readFoldersFile, writeFoldersFile } from './folders/state'
 import { devToolsKey, FolderWindow, pageWebPreferences } from './folders/window'
 import { initialWindow, layoutFile, readLayout } from './layout/store'
@@ -69,6 +70,12 @@ const devData = devUserData({
 })
 if (devData) app.setPath('userData', devData)
 
+// One Blueprint per user data: a second start hands its Folder to the running one, which adds and shows it,
+// and exits. The e2e tests of two Blueprints on one Folder (#29) skip the lock.
+const ownInstance = process.env['BLUEPRINT_E2E'] === '1' && process.env['BLUEPRINT_E2E_OWN_INSTANCE'] === '1'
+const firstBlueprint = ownInstance || app.requestSingleInstanceLock()
+if (!firstBlueprint) app.quit()
+
 // dockview refuses to pop a pane out of a `file:` page, so the renderer is served from blueprint://app/.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'blueprint', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -76,9 +83,31 @@ protocol.registerSchemesAsPrivileged([
 
 // No app menu on Ubuntu: its shortcuts (Ctrl+W closes, Ctrl+R reloads) would take keys from the terminals.
 // macOS gets a small standard one, for Cmd+C, Cmd+V and Cmd+Q.
-Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate(macMenuTemplate()) : null)
+// The window's Folders, once it exists: the menu's File › Open Folder… and the hook listener act on them.
+let folders: FolderWindow | undefined
+Menu.setApplicationMenu(
+  process.platform === 'darwin'
+    ? Menu.buildFromTemplate(macMenuTemplate(() => void folders?.pickFolder()))
+    : null,
+)
+
+// A second start comes in through here, once the window and its Folders exist.
+let foldersReady: (folders: FolderWindow) => void = () => undefined
+const whenFolders = new Promise<FolderWindow>((resolve) => {
+  foldersReady = resolve
+})
+app.on('second-instance', (_event, argv, workingDirectory) => {
+  const named = resolveFolder(argv, { packaged: app.isPackaged, cwd: workingDirectory })
+  e2eLog(`second start, Folder ${named.folder ?? 'none'}`)
+  void whenFolders.then(async (f) => {
+    f.toFront()
+    if (named.problem) dialog.showErrorBox('Blueprint could not open the Folder', named.problem)
+    if (named.folder) await f.add(named.folder)
+  })
+})
 
 void app.whenReady().then(async () => {
+  if (!firstBlueprint) return
   const rendererDir = join(__dirname, '../renderer')
   protocol.handle('blueprint', (request) => {
     const file = rendererFile(rendererDir, request.url)
@@ -92,11 +121,10 @@ void app.whenReady().then(async () => {
   }
   const folder = resolveFolder(process.argv, { packaged: app.isPackaged, cwd: process.cwd() })
   const userData = app.getPath('userData')
+  const savedFolders = readFoldersFile(foldersFile(userData))
   // The window is created after the listener and settings file exist, so every handler is
   // there before any page loads.
   let win: BrowserWindow | undefined
-  // Set once the window exists; the hook listener starts before it.
-  let folders: FolderWindow | undefined
   let reviewDir: ReturnType<typeof createReviewDir> | undefined
   let listener: HookListener | undefined
   let hookDir: ReturnType<typeof createHookDir> | undefined
@@ -113,12 +141,12 @@ void app.whenReady().then(async () => {
     }))
     const hd = (hookDir = createHookDir())
     // The window's place belongs to the window; a Blueprint that never saved one takes the Folder's old place.
-    const saved =
-      readFoldersFile(foldersFile(userData))?.window ??
+    const bounds =
+      savedFolders?.window ??
       (folder.folder ? readLayout(layoutFile(userData, folder.folder))?.window : undefined)
     win = createWindow(
       initialWindow(
-        saved,
+        bounds,
         screen.getAllDisplays().map((d) => d.workArea),
       ),
     )
@@ -143,12 +171,25 @@ void app.whenReady().then(async () => {
     return
   }
   const window = win
-  const folderWindow = new FolderWindow(window, shared, pageUrl, folder.problem)
+  const folderWindow = new FolderWindow(window, shared, pageUrl, {
+    problem: folder.problem,
+    saved: savedFolders,
+    remember: (patch) => {
+      try {
+        writeFoldersFile(foldersFile(userData), patch)
+      } catch (err) {
+        console.warn('Blueprint could not save the open Folders:', err)
+      }
+    },
+  })
   folders = folderWindow
   registerIpc(folderWindow, userData)
-  // The shell page loads once the Folder's runtime is open, as the window's page did, so it never shows the
-  // start screen for a Folder that is opening. The Folder's page loads once the shell page gives it its area.
-  if (folder.folder) await folderWindow.add(folder.folder)
+  // The Folders open when Blueprint last quit open again, with the named one. The shell page loads once their
+  // runtimes are open, as the window's page did, so it never shows the start screen for a Folder that is
+  // opening. Each Folder's page loads once the shell page gives it its area.
+  const start = foldersToOpen(savedFolders, folder.folder, isDirectory)
+  await folderWindow.restore(start.open, start.shown)
+  foldersReady(folderWindow)
   void window.loadURL(pageUrl('shell.html'))
   keepWindowBounds(window, userData)
   // Any Blueprint window coming to the front refreshes the review: a pop-out may hold the Changes pane.

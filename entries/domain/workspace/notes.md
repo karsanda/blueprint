@@ -64,6 +64,7 @@ Blueprint takes Ctrl+Shift keys, as terminal emulators do; it already takes Ctrl
 | Next / previous tab in the pane, wrapping | Ctrl+Tab / Ctrl+Shift+Tab |
 | New shell / new Claude session | Ctrl+Shift+T / Ctrl+Shift+N |
 | Zoom the pane in and out | Ctrl+Shift+Z |
+| Add a Folder / hide or show the sidebar / show the first to ninth open Folder | Ctrl+Shift+O / Ctrl+Shift+B / Ctrl+Shift+1 to 9, see [Several Folders](../folders/notes.md) |
 
 - One key table, in `src/renderer/src/terminal/keys.ts` beside copy and paste, maps a key to an action. A capture-phase `keydown` listener on the main window, and on each pop-out window as it opens, consults it, whichever element has the keyboard, terminals included. It stops a handled key there, so the key never reaches the terminal or its program. Keys pressed while an input method is composing, and keys typed in the rename field, are left alone.
 - No workspace key acts while the close question or a menu is open in any Blueprint window: a key behind them would change the layout under the Developer's eyes. Both are mounted only while open, so the listener looks for an element with `role="dialog"` or `role="menu"`.

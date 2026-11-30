@@ -1,6 +1,6 @@
 import type { DockviewApi, DockviewGroupPanel } from 'dockview-react'
 import { focusTab } from '../status/notify'
-import { type Direction, type WorkspaceAction, workspaceKeyAction } from '../terminal/keys'
+import { type Direction, folderKeyAction, type WorkspaceAction, workspaceKeyAction } from '../terminal/keys'
 import { findSession } from '../terminal/session'
 import { openTab, tabKind } from './sessions'
 
@@ -111,8 +111,8 @@ function overlayOpen(api: DockviewApi): boolean {
 }
 
 /**
- * Listens for workspace keys on the main window and on every pop-out window, whichever element has the
- * keyboard, terminals included. A handled key stops there, in the capture phase, so it never reaches the
+ * Listens for workspace keys and Folder keys on the main window and on every pop-out window, whichever
+ * element has the keyboard, terminals included. The window carries out a Folder key. A handled key stops there, in the capture phase, so it never reaches the
  * terminal or its program. Keys typed in a tab's rename field stay in it, and no key acts while the close
  * question or a menu is open. Returns the uninstall.
  */
@@ -121,6 +121,13 @@ export function installKeys(api: DockviewApi): () => void {
     const onKey = (e: KeyboardEvent): void => {
       if (win.document.activeElement?.classList.contains('bp-tab-name')) return
       if (overlayOpen(api)) return
+      const folderAction = folderKeyAction(e)
+      if (folderAction) {
+        e.preventDefault()
+        e.stopPropagation()
+        window.blueprint.runFolderKey(folderAction)
+        return
+      }
       const action = workspaceKeyAction(e)
       if (!action) return
       e.preventDefault()

@@ -75,6 +75,6 @@ test('the macOS menu is installed', async () => {
   test.skip(process.platform !== 'darwin', 'Ubuntu has no app menu')
   const { app } = await launch()
   const labels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((i) => i.label) ?? [])
-  expect(labels).toEqual(['Blueprint', 'Edit', 'Window'])
+  expect(labels).toEqual(['Blueprint', 'File', 'Edit', 'Window'])
   await app.close()
 })

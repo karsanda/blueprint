@@ -5,6 +5,7 @@ import type {
   ClaudeStatus,
   FileDiff,
   FolderArea,
+  FolderKeyAction,
   FoldersState,
   FolderState,
   ReviewView,
@@ -64,6 +65,14 @@ export interface IpcRoutes {
   /** The Folder of this page: its Claude sessions' most urgent status, `null` when none runs. */
   setStatusOf(sender: WebContents, status: ClaudeStatus | null): void
   setArea(area: FolderArea): void
+  /** Shows or hides the sidebar. */
+  setSidebar(shown: boolean): void
+  /** Opens a recent Folder; a path that is not in the list does nothing. */
+  openRecent(folder: string): void
+  /** Takes a Folder out of the recent Folders. */
+  forgetRecent(folder: string): void
+  /** Carries out a Folder key. */
+  runKey(action: FolderKeyAction): void
 }
 
 /** The refusal of an `invoke` from a page that has no Folder here. */
@@ -83,6 +92,20 @@ function isArea(value: unknown): value is FolderArea {
     const n = value[k]
     return typeof n === 'number' && Number.isFinite(n) && n >= 0
   })
+}
+
+/** Whether a page sent a Folder key's action: a kind it knows, and for a Folder's number, 0 to 8. */
+function isFolderKeyAction(value: unknown): value is FolderKeyAction {
+  if (!isRecord(value)) return false
+  if (value.kind === 'add-folder' || value.kind === 'toggle-sidebar') return true
+  const index = value.index
+  return (
+    value.kind === 'show-folder' &&
+    typeof index === 'number' &&
+    Number.isInteger(index) &&
+    index >= 0 &&
+    index <= 8
+  )
 }
 
 /**
@@ -116,6 +139,20 @@ export function registerIpc(routes: IpcRoutes, userData: string): void {
     if (isFolderStatus(status)) routes.setStatusOf(e.sender, status)
   })
   ipcMain.on('folder:close-ready', (e) => routes.listensForClose(e.sender))
+  ipcMain.on('folders:sidebar', (e, shown: unknown) => {
+    if (routes.isShell(e.sender) && typeof shown === 'boolean') routes.setSidebar(shown)
+  })
+  ipcMain.on('folders:open-recent', (e, folder: unknown) => {
+    if (routes.isShell(e.sender) && typeof folder === 'string') routes.openRecent(folder)
+  })
+  ipcMain.on('folders:forget-recent', (e, folder: unknown) => {
+    if (routes.isShell(e.sender) && typeof folder === 'string') routes.forgetRecent(folder)
+  })
+  // The keys act from whichever Blueprint page has the keyboard: the shell page or a Folder page.
+  ipcMain.on('folders:key', (e, action: unknown) => {
+    if ((routes.isShell(e.sender) || routes.depsFor(e.sender)) && isFolderKeyAction(action))
+      routes.runKey(action)
+  })
   ipcMain.on('folders:area', (e, area: unknown) => {
     if (!routes.isShell(e.sender) || !isArea(area)) return
     routes.setArea({

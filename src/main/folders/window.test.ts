@@ -1,4 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FoldersPatch } from './state'
 
 /** A Folder page's contents, as far as FolderWindow uses them: the test destroys it when it likes. */
 const fakes = vi.hoisted(() => {
@@ -36,7 +40,12 @@ const fakes = vi.hoisted(() => {
     }
     return page
   }
-  return { contents, views: [] as { webContents: ReturnType<typeof contents> }[] }
+  return {
+    contents,
+    views: [] as { webContents: ReturnType<typeof contents> }[],
+    /** Folders whose runtime fails to open. */
+    failing: new Set<string>(),
+  }
 })
 
 vi.mock('electron', () => {
@@ -72,11 +81,13 @@ vi.mock('../guard', () => ({ guardFolderPage: vi.fn<() => void>() }))
 vi.mock('../send', () => ({ sendTo: vi.fn<() => void>() }))
 vi.mock('./runtime', () => ({
   openRuntime: vi.fn<(folder: string) => Promise<unknown>>((folder) =>
-    Promise.resolve({
-      folder,
-      dispose: vi.fn<() => void>(),
-      deps: { review: { refresh: () => Promise.resolve() }, relay: { owns: () => false } },
-    }),
+    fakes.failing.has(folder)
+      ? Promise.reject(new Error(`${folder} cannot open`))
+      : Promise.resolve({
+          folder,
+          dispose: vi.fn<() => void>(),
+          deps: { review: { refresh: () => Promise.resolve() }, relay: { owns: () => false } },
+        }),
   ),
 }))
 
@@ -85,8 +96,9 @@ const { folderKey } = await import('../layout/store')
 const { openRuntime } = await import('./runtime')
 const { sendTo } = await import('../send')
 const { FolderWindow } = await import('./window')
+type FolderWindowOptions = NonNullable<ConstructorParameters<typeof FolderWindow>[3]>
 
-function folderWindow(): InstanceType<typeof FolderWindow> {
+function folderWindow(options?: FolderWindowOptions): InstanceType<typeof FolderWindow> {
   const win = new BrowserWindow()
   const shared = {
     userData: '/u',
@@ -96,12 +108,40 @@ function folderWindow(): InstanceType<typeof FolderWindow> {
     hookSettingsFor: () => '',
     hookUrlFor: () => '',
   }
-  return new FolderWindow(win, shared, (file) => `blueprint://app/${file}`)
+  return new FolderWindow(win, shared, (file) => `blueprint://app/${file}`, options)
+}
+
+/** A Folder window whose writes to `folders.json` the test reads back, merged as the file merges them. */
+function remembering(saved?: FolderWindowOptions['saved']): {
+  folders: InstanceType<typeof FolderWindow>
+  file: () => FoldersPatch
+  writes: FoldersPatch[]
+} {
+  let file: FoldersPatch = {}
+  const writes: FoldersPatch[] = []
+  const folders = folderWindow({
+    saved,
+    remember: (patch) => {
+      writes.push(patch)
+      file = { ...file, ...patch }
+    },
+  })
+  return { folders, file: () => file, writes }
+}
+
+/** Closes an open Folder, as its page does once it has saved its layout. */
+async function closeOpen(folders: InstanceType<typeof FolderWindow>, folder: string): Promise<void> {
+  const host = folders.hosts.find(folderKey(folder))
+  if (!host) throw new Error(`${folder} is not open`)
+  const closed = folders.close(host.id)
+  fakes.views.find((v) => Object.is(v, host.view))?.webContents.destroy()
+  await closed
 }
 
 beforeEach(() => {
   vi.mocked(openRuntime).mockClear()
   fakes.views.length = 0
+  fakes.failing.clear()
 })
 
 describe('FolderWindow', () => {
@@ -168,5 +208,105 @@ describe('FolderWindow', () => {
     await folders.add('/a')
     folders.setStatusOf(new BrowserWindow().webContents, 'needs-you')
     expect(folders.state().open.map((e) => e.status)).toEqual([null])
+  })
+
+  it('remembers the open Folders and the shown one, and puts a closed Folder first in the recent Folders', async () => {
+    const { folders, file } = remembering({ version: 1, recent: ['/b', '/old'] })
+    await folders.add('/a')
+    await folders.add('/b')
+    expect(file()).toMatchObject({ open: ['/a', '/b'], shown: '/b', recent: ['/old'] })
+    folders.show(folderKey('/a'))
+    expect(file().shown).toBe('/a')
+    await closeOpen(folders, '/a')
+    expect(file()).toMatchObject({ open: ['/b'], shown: '/b', recent: ['/a', '/old'] })
+  })
+
+  it('keeps the open Folders when the window closes', async () => {
+    const { folders, file } = remembering()
+    await folders.add('/a')
+    await folders.add('/b')
+    const all = folders.closeAll()
+    for (const v of fakes.views) v.webContents.destroy()
+    await all
+    expect(file()).toMatchObject({ open: ['/a', '/b'], shown: '/b' })
+  })
+
+  it('lists only the recent Folders that still exist, and opens or forgets only a listed one', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'folder-window-'))
+    try {
+      const gone = join(dir, 'gone')
+      const { folders, file } = remembering({ version: 1, recent: [dir, gone] })
+      expect(folders.state().recent.map((r) => r.folder)).toEqual([dir])
+      folders.openRecent('/not/listed')
+      expect(openRuntime).not.toHaveBeenCalled()
+      folders.openRecent(gone)
+      expect(openRuntime).not.toHaveBeenCalled()
+      expect(file().recent).toEqual([dir])
+      folders.openRecent(dir)
+      await vi.waitFor(() => expect(folders.state().open.map((e) => e.folder)).toEqual([dir]))
+      expect(folders.state().recent).toEqual([])
+      expect(file().recent).toEqual([])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('takes a Folder out of the recent Folders', () => {
+    const { folders, file } = remembering({ version: 1, recent: ['/a', '/b'] })
+    folders.forgetRecent('/a')
+    expect(file().recent).toEqual(['/b'])
+  })
+
+  it('hides and shows the sidebar, by key too, and remembers it', () => {
+    const { folders, file } = remembering({ version: 1, sidebar: false })
+    expect(folders.state().sidebar).toBe(false)
+    folders.runKey({ kind: 'toggle-sidebar' })
+    expect(folders.state().sidebar).toBe(true)
+    expect(file().sidebar).toBe(true)
+    folders.setSidebar(false)
+    expect(file().sidebar).toBe(false)
+  })
+
+  it('shows the open Folder a number key names, and nothing for a number with no Folder', async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    await folders.add('/b')
+    folders.runKey({ kind: 'show-folder', index: 0 })
+    expect(folders.state().shown).toBe(folderKey('/a'))
+    folders.runKey({ kind: 'show-folder', index: 5 })
+    expect(folders.state().shown).toBe(folderKey('/a'))
+  })
+
+  it('writes no open Folders while the window closes, whatever shows meanwhile', async () => {
+    const { folders, file } = remembering()
+    await folders.add('/a')
+    await folders.add('/b')
+    const all = folders.closeAll()
+    fakes.views[0]?.webContents.destroy()
+    // A notification click shows a Folder while the other one's page still closes.
+    folders.show(folderKey('/b'))
+    fakes.views[1]?.webContents.destroy()
+    await all
+    expect(file()).toMatchObject({ open: ['/a', '/b'], shown: '/b' })
+  })
+
+  it('counts a Folder closed from the start of its close, even when Blueprint quits before it ends', async () => {
+    const { folders, file } = remembering()
+    await folders.add('/a')
+    await folders.add('/b')
+    const closed = folders.close(folderKey('/a'))
+    const all = folders.closeAll()
+    for (const v of fakes.views) v.webContents.destroy()
+    await Promise.all([closed, all])
+    expect(file()).toMatchObject({ open: ['/b'], shown: '/b', recent: ['/a'] })
+  })
+
+  it('restores the saved Folders, writes them once, and puts one that fails to open in the recent Folders', async () => {
+    const { folders, file, writes } = remembering()
+    fakes.failing.add('/b')
+    await folders.restore(['/a', '/b', '/c'], '/a')
+    // One write of the open Folders, at the end: one that failed, or a quit halfway, drops none still to come.
+    expect(writes.filter((w) => w.open !== undefined)).toHaveLength(1)
+    expect(file()).toMatchObject({ open: ['/a', '/c'], shown: '/a', recent: ['/b'] })
   })
 })

@@ -345,6 +345,8 @@ test('the window keeps its place when a Folder is picked', async () => {
   const saved = { x: 300, y: 200, width: 700, height: 500, maximized: false }
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify({ version: 1, folder, window: saved }))
+  // No Folder was open when Blueprint quit, so it starts on the start screen.
+  writeFileSync(join(dirname(file), '..', 'folders.json'), '{"version":1}')
   const run = await launch({ folder: null, home })
   try {
     await run.app.evaluate(({ BrowserWindow }) =>
