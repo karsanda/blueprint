@@ -14,7 +14,8 @@ export function resolveFolder(argv: string[], opts: { packaged: boolean; cwd: st
   return isDirectory(path) ? { folder: path } : { folder: null, problem: `Not a folder: ${path}` }
 }
 
-function isDirectory(path: string): boolean {
+/** Whether `path` is a folder that exists. */
+export function isDirectory(path: string): boolean {
   try {
     return statSync(path).isDirectory()
   } catch {

@@ -54,6 +54,7 @@ Detail for [Talk to Claude in a pane](../../usecase/blueprint/talk_to_claude_in_
   - A lock whose pid no longer runs, or that names no pid, is taken over. A pid that runs as another user counts as running.
   - A Blueprint that does not hold the Folder resumes nothing: each tab that had a conversation starts a new one, and the pane says the Folder is open in another Blueprint window. It writes no layout file, and keeps its review in its own run's store (see [Review](../review/notes.md)). It still writes the window's bounds, to `folders.json`, as every Blueprint does: they belong to the window, not to a Folder (see [Several Folders](../folders/notes.md)).
   - The lock goes on quit, and when the Developer closes the Folder. A lock that cannot be written at all leaves Blueprint acting as the holder, as before locks.
+  - Since Slice 4 of [Work on several Folders](../../usecase/blueprint/work_on_several_folders.md), a second start with the same user data hands its Folder to the running Blueprint, so two Blueprints rarely meet on one Folder. The lock still guards one left running across an upgrade, which shares the user data but took no single-instance lock.
 
 ### Checked against Claude Code 2.1.330
 

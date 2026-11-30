@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FoldersState } from '../../../shared/api'
+import { folderKeyAction } from '../terminal/keys'
 import { OpenFolder } from './OpenFolder'
 import { Sidebar } from './Sidebar'
 
@@ -18,6 +19,19 @@ export function Shell() {
     const off = window.blueprint.onFolders(setState)
     void window.blueprint.getFolders().then(setState)
     return off
+  }, [])
+
+  // The Folder keys act here too, as on the start screen, unless a dialog or a menu is open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const action = folderKeyAction(e)
+      if (!action || document.querySelector('[role="dialog"], [role="menu"]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      window.blueprint.runFolderKey(action)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [])
 
   // Main sizes every Folder view to the area, so it follows every layout change.
@@ -47,7 +61,9 @@ export function Shell() {
       <div className="flex min-h-0 flex-1">
         <Sidebar state={state} onAdd={addFolder} />
         <main ref={area} data-folder-area className="min-w-0 flex-1">
-          {state && state.open.length === 0 && <OpenFolder problem={state.problem} onPick={addFolder} />}
+          {state && state.open.length === 0 && (
+            <OpenFolder problem={state.problem} recent={state.recent} onPick={addFolder} />
+          )}
         </main>
       </div>
     </div>

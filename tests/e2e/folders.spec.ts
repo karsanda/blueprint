@@ -1,6 +1,5 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test'
 import { folderKey, layoutFile } from '../../src/main/layout/store'
 import type { ReviewState } from '../../src/shared/api'
@@ -12,12 +11,16 @@ import {
   lastReview,
   launch,
   type Launched,
+  nameButton,
+  newFolder,
   popOut,
   probeRenders,
   probeSize,
   probeText,
   readLog,
   ready,
+  row,
+  showFolder,
   shownFolders,
   shownNotifications,
   stubDesktop,
@@ -31,11 +34,6 @@ const ELSEWHERE = 'This Folder is open in another Blueprint window, so a new con
 
 function lines(text: string): string[] {
   return text.trim().split('\n').filter(Boolean)
-}
-
-/** A fresh empty Folder in the run's directory. */
-function newFolder(): string {
-  return mkdtempSync(join(process.env.BLUEPRINT_E2E_ROOT ?? tmpdir(), 'blueprint-e2e-folder-'))
 }
 
 function alive(pid: number): boolean {
@@ -52,28 +50,9 @@ function pidsIn(log: string, file: string): number[] {
   return lines(readLog(log, file)).map((l): number => JSON.parse(l).pid)
 }
 
-/** A Folder's row in the sidebar. */
-function row(shell: Page, folder: string): Locator {
-  return shell.locator(`[data-folder="${folderKey(folder)}"]`)
-}
-
-/** The button in a Folder's row that shows it, named by the Folder's name. */
-function nameButton(shell: Page, folder: string): Locator {
-  return row(shell, folder).getByRole('button', {
-    name: basename(folder),
-    exact: true,
-  })
-}
-
 /** The light in a Folder's row, which shows the most urgent status of its Claude sessions. */
 function light(shell: Page, folder: string): Locator {
   return row(shell, folder).locator('.bp-light')
-}
-
-/** Shows an open Folder from the sidebar, as the Developer does. */
-async function showFolder(run: Launched, folder: string): Promise<void> {
-  await nameButton(run.shell, folder).click()
-  await expect.poll(() => shownFolders(run.app)).toEqual([folderKey(folder)])
 }
 
 /** A tab by its exact title: `Shell` is also part of `Shell 2`. */
@@ -462,7 +441,7 @@ test('a Folder another Blueprint holds starts new conversations there and says w
   await expect.poll(() => readLog(first.log, 'claude.hooks')).toContain('UserPromptSubmit 204')
   // The first Blueprint saves the conversation with its layout.
   await first.page.waitForTimeout(1000)
-  const second = await launch({ home: first.home })
+  const second = await launch({ home: first.home, ownInstance: true })
   try {
     const page = await addFolder(second, first.folder)
     await expect(page.getByRole('status').filter({ hasText: ELSEWHERE })).toBeVisible()
@@ -488,14 +467,20 @@ test('closing a Folder lets another Blueprint resume its conversation there', as
     .getByRole('button', { name: 'Close Folder' })
     .click()
   await expect(row(first.shell, first.folder)).toHaveCount(0)
-  const second = await launch({ home: first.home })
+  const second = await launch({ home: first.home, ownInstance: true })
   try {
     const page = await addFolder(second, first.folder)
     await expect.poll(() => probeText(page, 'claude-1')).toContain('resumed')
     await expect(page.getByRole('status').filter({ hasText: ELSEWHERE })).toHaveCount(0)
-    await expect.poll(() => readLog(second.log, 'claude2.start')).not.toBe('')
-    const start: { args: string[] } = JSON.parse(lines(readLog(second.log, 'claude2.start'))[0] ?? '{}')
-    expect(start.args).toContain('--resume')
+    // The second Blueprint also opens the Folder the first one has open, so the start is found by its Folder.
+    const start = (): { args: string[] } | undefined =>
+      readdirSync(second.log)
+        .filter((f) => f.endsWith('.start'))
+        .flatMap((f) =>
+          lines(readLog(second.log, f)).map((l): { args: string[]; cwd: string } => JSON.parse(l)),
+        )
+        .find((s) => s.cwd === first.folder && s.args.includes('--resume'))
+    await expect.poll(start).toBeDefined()
   } finally {
     await second.app.close()
     await first.app.close()

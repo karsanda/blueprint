@@ -20,11 +20,11 @@ The first release is `v0.1.0`, the MVP, for the Developer's own Ubuntu and macOS
 - macOS: a `.dmg` for Apple Silicon (arm64).
   - It is not signed with a Developer ID or notarized, so Gatekeeper blocks the first open. The Developer allows it once, in System Settings › Privacy & Security, or with `xattr -dr com.apple.quarantine /Applications/Blueprint.app`.
   - An arm64 app must carry at least an ad-hoc signature to launch at all; the build gives it one.
-  - Opened from the Dock, Launchpad or Spotlight, it shows the folder picker.
+  - Opened from the Dock, Launchpad or Spotlight, it opens the Folders that were open when it quit, or the start screen.
 
 ## The `blueprint` command
 
-- `blueprint <folder>` opens that Folder in a new Blueprint and gives the prompt back at once, as `code .` does. `blueprint` with no folder opens the folder picker.
+- `blueprint <folder>` opens that Folder and gives the prompt back at once, as `code .` does. When Blueprint runs already, the Folder joins its window, which comes to the front; no second Blueprint starts ([#32](https://github.com/karsanda/blueprint/issues/32)). `blueprint` with no folder opens the Folders that were open when Blueprint quit, or the start screen, or brings the running Blueprint to the front.
 - The packaged app detaches itself when started from a terminal (its standard input is a terminal):
   - it starts itself again in its own session (`detached`, so its own process group and session), with the folder turned into an absolute path and its output discarded;
   - then the first process exits, which gives the prompt back;
@@ -35,7 +35,7 @@ The first release is `v0.1.0`, the MVP, for the Developer's own Ubuntu and macOS
 - macOS: a `.dmg` cannot put a command on the `PATH`, and a link straight to the binary inside `Blueprint.app` stops it finding its own bundle.
   - So the app carries a two-line script at `Blueprint.app/Contents/Resources/bin/blueprint`, which runs `Blueprint.app/Contents/MacOS/Blueprint` with its arguments.
   - The Developer links the script once, for example `ln -s /Applications/Blueprint.app/Contents/Resources/bin/blueprint ~/.local/bin/blueprint`.
-  - Each Folder opens in its own Blueprint, with its own icon in the Dock.
+  - Every Folder opens in the one Blueprint, with one icon in the Dock.
 - The sidebar's Add Folder… opens another Folder in the same window ([#32](https://github.com/karsanda/blueprint/issues/32)).
 
 - A packaged app keeps its settings and layouts in its own user data: `~/.config/Blueprint` on Ubuntu, `~/Library/Application Support/Blueprint` on macOS.
@@ -65,7 +65,7 @@ The first release is `v0.1.0`, the MVP, for the Developer's own Ubuntu and macOS
 - In a terminal, Cmd+C copies the selection and Cmd+V pastes: the Edit roles send copy and paste events, which xterm handles as it does Ctrl+Shift+C and V. Ctrl+Shift+C and V keep working on macOS too. Chromium pastes on Ctrl+Shift+V only on Linux, so on macOS Blueprint reads the clipboard and pastes it into the terminal itself, once.
 - The workspace keys stay Ctrl+Shift on macOS, as on Ubuntu. Cmd combinations belong to macOS and to the menu.
 - Option acts as Alt in terminals on macOS (xterm's `macOptionIsMeta`), so the shell's Alt bindings, such as fzf's Alt+C, work as on Ubuntu. Option then types no special characters in a terminal. Ctrl+Shift+Option+H/J/K/L move a tab either way, because Blueprint reads those keys before xterm does.
-- Cmd+Q quits like closing the window: the window's bounds are saved, and so is the layout of each open Folder, except one another Blueprint holds. Closing the window quits Blueprint on macOS too: its one window holds every open Folder ([#32](https://github.com/karsanda/blueprint/issues/32)). Until Slice 4 of [Work on several Folders](../../usecase/blueprint/work_on_several_folders.md), `blueprint <folder>` still starts a Blueprint of its own.
+- Cmd+Q quits like closing the window: the window's bounds are saved, and so is the layout of each open Folder, except one another Blueprint holds. Closing the window quits Blueprint on macOS too: its one window holds every open Folder ([#32](https://github.com/karsanda/blueprint/issues/32)).
 
 ### Environment, on both platforms
 
@@ -129,5 +129,5 @@ These were not checked: there is no Mac here, and CI cannot do them.
 - A desktop notification, and a click on it.
 - Real Claude Code started from a Finder-opened Blueprint, finding its tools.
 - In a shell of a Finder-opened Blueprint, `locale` shows a UTF-8 `LANG` (Blueprint sets one when macOS gives none).
-- After `blueprint <folder>`, the new window comes to the front.
-- `blueprint ~/other`, typed in one of Blueprint's own shells, opens a second Blueprint and gives that shell its prompt back.
+- After `blueprint <folder>`, the window comes to the front with that Folder, whether Blueprint ran already or not.
+- `blueprint ~/other`, typed in one of Blueprint's own shells, adds that Folder to the same window and gives that shell its prompt back.

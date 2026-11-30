@@ -14,12 +14,32 @@ export interface FolderEntry {
   status: ClaudeStatus | null
 }
 
-/** The window's open Folders in the order they were added, the shown one, and why a Folder argument did not open. */
+/** A Folder that was open before and is not open now, with the sidebar's name for it. */
+export interface RecentFolder {
+  folder: string
+  name: string
+  parent: string
+}
+
+/**
+ * The window's open Folders in the order they were added, the shown one, the recent Folders that still
+ * exist, whether the sidebar shows, and why a Folder argument did not open.
+ */
 export interface FoldersState {
   open: FolderEntry[]
   shown: string | null
+  /** The one closed last first. */
+  recent: RecentFolder[]
+  sidebar: boolean
   problem?: string
 }
+
+/** What a Folder key asks the window to do: Ctrl+Shift+O, Ctrl+Shift+B, Ctrl+Shift+1 to 9. */
+export type FolderKeyAction =
+  | { kind: 'add-folder' }
+  | { kind: 'toggle-sidebar' }
+  /** From 0, the first open Folder. */
+  | { kind: 'show-folder'; index: number }
 
 /** Where the shell page leaves room for the shown Folder, in the window's content coordinates. */
 export interface FolderArea {
@@ -159,6 +179,14 @@ export interface BlueprintApi {
   confirmCloseFolder(): void
   /** The shell page's: where the Folder pages go. */
   setFolderArea(area: FolderArea): void
+  /** The shell page's: shows or hides the sidebar, which Blueprint remembers. */
+  setSidebar(shown: boolean): void
+  /** The shell page's: opens a recent Folder, by its path. */
+  openRecent(folder: string): void
+  /** The shell page's: takes a Folder out of the recent Folders, by its path. */
+  forgetRecent(folder: string): void
+  /** The shell page's or a Folder page's: carries out a Folder key. */
+  runFolderKey(action: FolderKeyAction): void
   startTerminal(req: StartRequest): Promise<StartResult>
   /** Ends a closed tab's program and makes main forget its start key and session. */
   stopTerminal(tabId: string): void

@@ -1,11 +1,11 @@
 import type { MenuItemConstructorOptions } from 'electron'
 
 /**
- * The macOS menu: without one, Cmd+C, Cmd+V and Cmd+Q do nothing there. Everything is a standard role, so
- * Copy and Paste reach a terminal as copy and paste events. No View menu (reload, developer tools) and no
+ * The macOS menu: without one, Cmd+C, Cmd+V and Cmd+Q do nothing there. Everything but File › Open Folder…
+ * (Cmd+O) is a standard role, so Copy and Paste reach a terminal as copy and paste events. No View menu (reload, developer tools) and no
  * Close Window: those keys would leave Blueprint's terminals or close the one window.
  */
-export function macMenuTemplate(): MenuItemConstructorOptions[] {
+export function macMenuTemplate(openFolder: () => void): MenuItemConstructorOptions[] {
   return [
     {
       label: 'Blueprint',
@@ -18,6 +18,10 @@ export function macMenuTemplate(): MenuItemConstructorOptions[] {
         { type: 'separator' },
         { role: 'quit' },
       ],
+    },
+    {
+      label: 'File',
+      submenu: [{ label: 'Open Folder…', accelerator: 'CmdOrCtrl+O', click: openFolder }],
     },
     {
       label: 'Edit',

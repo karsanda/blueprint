@@ -47,8 +47,14 @@ async function close(first: Launched): Promise<{ layout: string }> {
   return { layout: layoutFile(userData, first.folder) }
 }
 
+/** Starts Blueprint again on the first launch's Folder and user data. */
 async function relaunch(first: Launched): Promise<Launched> {
   return launch({ folder: first.folder, home: first.home })
+}
+
+/** A second Blueprint on the Folder while the first still runs: it skips the one-Blueprint lock. */
+async function secondWindow(first: Launched): Promise<Launched> {
+  return launch({ folder: first.folder, home: first.home, ownInstance: true })
 }
 
 test('a Claude session continues its conversation when the Developer reopens the Folder', async () => {
@@ -212,7 +218,7 @@ test('a second window on an open Folder starts a new conversation and says why',
   await prompt(first.page, first.log, 'claude-1', 'claude')
   // The first window saves the conversation with its layout.
   await first.page.waitForTimeout(1000)
-  const second = await relaunch(first)
+  const second = await secondWindow(first)
   try {
     await expect(second.page.getByRole('status').filter({ hasText: ELSEWHERE })).toBeVisible()
     const args = await startArgs(second.log, 'claude')
@@ -231,7 +237,7 @@ test('a second window on an open Folder leaves its layout file alone', async () 
   const userData = await first.app.evaluate(({ app }) => app.getPath('userData'))
   const file = layoutFile(userData, first.folder)
   const saved = readFileSync(file, 'utf8')
-  const second = await relaunch(first)
+  const second = await secondWindow(first)
   try {
     await openSecondSession(second.page, 'claude-2')
     await second.page.waitForTimeout(1000)
@@ -247,7 +253,7 @@ test('the Folder resumes again once the window that held it closes', async () =>
   await prompt(first.page, first.log, 'claude-1', 'claude')
   const id = sessionOf(first.log, 'claude')
   await first.page.waitForTimeout(1000)
-  const second = await relaunch(first)
+  const second = await secondWindow(first)
   await expect.poll(() => probeText(second.page, 'claude-1')).toContain('claude ready')
   await second.app.close()
   await close(first)

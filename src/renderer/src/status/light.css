@@ -14,3 +14,7 @@
 .bp-light[data-status='idle'] {
   border: 1px solid var(--bp-muted);
 }
+/* The hidden sidebar's strip centres its light, which has no name beside it. */
+.bp-strip-light .bp-light {
+  margin-right: 0;
+}

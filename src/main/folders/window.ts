@@ -8,17 +8,29 @@ import {
   WebContentsView,
   type WebPreferences,
 } from 'electron'
-import type { ClaudeStatus, FolderArea, FoldersState } from '../../shared/api'
+import type { ClaudeStatus, FolderArea, FolderKeyAction, FoldersState } from '../../shared/api'
 import { folderLabel } from '../../shared/folders'
+import { isDirectory } from '../folder'
 import { guardFolderPage } from '../guard'
 import type { IpcDeps, IpcRoutes } from '../ipc'
 import { folderKey } from '../layout/store'
 import { sendTo } from '../send'
 import { FolderList } from './list'
 import { type FolderRuntime, openRuntime, type RuntimeShared } from './runtime'
+import { type FoldersFile, type FoldersPatch, withRecent } from './state'
 
 /** How long closing waits for a Folder page's `beforeunload`, which saves its layout, before it closes anyway. */
 const CLOSE_WAIT_MS = 3000
+
+/** What the window starts from, and where it keeps what it should remember. */
+export interface FolderWindowOptions {
+  /** Why the Folder argument did not open; the start screen says it. */
+  problem?: string
+  /** `folders.json` as the last run left it. */
+  saved?: FoldersFile | null
+  /** Writes a change to `folders.json`. */
+  remember?: (patch: FoldersPatch) => void
+}
 
 /** One open Folder in the window: its runtime, the view that shows its page, and that page's pop-out windows. */
 export interface FolderHost {
@@ -75,13 +87,24 @@ export class FolderWindow implements IpcRoutes {
   /** The pop-out windows this code hid with their Folder, which it shows again with it. */
   private readonly hiddenPopouts = new WeakSet<BrowserWindow>()
   private closing: Promise<void> | undefined
+  /** Whether the folder picker is open, so a second Ctrl+Shift+O opens no second one. */
+  private picking = false
+  private problem: string | undefined
+  private sidebar: boolean
+  /** The recent Folders, the one closed last first, whether they still exist or not. */
+  private recent: string[]
+  private readonly remember: (patch: FoldersPatch) => void
 
   constructor(
     private readonly win: BrowserWindow,
     private readonly shared: RuntimeShared,
     private readonly pageUrl: (file: string) => string,
-    private problem?: string,
+    options: FolderWindowOptions = {},
   ) {
+    this.problem = options.problem
+    this.sidebar = options.saved?.sidebar ?? true
+    this.recent = options.saved?.recent ?? []
+    this.remember = options.remember ?? (() => undefined)
     // The window's title is the shown Folder's, never the shell page's.
     win.on('page-title-updated', (e) => e.preventDefault())
     // The window gives the keyboard to its own page when it comes to the front; the shown Folder should have it.
@@ -89,14 +112,20 @@ export class FolderWindow implements IpcRoutes {
   }
 
   state(): FoldersState {
+    const home = homedir()
     return {
       open: this.hosts.entries.map((h) => ({
         id: h.id,
         folder: h.runtime.folder,
-        ...folderLabel(h.runtime.folder, homedir()),
+        ...folderLabel(h.runtime.folder, home),
         status: this.statuses.get(h) ?? null,
       })),
       shown: this.hosts.shown?.id ?? null,
+      // A Folder deleted since it closed is left out; one open again too, while it opens.
+      recent: this.recent
+        .filter((f) => !this.hosts.find(folderKey(f)) && isDirectory(f))
+        .map((folder) => ({ folder, ...folderLabel(folder, home) })),
+      sidebar: this.sidebar,
       ...(this.problem === undefined ? {} : { problem: this.problem }),
     }
   }
@@ -147,8 +176,17 @@ export class FolderWindow implements IpcRoutes {
    */
   show(id: string): void {
     if (!this.hosts.show(id)) return
+    this.rememberOpen()
     this.apply()
     void this.hosts.shown?.runtime.deps.review.refresh()
+  }
+
+  /** Brings the window to the front, from minimized too, as a second start of Blueprint does. */
+  toFront(): void {
+    if (this.win.isDestroyed()) return
+    if (this.win.isMinimized()) this.win.restore()
+    this.win.show()
+    this.win.focus()
   }
 
   /**
@@ -206,17 +244,83 @@ export class FolderWindow implements IpcRoutes {
     if (!host || this.closing || this.closingHosts.has(host)) return
     const closed = this.closeHost(host).then(() => {
       this.titles.delete(host)
+      // Quitting keeps the open Folders for the next start, so a close that ends inside it writes nothing.
+      if (!this.closing) {
+        this.recent = withRecent(this.recent, host.runtime.folder)
+        this.rememberOpen()
+      }
       if (!this.win.isDestroyed()) this.apply()
     })
     this.closingHosts.set(host, closed)
     await closed
   }
 
-  /** The folder picker over the window, then `add` of the picked Folder. */
+  /** The folder picker over the window, then `add` of the picked Folder. One picker at a time. */
   async pickFolder(): Promise<void> {
-    const result = await dialog.showOpenDialog(this.win, { properties: ['openDirectory'] })
-    const picked = result.canceled ? undefined : result.filePaths[0]
+    if (this.picking) return
+    this.picking = true
+    let picked: string | undefined
+    try {
+      const result = await dialog.showOpenDialog(this.win, { properties: ['openDirectory'] })
+      picked = result.canceled ? undefined : result.filePaths[0]
+    } finally {
+      this.picking = false
+    }
     if (picked) await this.add(picked)
+  }
+
+  /**
+   * Opens a recent Folder as the picker would. Only a path in the list opens; one that no longer exists
+   * leaves the list instead.
+   */
+  openRecent(folder: string): void {
+    if (!this.recent.includes(folder)) return
+    if (isDirectory(folder)) void this.add(folder)
+    else this.forgetRecent(folder)
+  }
+
+  /** Takes a Folder out of the recent Folders. */
+  forgetRecent(folder: string): void {
+    if (!this.recent.includes(folder)) return
+    this.recent = this.recent.filter((f) => f !== folder)
+    this.remember({ recent: this.recent })
+    this.tellShell()
+  }
+
+  /** Shows or hides the sidebar, remembers it, and gives the keyboard back to the shown Folder. */
+  setSidebar(shown: boolean): void {
+    if (this.sidebar !== shown) {
+      this.sidebar = shown
+      this.remember({ sidebar: shown })
+      this.tellShell()
+    }
+    this.focusShown()
+  }
+
+  /** Carries out a Folder key, from the shell page or any Folder page. */
+  runKey(action: FolderKeyAction): void {
+    switch (action.kind) {
+      case 'add-folder':
+        void this.pickFolder()
+        return
+      case 'toggle-sidebar':
+        this.setSidebar(!this.sidebar)
+        return
+      case 'show-folder': {
+        const host = this.hosts.entries[action.index]
+        if (host) this.show(host.id)
+        return
+      }
+    }
+  }
+
+  /** Writes the open Folders and the shown one, with the recent Folders, which change with them. */
+  private rememberOpen(): void {
+    this.remember({
+      open: this.hosts.entries.map((h) => h.runtime.folder),
+      shown: this.hosts.shown?.runtime.folder ?? null,
+      recent: this.recent,
+    })
   }
 
   setArea(area: FolderArea): void {
@@ -307,6 +411,8 @@ export class FolderWindow implements IpcRoutes {
     this.win.contentView.addChildView(view)
     this.hosts.add(host)
     this.problem = undefined
+    this.recent = this.recent.filter((f) => folderKey(f) !== id)
+    this.rememberOpen()
     this.apply()
     const load = (): void => {
       if (!contents.isDestroyed()) void contents.loadURL(this.pageUrl(`index.html?folder=${id}`))

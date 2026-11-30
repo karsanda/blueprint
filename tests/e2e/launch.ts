@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import {
   appendFileSync,
   existsSync,
@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import {
   _electron as electron,
   type ElectronApplication,
@@ -33,6 +33,8 @@ export interface Launched {
   folder: string
   /** The home (and with it the user data) this launch used. */
   home: string
+  /** What started the app, for `startAgain`: Electron's arguments before the Folder, and the environment. */
+  started: { args: string[]; env: Record<string, string>; cwd: string }
 }
 
 export interface LaunchOptions {
@@ -47,6 +49,11 @@ export interface LaunchOptions {
   shell?: string
   /** Variables to set, or with `undefined` to remove, in the app's environment. */
   env?: Record<string, string | undefined>
+  /**
+   * Skips the one-Blueprint lock, for the tests of two Blueprints on one Folder (#29): without it, a second
+   * launch with the same home hands its Folder to the first and exits.
+   */
+  ownInstance?: boolean
 }
 
 const root = resolve(__dirname, '../..')
@@ -143,6 +150,7 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
     BLUEPRINT_E2E: '1',
     BLUEPRINT_TEST_LOG: log,
     DBUS_SESSION_BUS_ADDRESS: noSessionBus,
+    ...(opts.ownInstance ? { BLUEPRINT_E2E_OWN_INSTANCE: '1' } : {}),
   }
   for (const [key, value] of Object.entries(opts.env ?? {})) {
     if (value === undefined) delete env[key]
@@ -151,21 +159,17 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   const n = ++launches
   const record = launchLog(n)
   record(`launching, at ${new Date().toISOString()}`)
-  const app = await electron.launch({
-    args: [
-      join(root, 'out/main/index.js'),
-      '--no-sandbox',
-      // Each launch keeps its user data under its own home, as XDG_CONFIG_HOME gives on Linux. macOS ignores
-      // HOME and XDG_CONFIG_HOME here, so without this every launch there would share one folders.json, and
-      // with it the window's size.
-      `--user-data-dir=${join(home, '.config', 'Electron')}`,
-      ...headless,
-      ...(opts.args ?? []),
-      ...(folder ? [folder] : []),
-    ],
-    cwd: tmp,
-    env,
-  })
+  const args = [
+    join(root, 'out/main/index.js'),
+    '--no-sandbox',
+    // Each launch keeps its user data under its own home, as XDG_CONFIG_HOME gives on Linux. macOS ignores
+    // HOME and XDG_CONFIG_HOME here, so without this every launch there would share one folders.json, and
+    // with it the window's size.
+    `--user-data-dir=${join(home, '.config', 'Electron')}`,
+    ...headless,
+    ...(opts.args ?? []),
+  ]
+  const app = await electron.launch({ args: [...args, ...(folder ? [folder] : [])], cwd: tmp, env })
   const child = app.process()
   record(`launched, pid ${child.pid}`)
   child.stdout?.on('data', (chunk: Buffer) => record(`stdout: ${chunk.toString().trimEnd()}`))
@@ -176,7 +180,7 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   record('shell page loaded')
   const page = folder && isDirectory(folder) ? await folderPage(app, folder) : shell
   record(page === shell ? 'no Folder page' : 'probe ready')
-  const run = { app, page, shell, log, folder: folder ?? '', home }
+  const run = { app, page, shell, log, folder: folder ?? '', home, started: { args, env, cwd: tmp } }
   await watchKeys(page).catch((e: unknown) => record(`key trail not started: ${String(e)}`))
   const id = testId()
   // Only this test's launches stay: a spec without keepKeyTrails never clears its own.
@@ -215,6 +219,58 @@ export async function folderPage(app: ElectronApplication, folder: string): Prom
     timeout: 15000,
   })
   return page
+}
+
+/** The Electron binary Playwright starts. */
+function electronBinary(): string {
+  const dist = join(root, 'node_modules/electron/dist')
+  return join(dist, readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
+}
+
+/**
+ * Starts Blueprint again as a terminal would, with the launch's arguments, environment and user data, on
+ * `folder` (none when null), and gives its exit code once it exits, or null if it still runs after 15 s.
+ */
+export async function startAgain(run: Launched, folder: string | null): Promise<number | null> {
+  const child = spawn(electronBinary(), [...run.started.args, ...(folder ? [folder] : [])], {
+    cwd: run.started.cwd,
+    env: run.started.env,
+    stdio: 'ignore',
+  })
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await new Promise<number | null>((settle) => {
+      child.once('exit', (code) => settle(code))
+      timer = setTimeout(() => settle(null), 15_000)
+    })
+  } finally {
+    clearTimeout(timer)
+    if (child.exitCode === null) child.kill()
+  }
+}
+
+/** A fresh empty Folder in the run's directory. */
+export function newFolder(): string {
+  return mkdtempSync(join(e2eRoot(), 'blueprint-e2e-folder-'))
+}
+
+/** A Folder's row in the sidebar. */
+export function row(shell: Page, folder: string): Locator {
+  return shell.locator(`[data-folder="${folderKey(folder)}"]`)
+}
+
+/** The button in a Folder's row that shows it, named by the Folder's name. */
+export function nameButton(shell: Page, folder: string): Locator {
+  return row(shell, folder).getByRole('button', {
+    name: basename(folder),
+    exact: true,
+  })
+}
+
+/** Shows an open Folder from the sidebar, as the Developer does. */
+export async function showFolder(run: Launched, folder: string): Promise<void> {
+  await nameButton(run.shell, folder).click()
+  await expect.poll(() => shownFolders(run.app)).toEqual([folderKey(folder)])
 }
 
 /** Adds a Folder from the sidebar as the Developer does, and gives its page. */

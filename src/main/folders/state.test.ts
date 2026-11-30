@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { foldersFile, readFoldersFile, writeFoldersFile } from './state'
+import { foldersFile, readFoldersFile, RECENT_LIMIT, withRecent, writeFoldersFile } from './state'
 
 // Counts the reads, so a test can see a write reads the file once.
 vi.mock('node:fs', async (importOriginal) => {
@@ -72,5 +72,38 @@ describe('folders.json', () => {
     writeFileSync(file, '{"version":2,"other":true}')
     writeFoldersFile(file, { window: { x: 1, y: 2, width: 3, height: 4, maximized: false } })
     expect(readFileSync(file, 'utf8')).toBe('{"version":2,"other":true}')
+  })
+
+  it('writes the open, shown and recent Folders and the sidebar, and reads them back', () => {
+    const file = foldersFile(dir)
+    writeFoldersFile(file, { open: ['/a', '/b'], shown: '/b', recent: ['/c'], sidebar: false })
+    expect(readFoldersFile(file)).toEqual({
+      version: 1,
+      open: ['/a', '/b'],
+      shown: '/b',
+      recent: ['/c'],
+      sidebar: false,
+    })
+    writeFoldersFile(file, { shown: null })
+    expect(readFoldersFile(file)?.shown).toBeUndefined()
+    expect(readFoldersFile(file)?.open).toEqual(['/a', '/b'])
+  })
+
+  it('reads only absolute paths, each once, and keeps ten recent Folders', () => {
+    const file = foldersFile(dir)
+    const many = Array.from({ length: 12 }, (_, i) => `/r${i}`)
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 1, open: ['/a', 'b', 3, '/a'], shown: 'x', recent: many, sidebar: 'no' }),
+    )
+    expect(readFoldersFile(file)).toEqual({ version: 1, open: ['/a'], recent: many.slice(0, RECENT_LIMIT) })
+  })
+})
+
+describe('withRecent', () => {
+  it('puts the closed Folder first, once, and keeps ten', () => {
+    const recent = Array.from({ length: RECENT_LIMIT }, (_, i) => `/r${i}`)
+    expect(withRecent(recent, '/r3')).toEqual(['/r3', ...recent.filter((f) => f !== '/r3')])
+    expect(withRecent(recent, '/new')).toEqual(['/new', ...recent.slice(0, RECENT_LIMIT - 1)])
   })
 })

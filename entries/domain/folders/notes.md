@@ -69,14 +69,14 @@ Considered on 2026-11-29 with the Developer:
 
 ## Sidebar
 
-- 200 px wide, fixed. « at its top hides it to a 20 px strip with ☰, and ☰ shows it again.
+- 200 px wide, fixed. « at its top hides it to a 20 px strip with ☰, and ☰ shows it again. Either way, the shown Folder takes the keyboard back.
 - OPEN lists the open Folders in the order they were added. Each row has the Folder's name, its parent path in small monospace (so two Folders with one name can be told apart), and the status light of its most urgent Claude session: Needs you, then working, then idle. The shown Folder is highlighted. A row shows × on hover, which closes that Folder.
 - Each Folder page reports its most urgent status to main whenever it changes, and main passes the list to the shell page.
 - A Folder whose page crashed, or was replaced by another document, shows no light until its page reports again.
-- The strip shows the most urgent status among the hidden Folders.
-- RECENT lists up to 10 Folders that are not open, most recently opened first. A Folder that no longer exists is left out when the list is drawn. Right-click offers "Remove from list".
+- The strip shows the most urgent status among the Folders that do not show.
+- RECENT lists up to 10 Folders that are not open, the one closed last first. Opening a Folder takes it out; quitting leaves the list as it was, since the open Folders open again. A Folder that no longer exists is left out when the list is drawn, and leaves the list if the Developer clicks it. A row shows × on hover, "Remove <name> from the recent Folders": a right-click menu would be the only one in the sidebar, and hard to find. Main opens or removes only a path that is in the list.
 - "+ Add Folder…" at the bottom opens the folder picker. Picking an open Folder shows it instead.
-- The start screen, with no Folder open, shows the sidebar and the Open Folder button. There, a picked Folder opens in the window as usual.
+- The start screen, with no Folder open, shows the sidebar and the Open Folder button, and below it the recent Folders again. There, a picked Folder opens in the window as usual.
 
 ## Keys
 
@@ -88,7 +88,7 @@ The sidebar takes three Ctrl+Shift keys, which the keys table leaves free:
 | Hide or show the sidebar | Ctrl+Shift+B |
 | Show the first to ninth open Folder | Ctrl+Shift+1 to 9 |
 
-They go in the same key table as the workspace keys, so they act from any pane or pop-out, and never while the close question or a menu is open. The Folder page sends the action to main. The shell page takes them too. On macOS, the menu gains File › Open Folder… with Cmd+O.
+They go in the same key table as the workspace keys, so they act from any pane or pop-out, and never while the close question or a menu is open. The Folder page sends the action to main (`folders:key`), which takes it from the shell page or a Folder page. The shell page takes them too, unless a dialog or menu is open there. A number with no open Folder does nothing, and a second Ctrl+Shift+O while the folder picker is open opens no second one. On macOS, the menu gains File › Open Folder… with Cmd+O.
 
 ## Notifications
 
@@ -97,20 +97,19 @@ They go in the same key table as the workspace keys, so they act from any pane o
 
 ## Remembering
 
-- `<user data>/folders.json`, written whole to a temporary file and renamed, like the layout files: `version`, the open Folders in order, the shown one, the recent Folders, whether the sidebar shows, and the window's bounds.
+- `<user data>/folders.json`, written whole to a temporary file and renamed, like the layout files: `version`, `open` (the open Folders in order), `shown`, `recent`, `sidebar` (whether it shows) and `window` (its bounds). Fields a later Blueprint added stay.
+- `open` and `shown` are written when a Folder opens, shows or closes, never while the window closes: quitting keeps them for the next start.
 - The window's bounds now belong to the window, not to a Folder. The layout file keeps its dockview JSON and is no longer given a `window`. The first start with no `folders.json` takes the bounds from the opened Folder's layout file, if it has any.
 - A Folder's layout file stays per Folder, unchanged otherwise.
-- Starting with no Folder named opens the Folders that were open, and shows the one that was shown. Starting with a Folder named opens those and that one, and shows it. Each restored Folder resumes its conversations, as one Folder does today.
+- Starting with no Folder named opens the Folders that were open and still exist, one at a time so the sidebar keeps their order, and shows the one that was shown. Starting with a Folder named opens those and that one, and shows it. Each restored Folder resumes its conversations, as one Folder does today. A Folder argument that is not a folder still shows its problem, on the start screen, when nothing else opens.
 
 ## One Blueprint
 
-- `app.requestSingleInstanceLock()`. A second start hands its arguments and working directory to the first, through `second-instance`, and exits. The first adds that Folder and shows it, or only comes to the front when no Folder was named.
+- `app.requestSingleInstanceLock()`. A second start hands its arguments and working directory to the first, through `second-instance`, and exits with code 0. The first comes to the front, restored if minimized, and adds that Folder and shows it; with no Folder named, it only comes to the front. A second start while the first is still opening its Folders waits for them.
 - `blueprint <folder>` still detaches from the terminal first. The detached copy then hands over and exits.
 - The lock is per user data, so `pnpm dev` and the installed app still run side by side. They never share layouts or conversations.
-- The per-Folder lock from [#29](https://github.com/karsanda/blueprint/issues/29) stays, unchanged (see [Claude sessions](../claude_sessions/notes.md)):
-  - until Slice 4, `blueprint <folder>` still starts a second Blueprint, so two can open one Folder;
-  - after it, the lock still guards an older Blueprint left running across an upgrade, which shares user data but takes no single-instance lock.
-- The e2e tests of a second Blueprint on an open Folder then need a test-only switch past the single-instance lock.
+- The per-Folder lock from [#29](https://github.com/karsanda/blueprint/issues/29) stays, unchanged (see [Claude sessions](../claude_sessions/notes.md)). It still guards an older Blueprint left running across an upgrade, which shares user data but takes no single-instance lock.
+- The e2e tests of a second Blueprint on an open Folder skip the single-instance lock with `BLUEPRINT_E2E_OWN_INSTANCE=1`, which Blueprint honors only with `BLUEPRINT_E2E=1`.
 
 ## Tests
 
@@ -135,7 +134,9 @@ Checked on 2026-11-30 on Ubuntu's GNOME desktop with two Folders, through XWayla
 - Known: at the default window size, a new Folder's Claude terminal refits by one column right after it starts, so Claude Code redraws once at startup. It is a startup refit, not one on switching Folders. The cause is not yet chased. The `look.spec.ts` column label test waits for it to settle.
 - Not checked: native Wayland, macOS, and a pop-out the Developer minimizes from its title bar.
 
-## Entries to update when building
+Slices 3 and 4, checked on 2026-11-30 on the same desktop through XWayland, with the fake programs:
 
-- [Talk to Claude in a pane](../../usecase/blueprint/talk_to_claude_in_a_pane.md), Alternative Flow 3: another Blueprint is now only a second install or a dev run.
-- [Claude sessions notes](../claude_sessions/notes.md), "One Blueprint per Folder", and [Release notes](../release/notes.md), the `blueprint` command, Slice 4: they change once a second start hands its Folder to the running Blueprint.
+- Hiding the sidebar widened the shown Folder's page from 1080 to 1260 px within 69 ms, and its page kept the keyboard. The strip showed Needs you 26 ms after a hidden Folder's session asked.
+- Ctrl+Shift+1 showed the first Folder 5 ms after the key, sent to the page. The desktop's own keys were not sent: there is no tool here to type into a window on GNOME.
+- A second start on a third Folder exited with code 0 after 86 ms. The running window, minimized before, came back un-minimized and focused, with that Folder shown 158 ms after the start.
+- Closing a Folder listed it under RECENT, and a click opened it again. Quitting with three Folders and starting again with none named opened all three, in their order, with the last shown one shown, in 293 ms.

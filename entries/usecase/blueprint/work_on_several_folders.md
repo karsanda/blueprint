@@ -102,8 +102,8 @@ Covers: Alternative Flow 4, Alternative Flow 5.
 
 Work items:
 
-- [ ] Hide the sidebar to a thin strip, show it again, and remember which
-- [ ] Keys to add a Folder, show another open Folder, and hide or show the sidebar
+- [x] Hide the sidebar to a thin strip, show it again, and remember which ([#32](https://github.com/karsanda/blueprint/issues/32))
+- [x] Keys to add a Folder, show another open Folder, and hide or show the sidebar ([#32](https://github.com/karsanda/blueprint/issues/32))
 
 Test cases:
 
@@ -118,9 +118,9 @@ Covers: Alternative Flow 6, Alternative Flow 7, Alternative Flow 8.
 
 Work items:
 
-- [ ] List the recent Folders in the sidebar and on the start screen, and open one with a click
-- [ ] Add a Folder opened from the command line to the running Blueprint
-- [ ] Reopen the Folders that were open when Blueprint quit
+- [x] List the recent Folders in the sidebar and on the start screen, and open one with a click ([#32](https://github.com/karsanda/blueprint/issues/32))
+- [x] Add a Folder opened from the command line to the running Blueprint ([#32](https://github.com/karsanda/blueprint/issues/32))
+- [x] Reopen the Folders that were open when Blueprint quit ([#32](https://github.com/karsanda/blueprint/issues/32))
 
 Test cases:
 
