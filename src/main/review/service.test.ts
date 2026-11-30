@@ -154,7 +154,10 @@ interface Rig {
   last(): ReviewState
   write(name: string, text?: string): void
   claudeWrites(name: string, text?: string): Promise<void>
-  /** Waits for the shown list to be these paths and marks, refreshing as it waits. */
+  /**
+   * Waits for the shown list to be these paths and marks, refreshing as it waits: 5 s unless `timeout` says
+   * otherwise. Each refresh runs Git, which a busy CI runner can make take most of Vitest's default 1 s.
+   */
   listed(range: ReviewRange, expected: [string, string[]][], timeout?: number): Promise<[string, string[]][]>
 }
 
@@ -207,7 +210,7 @@ async function rig({ start, repo: given, kept, resume, ...opts }: RigOptions = {
           const state = states[states.length - 1]
           expect(state?.kind === 'changes' && mark(state.changes)).toEqual(expected)
         },
-        { timeout },
+        { timeout: timeout ?? 5000 },
       )
       const state = states[states.length - 1]
       return state?.kind === 'changes' ? mark(state.changes) : []
