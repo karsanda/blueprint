@@ -4,6 +4,31 @@ export interface FolderState {
   problem?: string
 }
 
+/** An open Folder, by its `folderKey`, with the sidebar's name for it (see `folderLabel`). */
+export interface FolderEntry {
+  id: string
+  folder: string
+  name: string
+  parent: string
+  /** The most urgent status of the Folder's Claude sessions; `null` when none runs. */
+  status: ClaudeStatus | null
+}
+
+/** The window's open Folders in the order they were added, the shown one, and why a Folder argument did not open. */
+export interface FoldersState {
+  open: FolderEntry[]
+  shown: string | null
+  problem?: string
+}
+
+/** Where the shell page leaves room for the shown Folder, in the window's content coordinates. */
+export interface FolderArea {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export type TerminalKind = 'claude' | 'shell'
 
 /** Why a terminal could not start, in words for the Developer. */
@@ -108,8 +133,32 @@ export interface BlueprintApi {
   e2e: boolean
   /** The operating system Blueprint runs on, as Node names it (`linux`, `darwin`). */
   platform: string
+  /** The Folder of the page that asks; only a Folder page gets an answer. */
   getFolder(): Promise<FolderState>
-  pickFolder(): Promise<FolderState>
+  /** The shell page's: the open Folders and the shown one. */
+  getFolders(): Promise<FoldersState>
+  /** The shell page's: every change to the open Folders. */
+  onFolders(cb: (state: FoldersState) => void): () => void
+  /** The shell page's: the folder picker, then the picked Folder opens and shows. */
+  addFolder(): Promise<void>
+  /** The shell page's: shows an open Folder, by its id. */
+  showFolder(id: string): void
+  /** The shell page's: closes an open Folder, by its id; one where something works asks on its own page first. */
+  closeFolder(id: string): void
+  /** The Folder page's: tells the window the most urgent status of its Claude sessions, `null` when none runs. */
+  setFolderStatus(status: ClaudeStatus | null): void
+  /**
+   * The Folder page's: calls `cb` when the shell asks to close this Folder. Subscribing tells main the page
+   * answers; until then, closing the Folder does not ask. Unsubscribing does not tell main, so a page keeps
+   * one subscription for as long as it lives.
+   */
+  onCloseFolderRequest(cb: () => void): () => void
+  /** The Folder page's: shows this Folder, so its close question is seen. */
+  showThisFolder(): void
+  /** The Folder page's: the Developer confirmed, or nothing works, so this Folder closes. */
+  confirmCloseFolder(): void
+  /** The shell page's: where the Folder pages go. */
+  setFolderArea(area: FolderArea): void
   startTerminal(req: StartRequest): Promise<StartResult>
   /** Ends a closed tab's program and makes main forget its start key and session. */
   stopTerminal(tabId: string): void

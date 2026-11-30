@@ -1,3 +1,5 @@
+import { chmodSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { launch, probeText, readLog, typeInto } from './launch'
 
@@ -69,6 +71,35 @@ test('quitting leaves no terminal processes behind', async () => {
   )
   await app.close()
   await expect.poll(() => pids.some(alive), { timeout: 3000 }).toBe(false)
+})
+
+test('quitting still ends the app when a Folder fails to close', async () => {
+  test.skip(process.getuid?.() === 0, 'root may remove a file from a folder it cannot write')
+  const { app, log } = await launch()
+  await expect
+    .poll(() => readLog(log, 'claude.start') !== '' && readLog(log, 'fake-shell.start') !== '')
+    .toBe(true)
+  const pids = ['claude.start', 'fake-shell.start'].map(
+    (f) => JSON.parse(lines(readLog(log, f))[0] ?? '{}').pid,
+  )
+  // A lock file Blueprint cannot remove makes the Folder's runtime throw as it ends.
+  const locks = join(await app.evaluate(({ app: main }) => main.getPath('userData')), 'locks')
+  chmodSync(locks, 0o555)
+  let timer: NodeJS.Timeout | undefined
+  try {
+    const exited = new Promise((resolve) => app.process().once('exit', resolve))
+    const closing = app.close().catch(() => undefined)
+    // Bounded, so a hang still reaches the finally: the run's temp dir cannot be removed with the lock dir read-only.
+    const late = new Promise((resolve) => {
+      timer = setTimeout(() => resolve('still running after 10 s'), 10_000)
+    })
+    expect(await Promise.race([exited, late])).toBe(0)
+    await closing
+    await expect.poll(() => pids.some(alive), { timeout: 3000 }).toBe(false)
+  } finally {
+    clearTimeout(timer)
+    chmodSync(locks, 0o755)
+  }
 })
 
 test('a quit prints each step up to the process exit, for the launch log (#74)', async () => {

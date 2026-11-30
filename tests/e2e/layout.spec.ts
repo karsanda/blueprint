@@ -1,8 +1,8 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { layoutFile } from '../../src/main/layout/store'
-import { dropTab, launch, probeText } from './launch'
+import { dropTab, folderPage, launch, probeText } from './launch'
 
 // 800 × 600 at (100, 80) fits every test screen, the macOS runner's 1024 × 768 included.
 test('the window comes back at the same size and place', async () => {
@@ -340,25 +340,56 @@ test('a Folder closed while zoomed reopens unzoomed', async () => {
   }
 })
 
-test('a Folder picked after the window opened gets its window back', async () => {
+test('the window keeps its place when a Folder is picked', async () => {
   const { folder, home, file } = await layoutFileOf()
-  const saved = { x: 100, y: 80, width: 800, height: 600, maximized: false }
+  const saved = { x: 300, y: 200, width: 700, height: 500, maximized: false }
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify({ version: 1, folder, window: saved }))
   const run = await launch({ folder: null, home })
   try {
+    await run.app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.setBounds({ x: 100, y: 80, width: 800, height: 600 }),
+    )
     await run.app.evaluate(({ dialog }, picked) => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [picked] })
     }, folder)
-    await run.page.evaluate(() => window.blueprint.pickFolder())
-    const bounds = await run.app.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows()[0]?.getBounds(),
-    )
-    expect(Math.abs((bounds?.x ?? 0) - 100)).toBeLessThanOrEqual(2)
-    expect(Math.abs((bounds?.y ?? 0) - 80)).toBeLessThanOrEqual(2)
-    expect(Math.abs((bounds?.width ?? 0) - 800)).toBeLessThanOrEqual(2)
-    expect(Math.abs((bounds?.height ?? 0) - 600)).toBeLessThanOrEqual(2)
+    await run.shell.getByRole('button', { name: 'Open Folder' }).click()
+    await folderPage(run.app, folder)
+    await expectBounds(run.app, 100, 80, 800, 600)
   } finally {
     await run.app.close()
   }
 })
+
+test('a window with no place of its own takes the place saved with its Folder', async () => {
+  const { folder, home, file } = await layoutFileOf()
+  const saved = { x: 100, y: 80, width: 800, height: 600, maximized: false }
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify({ version: 1, folder, window: saved }))
+  // Closing the first launch saved a place for the window; this one has none.
+  rmSync(join(dirname(file), '..', 'folders.json'), { force: true })
+  const run = await launch({ folder, home })
+  try {
+    await expectBounds(run.app, 100, 80, 800, 600)
+  } finally {
+    await run.app.close()
+  }
+})
+
+async function expectBounds(
+  app: Awaited<ReturnType<typeof launch>>['app'],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): Promise<void> {
+  const bounds = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getBounds())
+  expect(bounds).toBeDefined()
+  // Wayland lets no app place its window, so there only the size comes back.
+  if (!(process.env['BLUEPRINT_E2E_HEADED'] === '1' && process.env['XDG_SESSION_TYPE'] === 'wayland')) {
+    expect(Math.abs((bounds?.x ?? 0) - x)).toBeLessThanOrEqual(2)
+    expect(Math.abs((bounds?.y ?? 0) - y)).toBeLessThanOrEqual(2)
+  }
+  expect(Math.abs((bounds?.width ?? 0) - w)).toBeLessThanOrEqual(2)
+  expect(Math.abs((bounds?.height ?? 0) - h)).toBeLessThanOrEqual(2)
+}

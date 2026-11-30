@@ -36,7 +36,7 @@ The first release is `v0.1.0`, the MVP, for the Developer's own Ubuntu and macOS
   - So the app carries a two-line script at `Blueprint.app/Contents/Resources/bin/blueprint`, which runs `Blueprint.app/Contents/MacOS/Blueprint` with its arguments.
   - The Developer links the script once, for example `ln -s /Applications/Blueprint.app/Contents/Resources/bin/blueprint ~/.local/bin/blueprint`.
   - Each Folder opens in its own Blueprint, with its own icon in the Dock.
-- There is no Open item in a menu: opening another Folder from an open window is [#32](https://github.com/karsanda/blueprint/issues/32).
+- The sidebar's Add Folder… opens another Folder in the same window ([#32](https://github.com/karsanda/blueprint/issues/32)).
 
 - A packaged app keeps its settings and layouts in its own user data: `~/.config/Blueprint` on Ubuntu, `~/Library/Application Support/Blueprint` on macOS.
 - Dev runs never share it. `pnpm dev` uses `~/.config/blueprint`, and e2e and hands-on runs, which launch `out/main/index.js` directly, use `~/.config/Electron`. macOS ignores letter case in paths, so there `blueprint` and `Blueprint` would be one folder: an unpackaged run therefore keeps its user data in a folder of its own name.
@@ -65,7 +65,7 @@ The first release is `v0.1.0`, the MVP, for the Developer's own Ubuntu and macOS
 - In a terminal, Cmd+C copies the selection and Cmd+V pastes: the Edit roles send copy and paste events, which xterm handles as it does Ctrl+Shift+C and V. Ctrl+Shift+C and V keep working on macOS too. Chromium pastes on Ctrl+Shift+V only on Linux, so on macOS Blueprint reads the clipboard and pastes it into the terminal itself, once.
 - The workspace keys stay Ctrl+Shift on macOS, as on Ubuntu. Cmd combinations belong to macOS and to the menu.
 - Option acts as Alt in terminals on macOS (xterm's `macOptionIsMeta`), so the shell's Alt bindings, such as fzf's Alt+C, work as on Ubuntu. Option then types no special characters in a terminal. Ctrl+Shift+Option+H/J/K/L move a tab either way, because Blueprint reads those keys before xterm does.
-- Cmd+Q quits like closing the window: the layout and the window's bounds are saved. Closing the window quits Blueprint on macOS too: it is one window on one Folder.
+- Cmd+Q quits like closing the window: the window's bounds are saved, and so is the layout of each open Folder, except one another Blueprint holds. Closing the window quits Blueprint on macOS too: its one window holds every open Folder ([#32](https://github.com/karsanda/blueprint/issues/32)). Until Slice 4 of [Work on several Folders](../../usecase/blueprint/work_on_several_folders.md), `blueprint <folder>` still starts a Blueprint of its own.
 
 ### Environment, on both platforms
 

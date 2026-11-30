@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
   BlueprintApi,
   ExitInfo,
+  FolderArea,
+  FoldersState,
   FolderState,
   Overlap,
   SavedConversation,
@@ -27,7 +29,29 @@ const api: BlueprintApi = {
   e2e: process.env['BLUEPRINT_E2E'] === '1',
   platform: process.platform,
   getFolder: (): Promise<FolderState> => ipcRenderer.invoke('folder:get'),
-  pickFolder: (): Promise<FolderState> => ipcRenderer.invoke('folder:pick'),
+  getFolders: (): Promise<FoldersState> => ipcRenderer.invoke('folders:get'),
+  onFolders: (cb) => {
+    const listener = (_e: IpcRendererEvent, state: FoldersState): void => cb(state)
+    ipcRenderer.on('folders:update', listener)
+    return () => {
+      ipcRenderer.off('folders:update', listener)
+    }
+  },
+  addFolder: (): Promise<void> => ipcRenderer.invoke('folders:add'),
+  showFolder: (id) => ipcRenderer.send('folders:show', id),
+  closeFolder: (id) => ipcRenderer.send('folders:close', id),
+  setFolderStatus: (status) => ipcRenderer.send('folder:status', status),
+  onCloseFolderRequest: (cb) => {
+    const listener = (): void => cb()
+    ipcRenderer.on('folder:close-request', listener)
+    ipcRenderer.send('folder:close-ready')
+    return () => {
+      ipcRenderer.off('folder:close-request', listener)
+    }
+  },
+  showThisFolder: () => ipcRenderer.send('folder:show'),
+  confirmCloseFolder: () => ipcRenderer.send('folder:close-confirmed'),
+  setFolderArea: (area: FolderArea) => ipcRenderer.send('folders:area', area),
   startTerminal: (req: StartRequest): Promise<StartResult> => ipcRenderer.invoke('terminal:start', req),
   stopTerminal: (tabId) => ipcRenderer.send('terminal:stop', tabId),
   foregroundProgram: (tabId): Promise<string | null> => ipcRenderer.invoke('terminal:foreground', tabId),

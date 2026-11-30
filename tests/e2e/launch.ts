@@ -6,17 +6,29 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
-import { _electron as electron, type ElectronApplication, type Page, test } from '@playwright/test'
+import {
+  _electron as electron,
+  type ElectronApplication,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from '@playwright/test'
+import { folderKey } from '../../src/main/layout/store'
 import type { ReviewState } from '../../src/shared/api'
 import type { TerminalProbe } from '../../src/shared/probe'
 
 export interface Launched {
   app: ElectronApplication
+  /** The first Folder's page, or the shell page when no Folder opened. */
   page: Page
+  /** The window's own page: the header, and the start screen when no Folder is open. */
+  shell: Page
   log: string
   folder: string
   /** The home (and with it the user data) this launch used. */
@@ -143,6 +155,10 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
     args: [
       join(root, 'out/main/index.js'),
       '--no-sandbox',
+      // Each launch keeps its user data under its own home, as XDG_CONFIG_HOME gives on Linux. macOS ignores
+      // HOME and XDG_CONFIG_HOME here, so without this every launch there would share one folders.json, and
+      // with it the window's size.
+      `--user-data-dir=${join(home, '.config', 'Electron')}`,
       ...headless,
       ...(opts.args ?? []),
       ...(folder ? [folder] : []),
@@ -155,19 +171,76 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   child.stdout?.on('data', (chunk: Buffer) => record(`stdout: ${chunk.toString().trimEnd()}`))
   child.stderr?.on('data', (chunk: Buffer) => record(`stderr: ${chunk.toString().trimEnd()}`))
   child.on('exit', (code, signal) => record(`exited, code ${code}, signal ${signal}`))
-  const page = await app.firstWindow()
-  record('first window')
-  await page.waitForLoadState('domcontentloaded')
-  record('page loaded')
-  // The renderer installs the probe when its script runs, which can be after the DOM is loaded.
-  await page.waitForFunction(() => window.blueprintProbe !== undefined, undefined, { timeout: 15000 })
-  record('probe ready')
-  const run = { app, page, log, folder: folder ?? '', home }
+  const shell = await pageWhere(app, (url) => url.endsWith('/shell.html'))
+  await shell.waitForLoadState('domcontentloaded')
+  record('shell page loaded')
+  const page = folder && isDirectory(folder) ? await folderPage(app, folder) : shell
+  record(page === shell ? 'no Folder page' : 'probe ready')
+  const run = { app, page, shell, log, folder: folder ?? '', home }
   await watchKeys(page).catch((e: unknown) => record(`key trail not started: ${String(e)}`))
   const id = testId()
   // Only this test's launches stay: a spec without keepKeyTrails never clears its own.
   watched = id === undefined ? [] : [...watched.filter((w) => w.testId === id), { run, n, testId: id }]
   return run
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/** The page whose URL `matches`, once Playwright has it. A page's URL is blank until it starts loading. */
+async function pageWhere(app: ElectronApplication, matches: (url: string) => boolean): Promise<Page> {
+  let found: Page | undefined
+  await expect
+    .poll(() => (found = app.windows().find((p) => matches(p.url()))) !== undefined, { timeout: 15000 })
+    .toBe(true)
+  return found!
+}
+
+/**
+ * The page of an open Folder, once its probe is installed. A hidden Folder's page takes `evaluate` only:
+ * Playwright's clicks and typing wait for frames a hidden page never draws.
+ */
+export async function folderPage(app: ElectronApplication, folder: string): Promise<Page> {
+  const page = await pageWhere(app, (url) => url.endsWith(`index.html?folder=${folderKey(folder)}`))
+  await page.waitForLoadState('domcontentloaded')
+  // The renderer installs the probe when its script runs, which can be after the DOM is loaded. A hidden
+  // page runs no animation frames, so this polls by time.
+  await page.waitForFunction(() => window.blueprintProbe !== undefined, undefined, {
+    polling: 100,
+    timeout: 15000,
+  })
+  return page
+}
+
+/** Adds a Folder from the sidebar as the Developer does, and gives its page. */
+export async function addFolder(run: Launched, folder: string): Promise<Page> {
+  // The folder picker answers `folder` at once.
+  await run.app.evaluate(({ dialog }, picked) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [picked] })
+  }, folder)
+  await run.shell.getByRole('button', { name: 'Add Folder…' }).click()
+  return folderPage(run.app, folder)
+}
+
+/** The pop-out windows' pages. */
+export function popouts(app: ElectronApplication): Page[] {
+  return app.windows().filter((p) => p.url().endsWith('/popout.html'))
+}
+
+/** The `folderKey` of each Folder whose view is visible: the shown one, or none on the start screen. */
+export async function shownFolders(app: ElectronApplication): Promise<string[]> {
+  return app.evaluate(({ BrowserWindow, WebContentsView }) =>
+    BrowserWindow.getAllWindows()
+      .flatMap((w) => w.contentView.children)
+      .flatMap((v) => (v instanceof WebContentsView && v.getVisible() ? [v.webContents.getURL()] : []))
+      .filter((url) => url.includes('index.html?folder='))
+      .map((url) => new URL(url).searchParams.get('folder') ?? ''),
+  )
 }
 
 /** A file the fake programs wrote, or '' when it doesn't exist yet. */
@@ -214,7 +287,11 @@ export function gitFolder(): string {
   writeFileSync(join(dir, 'notes.txt'), 'notes: first line\nnotes: second line\n')
   writeFileSync(join(dir, 'README.md'), '# Test Folder\n\nA Folder for review tests.\n')
   // The Developer's global and system git config stay out of the test's own git calls.
-  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
+  const env = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+  }
   const git = (...args: string[]): void => {
     execFileSync(
       'git',
@@ -246,7 +323,11 @@ export async function watchReview(page: Page): Promise<void> {
   await page.evaluate(() => {
     window.reviewStates = []
     window.blueprint.onReviewUpdate((state) => window.reviewStates?.push(state))
-    window.blueprint.setReviewView({ range: 'turn', visible: true, tabId: null })
+    window.blueprint.setReviewView({
+      range: 'turn',
+      visible: true,
+      tabId: null,
+    })
   })
 }
 
@@ -268,8 +349,8 @@ async function watchKeys(page: Page): Promise<void> {
         return target === document ? 'document' : (target?.constructor.name ?? 'nothing')
       }
       const tag = `${target.tagName.toLowerCase()}${target.classList[0] ? `.${target.classList[0]}` : ''}`
-      const tab = target.closest('.dv-tab')
-      if (tab) return `${tag} on tab "${tab.textContent?.trim()}"`
+      const onTab = target.closest('.dv-tab')
+      if (onTab) return `${tag} on tab "${onTab.textContent?.trim()}"`
       const panel = target.closest('[data-tab]')?.getAttribute('data-tab')
       return panel ? `${tag} in ${panel}` : tag
     }
@@ -357,12 +438,7 @@ async function saveKeyTrail(run: Launched, n: number): Promise<void> {
       ? Promise.resolve(['unknown'])
       : within(p.evaluate(panesNow), (why) => [`unreadable: ${why}`])
   const panes = await panesOf(run.page)
-  const popouts = await Promise.all(
-    run.app
-      .windows()
-      .filter((p) => p !== run.page)
-      .map(panesOf),
-  )
+  const popoutPanes = await Promise.all(popouts(run.app).map(panesOf))
   const windows = await within(
     run.app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows().map((w) => {
@@ -392,7 +468,7 @@ async function saveKeyTrail(run: Launched, n: number): Promise<void> {
     `  keyboard: ${now.keyboard}`,
     `  page has focus: ${now.pageFocused ?? 'unknown'}`,
     `  active tab of each pane, * for the active pane: ${panes.join(' | ')}`,
-    ...popouts.map((p, i) => `  in pop-out window ${i + 1}: ${p.join(' | ')}`),
+    ...popoutPanes.map((p, i) => `  in pop-out window ${i + 1}: ${p.join(' | ')}`),
     `  windows: ${windows.join('; ')}`,
     '',
     `Since the launch${at}:`,
@@ -414,12 +490,14 @@ export async function dropTab(page: Page, title: string, x: number, y: number): 
   const fire = (type: string, at: 'tab' | 'point') =>
     page.evaluate(
       (e) => {
-        const tab = [...document.querySelectorAll('.dv-tab')].find((t) => t.textContent?.trim() === e.title)
-        if (!tab) throw new Error(`No tab ${e.title}`)
+        const dragged = [...document.querySelectorAll('.dv-tab')].find(
+          (t) => t.textContent?.trim() === e.title,
+        )
+        if (!dragged) throw new Error(`No tab ${e.title}`)
         window.dragData ??= new DataTransfer()
-        const r = tab.getBoundingClientRect()
+        const r = dragged.getBoundingClientRect()
         const [cx, cy] = e.at === 'tab' ? [r.x + 5, r.y + 5] : [e.x, e.y]
-        const el = e.at === 'tab' ? tab : document.elementFromPoint(e.x, e.y)
+        const el = e.at === 'tab' ? dragged : document.elementFromPoint(e.x, e.y)
         el?.dispatchEvent(
           new DragEvent(e.type, {
             bubbles: true,
@@ -439,4 +517,66 @@ export async function dropTab(page: Page, title: string, x: number, y: number): 
     await fire(type, 'point')
   }
   await fire('dragend', 'tab')
+}
+
+/** A tab by its exact title: `Shell` is also part of `Shell 2`. */
+export function tab(page: Page, title: string): Locator {
+  return page.locator('.dv-tab', { hasText: new RegExp(`^\\s*${title}\\s*$`) })
+}
+
+export function groupWith(page: Page, title: string): Locator {
+  return page.locator('.dv-groupview', { has: tab(page, title) })
+}
+
+export async function ready(page: Page): Promise<void> {
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  await expect.poll(() => probeText(page, 'shell-1')).toContain('ready')
+}
+
+/** Pops out the pane holding `title` from its Pane menu, and gives back the new window. */
+export async function popOut(app: ElectronApplication, page: Page, title: string): Promise<Page> {
+  const opened = app.waitForEvent('window')
+  await groupWith(page, title).getByRole('button', { name: 'Pane menu' }).click()
+  await page.getByRole('menuitem', { name: 'Pop out', exact: true }).click()
+  const pop = await opened
+  await pop.waitForLoadState('domcontentloaded')
+  await expect(pop.locator('.dv-tab', { hasText: title }).first()).toBeVisible()
+  // The closed menu stays mounted, and drawn, until the main window's next frame, and no workspace key acts
+  // while it is. On macOS that frame can come after the pop-out window has loaded (#59).
+  await expect(page.locator('[role="menu"]')).toHaveCount(0)
+  return pop
+}
+
+/** Stubs what the desktop does: whether the window is in front, and what the Notification shows. */
+export async function stubDesktop(
+  app: ElectronApplication,
+  opts: { focused: boolean; supported?: boolean },
+): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow, Notification }, { focused, supported }) => {
+      const windows = BrowserWindow.getAllWindows()
+      const win = windows.find((w) => w.webContents.getURL().endsWith('/shell.html'))
+      if (!win) throw new Error('No window')
+      globalThis.shown = []
+      globalThis.windowCalls = []
+      // A pop-out is a second window, and Electron finds the focused one by asking each.
+      for (const w of windows) w.isFocused = () => focused
+      const focus = win.focus.bind(win)
+      win.focus = () => {
+        globalThis.windowCalls?.push('focus')
+        focus()
+      }
+      Notification.isSupported = () => supported
+      Notification.prototype.show = function (this: Electron.Notification) {
+        globalThis.shown?.push(this)
+      }
+    },
+    { focused: opts.focused, supported: opts.supported ?? true },
+  )
+}
+
+export async function shownNotifications(
+  app: ElectronApplication,
+): Promise<{ title: string; body: string }[]> {
+  return app.evaluate(() => (globalThis.shown ?? []).map((n) => ({ title: n.title, body: n.body })))
 }

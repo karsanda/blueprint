@@ -34,4 +34,10 @@ export class NeedsYouNotifier {
     this.shown.get(tabId)?.close()
     this.shown.delete(tabId)
   }
+
+  /** Closes every notification when the Folder closes: clicking one could only raise the window. */
+  forgetAll(): void {
+    for (const notification of this.shown.values()) notification.close()
+    this.shown.clear()
+  }
 }

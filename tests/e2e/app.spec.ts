@@ -7,17 +7,17 @@ function fontLoaded(family: string): boolean {
 }
 
 test('opens a Blueprint window in the Blueprint look', async () => {
-  const { app, page } = await launch()
+  const { app, page, shell } = await launch()
   expect(await page.title()).toBe('Blueprint')
-  await expect(page.getByRole('banner')).toContainText('BLUEPRINT')
+  await expect(shell.getByRole('banner')).toContainText('BLUEPRINT')
   expect(await page.evaluate(fontLoaded, 'Overpass Variable')).toBe(true)
   expect(await page.evaluate(fontLoaded, 'Cascadia Code Variable')).toBe(true)
   await app.close()
 })
 
 test('the top bar names the Folder and offers no layouts', async () => {
-  const { app, page, folder } = await launch()
-  const bar = page.getByRole('banner')
+  const { app, page, shell, folder } = await launch()
+  const bar = shell.getByRole('banner')
   await expect(bar).toContainText(folder)
   // The Developer arranges the panes by hand; Blueprint keeps no preset layouts.
   await expect(page.locator('[data-tab="claude-1"]')).toBeVisible()

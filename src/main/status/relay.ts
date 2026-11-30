@@ -45,6 +45,11 @@ export class StatusRelay {
     return this.keyByTab.get(tabId)
   }
 
+  /** Whether a start key belongs to one of this relay's current starts. */
+  owns(startKey: string): boolean {
+    return this.startByKey.has(startKey)
+  }
+
   /** Forgets a closed tab's start key and stops following its transcript. */
   unregister(tabId: string): void {
     const key = this.keyByTab.get(tabId)

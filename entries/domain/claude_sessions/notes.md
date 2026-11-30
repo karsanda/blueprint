@@ -52,8 +52,8 @@ Detail for [Talk to Claude in a pane](../../usecase/blueprint/talk_to_claude_in_
 - One Blueprint per Folder ([#29](https://github.com/karsanda/blueprint/issues/29)):
   - The Blueprint that opens a Folder first holds it, through a lock file `<user data>/locks/<folderKey>.lock` holding its pid. `folderKey` is the layout file's name: the first 16 hex digits of sha256(Folder path). The file is made with `wx`, so two Blueprints opening the Folder at once cannot both take it.
   - A lock whose pid no longer runs, or that names no pid, is taken over. A pid that runs as another user counts as running.
-  - A Blueprint that does not hold the Folder resumes nothing: each tab that had a conversation starts a new one, and the pane says the Folder is open in another Blueprint window. It writes no layout file and no window bounds, and keeps its review in its own run's store (see [Review](../review/notes.md)).
-  - The lock goes on quit, and when the Developer picks another Folder. A lock that cannot be written at all leaves Blueprint acting as the holder, as before locks.
+  - A Blueprint that does not hold the Folder resumes nothing: each tab that had a conversation starts a new one, and the pane says the Folder is open in another Blueprint window. It writes no layout file, and keeps its review in its own run's store (see [Review](../review/notes.md)). It still writes the window's bounds, to `folders.json`, as every Blueprint does: they belong to the window, not to a Folder (see [Several Folders](../folders/notes.md)).
+  - The lock goes on quit, and when the Developer closes the Folder. A lock that cannot be written at all leaves Blueprint acting as the holder, as before locks.
 
 ### Checked against Claude Code 2.1.330
 
