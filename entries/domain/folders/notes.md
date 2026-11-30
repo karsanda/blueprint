@@ -98,14 +98,15 @@ They go in the same key table as the workspace keys, so they act from any pane o
 ## Remembering
 
 - `<user data>/folders.json`, written whole to a temporary file and renamed, like the layout files: `version`, `open` (the open Folders in order), `shown`, `recent`, `sidebar` (whether it shows) and `window` (its bounds). Fields a later Blueprint added stay.
-- `open` and `shown` are written when a Folder opens, shows or closes, never while the window closes: quitting keeps them for the next start.
+- `open` and `shown` are written when a Folder opens, shows or closes, never while the window closes: quitting keeps them for the next start. A Folder counts as closed from the moment its close starts, so a quit before its page has closed does not bring it back. While a start opens the saved Folders, nothing is written until all have opened, and a saved Folder that fails to open joins the recent Folders.
+- Whether each recent Folder still exists is checked when the list changes, not on every update to the shell page: a status change must not wait on a slow disk.
 - The window's bounds now belong to the window, not to a Folder. The layout file keeps its dockview JSON and is no longer given a `window`. The first start with no `folders.json` takes the bounds from the opened Folder's layout file, if it has any.
 - A Folder's layout file stays per Folder, unchanged otherwise.
 - Starting with no Folder named opens the Folders that were open and still exist, one at a time so the sidebar keeps their order, and shows the one that was shown. Starting with a Folder named opens those and that one, and shows it. Each restored Folder resumes its conversations, as one Folder does today. A Folder argument that is not a folder still shows its problem, on the start screen, when nothing else opens.
 
 ## One Blueprint
 
-- `app.requestSingleInstanceLock()`. A second start hands its arguments and working directory to the first, through `second-instance`, and exits with code 0. The first comes to the front, restored if minimized, and adds that Folder and shows it; with no Folder named, it only comes to the front. A second start while the first is still opening its Folders waits for them.
+- `app.requestSingleInstanceLock()`. A second start hands its arguments and working directory to the first, through `second-instance`, and exits with code 0. The first comes to the front, restored if minimized, and adds that Folder and shows it; with no Folder named, it only comes to the front. A path that is not a folder says so in an error box. On macOS it also takes the front from the app the Developer typed in. A second start while the first is still opening its Folders waits for them.
 - `blueprint <folder>` still detaches from the terminal first. The detached copy then hands over and exits.
 - The lock is per user data, so `pnpm dev` and the installed app still run side by side. They never share layouts or conversations.
 - The per-Folder lock from [#29](https://github.com/karsanda/blueprint/issues/29) stays, unchanged (see [Claude sessions](../claude_sessions/notes.md)). It still guards an older Blueprint left running across an upgrade, which shares user data but takes no single-instance lock.

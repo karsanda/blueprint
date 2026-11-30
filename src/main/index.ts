@@ -15,7 +15,7 @@ import type { RuntimeShared } from './folders/runtime'
 import { foldersToOpen } from './folders/start'
 import { foldersFile, readFoldersFile, writeFoldersFile } from './folders/state'
 import { devToolsKey, FolderWindow, pageWebPreferences } from './folders/window'
-import { folderKey, initialWindow, layoutFile, readLayout } from './layout/store'
+import { initialWindow, layoutFile, readLayout } from './layout/store'
 import { rendererFile } from './protocol'
 import { createReviewDir } from './review/git'
 import { createHookDir, hookSettings, writeHookSettings } from './status/hooks'
@@ -101,6 +101,7 @@ app.on('second-instance', (_event, argv, workingDirectory) => {
   e2eLog(`second start, Folder ${named.folder ?? 'none'}`)
   void whenFolders.then(async (f) => {
     f.toFront()
+    if (named.problem) dialog.showErrorBox('Blueprint could not open the Folder', named.problem)
     if (named.folder) await f.add(named.folder)
   })
 })
@@ -185,11 +186,9 @@ void app.whenReady().then(async () => {
   registerIpc(folderWindow, userData)
   // The Folders open when Blueprint last quit open again, with the named one. The shell page loads once their
   // runtimes are open, as the window's page did, so it never shows the start screen for a Folder that is
-  // opening. Each Folder's page loads once the shell page gives it its area. One at a time, so the sidebar
-  // keeps their order.
+  // opening. Each Folder's page loads once the shell page gives it its area.
   const start = foldersToOpen(savedFolders, folder.folder, isDirectory)
-  for (const f of start.open) await folderWindow.add(f)
-  if (start.shown) folderWindow.show(folderKey(start.shown))
+  await folderWindow.restore(start.open, start.shown)
   foldersReady(folderWindow)
   void window.loadURL(pageUrl('shell.html'))
   keepWindowBounds(window, userData)

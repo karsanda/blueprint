@@ -93,6 +93,10 @@ export class FolderWindow implements IpcRoutes {
   private sidebar: boolean
   /** The recent Folders, the one closed last first, whether they still exist or not. */
   private recent: string[]
+  /** The recent Folders that existed when the list last changed: `state()` runs on every status change. */
+  private recentThatExist: string[] = []
+  /** Set while `restore` opens the saved Folders: it writes the open Folders once, at its end. */
+  private restoring = false
   private readonly remember: (patch: FoldersPatch) => void
 
   constructor(
@@ -104,6 +108,7 @@ export class FolderWindow implements IpcRoutes {
     this.problem = options.problem
     this.sidebar = options.saved?.sidebar ?? true
     this.recent = options.saved?.recent ?? []
+    this.checkRecent()
     this.remember = options.remember ?? (() => undefined)
     // The window's title is the shown Folder's, never the shell page's.
     win.on('page-title-updated', (e) => e.preventDefault())
@@ -121,10 +126,8 @@ export class FolderWindow implements IpcRoutes {
         status: this.statuses.get(h) ?? null,
       })),
       shown: this.hosts.shown?.id ?? null,
-      // A Folder deleted since it closed is left out; one open again too, while it opens.
-      recent: this.recent
-        .filter((f) => !this.hosts.find(folderKey(f)) && isDirectory(f))
-        .map((folder) => ({ folder, ...folderLabel(folder, home) })),
+      // A Folder deleted since it closed is left out.
+      recent: this.recentThatExist.map((folder) => ({ folder, ...folderLabel(folder, home) })),
       sidebar: this.sidebar,
       ...(this.problem === undefined ? {} : { problem: this.problem }),
     }
@@ -183,10 +186,12 @@ export class FolderWindow implements IpcRoutes {
 
   /** Brings the window to the front, from minimized too, as a second start of Blueprint does. */
   toFront(): void {
-    if (this.win.isDestroyed()) return
+    // Before its first show, the window shows itself once its page is ready.
+    if (this.win.isDestroyed() || !this.win.isVisible()) return
     if (this.win.isMinimized()) this.win.restore()
-    this.win.show()
     this.win.focus()
+    // macOS leaves an app in the background where it is unless it takes the front itself.
+    if (process.platform === 'darwin') app.focus({ steal: true })
   }
 
   /**
@@ -242,13 +247,13 @@ export class FolderWindow implements IpcRoutes {
   async close(id: string): Promise<void> {
     const host = this.hosts.find(id)
     if (!host || this.closing || this.closingHosts.has(host)) return
+    // The Folder counts as closed from now on, even if Blueprint quits before its page has closed.
+    this.setRecent(withRecent(this.recent, host.runtime.folder))
+    this.rememberOpen(host)
     const closed = this.closeHost(host).then(() => {
       this.titles.delete(host)
-      // Quitting keeps the open Folders for the next start, so a close that ends inside it writes nothing.
-      if (!this.closing) {
-        this.recent = withRecent(this.recent, host.runtime.folder)
-        this.rememberOpen()
-      }
+      this.checkRecent()
+      this.rememberOpen()
       if (!this.win.isDestroyed()) this.apply()
     })
     this.closingHosts.set(host, closed)
@@ -282,7 +287,7 @@ export class FolderWindow implements IpcRoutes {
   /** Takes a Folder out of the recent Folders. */
   forgetRecent(folder: string): void {
     if (!this.recent.includes(folder)) return
-    this.recent = this.recent.filter((f) => f !== folder)
+    this.setRecent(this.recent.filter((f) => f !== folder))
     this.remember({ recent: this.recent })
     this.tellShell()
   }
@@ -314,13 +319,47 @@ export class FolderWindow implements IpcRoutes {
     }
   }
 
-  /** Writes the open Folders and the shown one, with the recent Folders, which change with them. */
-  private rememberOpen(): void {
+  /**
+   * Opens the Folders a start should open, one at a time so the sidebar keeps their order, and shows `shown`.
+   * The open Folders are written once, at the end: a Folder that fails to open, or a quit halfway, must not
+   * drop the ones still to come. A saved Folder that failed to open joins the recent Folders.
+   */
+  async restore(folders: readonly string[], shown: string | undefined): Promise<void> {
+    this.restoring = true
+    try {
+      for (const folder of folders) await this.add(folder)
+      if (shown) this.show(folderKey(shown))
+    } finally {
+      this.restoring = false
+    }
+    for (const folder of folders.toReversed())
+      if (!this.hosts.find(folderKey(folder))) this.setRecent(withRecent(this.recent, folder))
+    this.rememberOpen()
+  }
+
+  /**
+   * Writes the open Folders, less `leaving`, and the shown one, with the recent Folders, which change with
+   * them. Nothing while the window closes, since quitting keeps the open Folders for the next start, nor while
+   * `restore` runs.
+   */
+  private rememberOpen(leaving?: FolderHost): void {
+    if (this.closing || this.restoring) return
+    const shown = this.hosts.shown
     this.remember({
-      open: this.hosts.entries.map((h) => h.runtime.folder),
-      shown: this.hosts.shown?.runtime.folder ?? null,
+      open: this.hosts.entries.filter((h) => h !== leaving).map((h) => h.runtime.folder),
+      shown: shown && shown !== leaving ? shown.runtime.folder : null,
       recent: this.recent,
     })
+  }
+
+  private setRecent(recent: string[]): void {
+    this.recent = recent
+    this.checkRecent()
+  }
+
+  /** Which recent Folders still exist: checked when the list changes, not on every update. */
+  private checkRecent(): void {
+    this.recentThatExist = this.recent.filter((f) => !this.hosts.find(folderKey(f)) && isDirectory(f))
   }
 
   setArea(area: FolderArea): void {
@@ -411,7 +450,7 @@ export class FolderWindow implements IpcRoutes {
     this.win.contentView.addChildView(view)
     this.hosts.add(host)
     this.problem = undefined
-    this.recent = this.recent.filter((f) => folderKey(f) !== id)
+    this.setRecent(this.recent.filter((f) => folderKey(f) !== id))
     this.rememberOpen()
     this.apply()
     const load = (): void => {
