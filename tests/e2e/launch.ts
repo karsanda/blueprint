@@ -155,6 +155,10 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
     args: [
       join(root, 'out/main/index.js'),
       '--no-sandbox',
+      // Each launch keeps its user data under its own home, as XDG_CONFIG_HOME gives on Linux. macOS ignores
+      // HOME and XDG_CONFIG_HOME here, so without this every launch there would share one folders.json, and
+      // with it the window's size.
+      `--user-data-dir=${join(home, '.config', 'Electron')}`,
       ...headless,
       ...(opts.args ?? []),
       ...(folder ? [folder] : []),
