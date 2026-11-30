@@ -138,19 +138,6 @@
   text-transform: uppercase;
   color: var(--bp-head);
 }
-.bp-changes-head button {
-  padding: 2px 8px;
-  border: 1px solid var(--bp-line-faint);
-  font: 600 var(--bp-size-label) var(--bp-font-ui);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--bp-muted);
-}
-.bp-changes-head button[aria-pressed='true'] {
-  border-color: var(--bp-line);
-  color: var(--bp-head);
-  background: var(--bp-sel);
-}
 .bp-changes-note {
   color: var(--bp-muted);
 }
