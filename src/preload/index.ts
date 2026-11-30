@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
+  Appearance,
   BlueprintApi,
   ExitInfo,
   FolderArea,
@@ -12,6 +13,7 @@ import type {
   StartResult,
   StatusSignal,
 } from '../shared/api'
+import { isAppearance } from '../shared/theme'
 
 /** Subscribes to a main-to-renderer channel whose first argument is a tab id. */
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- T names the channel's payload at each call site
@@ -25,9 +27,17 @@ function onTab<T>(channel: string, tabId: string, cb: (value: T) => void): () =>
   }
 }
 
+/** The appearance main gives this page now, or null for a page it does not answer. */
+function appearanceNow(): Appearance | null {
+  const answer: unknown = ipcRenderer.sendSync('appearance:now')
+  return isAppearance(answer) ? answer : null
+}
+
 const api: BlueprintApi = {
   e2e: process.env['BLUEPRINT_E2E'] === '1',
   platform: process.platform,
+  // Read before the page draws: an answer that came later would show it in Blueprint's colours first.
+  appearance: appearanceNow(),
   getFolder: (): Promise<FolderState> => ipcRenderer.invoke('folder:get'),
   getFolders: (): Promise<FoldersState> => ipcRenderer.invoke('folders:get'),
   onFolders: (cb) => {
@@ -56,6 +66,16 @@ const api: BlueprintApi = {
   openRecent: (folder) => ipcRenderer.send('folders:open-recent', folder),
   forgetRecent: (folder) => ipcRenderer.send('folders:forget-recent', folder),
   runFolderKey: (action) => ipcRenderer.send('folders:key', action),
+  setSettingsOpen: (open) => ipcRenderer.send('folders:settings', open),
+  getAppearance: (): Promise<Appearance> => ipcRenderer.invoke('appearance:get'),
+  onAppearance: (cb) => {
+    const listener = (_e: IpcRendererEvent, appearance: Appearance): void => cb(appearance)
+    ipcRenderer.on('appearance:update', listener)
+    return () => {
+      ipcRenderer.off('appearance:update', listener)
+    }
+  },
+  setThemeChoice: (choice) => ipcRenderer.send('appearance:set', choice),
   startTerminal: (req: StartRequest): Promise<StartResult> => ipcRenderer.invoke('terminal:start', req),
   stopTerminal: (tabId) => ipcRenderer.send('terminal:stop', tabId),
   foregroundProgram: (tabId): Promise<string | null> => ipcRenderer.invoke('terminal:foreground', tabId),

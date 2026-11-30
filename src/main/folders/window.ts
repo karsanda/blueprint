@@ -30,6 +30,8 @@ export interface FolderWindowOptions {
   saved?: FoldersFile | null
   /** Writes a change to `folders.json`. */
   remember?: (patch: FoldersPatch) => void
+  /** The colour theme's window background, which a view shows before its page draws. */
+  background?: string
 }
 
 /** One open Folder in the window: its runtime, the view that shows its page, and that page's pop-out windows. */
@@ -91,6 +93,9 @@ export class FolderWindow implements IpcRoutes {
   private picking = false
   private problem: string | undefined
   private sidebar: boolean
+  /** Whether Settings show in place of the shown Folder: then no Folder view is visible. */
+  private settings = false
+  private background: string
   /** The recent Folders, the one closed last first, whether they still exist or not. */
   private recent: string[]
   /** The recent Folders that existed when the list last changed: `state()` runs on every status change. */
@@ -107,6 +112,7 @@ export class FolderWindow implements IpcRoutes {
   ) {
     this.problem = options.problem
     this.sidebar = options.saved?.sidebar ?? true
+    this.background = options.background ?? '#163b6a'
     this.recent = options.saved?.recent ?? []
     this.checkRecent()
     this.remember = options.remember ?? (() => undefined)
@@ -129,6 +135,7 @@ export class FolderWindow implements IpcRoutes {
       // A Folder deleted since it closed is left out.
       recent: this.recentThatExist.map((folder) => ({ folder, ...folderLabel(folder, home) })),
       sidebar: this.sidebar,
+      settings: this.settings,
       ...(this.problem === undefined ? {} : { problem: this.problem }),
     }
   }
@@ -179,6 +186,8 @@ export class FolderWindow implements IpcRoutes {
    */
   show(id: string): void {
     if (!this.hosts.show(id)) return
+    // Picking a Folder closes Settings: the Developer wants to see it.
+    this.settings = false
     this.rememberOpen()
     this.apply()
     void this.hosts.shown?.runtime.deps.review.refresh()
@@ -406,21 +415,26 @@ export class FolderWindow implements IpcRoutes {
       return
     }
     view = new WebContentsView({ webPreferences: pageWebPreferences() })
-    view.setBackgroundColor('#163b6a')
+    view.setBackgroundColor(this.background)
     const host: FolderHost = { id, runtime, view, popouts: new Set() }
     const contents = view.webContents
-    guardFolderPage(contents, (child) => {
-      host.popouts.add(child)
-      child.once('closed', () => host.popouts.delete(child))
-      // A minimized pop-out stays in the Dock or taskbar while its Folder is hidden. Brought back from there,
-      // it shows its Folder: its page draws only while the Folder shows.
-      child.on('restore', () => {
-        const open = this.hosts.find(host.id) === host && !this.closing && !this.closingHosts.has(host)
-        if (open && this.hosts.shown !== host) this.show(host.id)
-      })
-      // A pop-out that opens while its Folder is hidden is hidden at once.
-      if (this.hosts.shown !== host) this.hidePopout(child)
-    })
+    guardFolderPage(
+      contents,
+      () => this.background,
+      (child) => {
+        host.popouts.add(child)
+        child.setBackgroundColor(this.background)
+        child.once('closed', () => host.popouts.delete(child))
+        // A minimized pop-out stays in the Dock or taskbar while its Folder is hidden. Brought back from there,
+        // it shows its Folder: its page draws only while the Folder shows.
+        child.on('restore', () => {
+          const open = this.hosts.find(host.id) === host && !this.closing && !this.closingHosts.has(host)
+          if (open && this.hosts.shown !== host) this.show(host.id)
+        })
+        // A pop-out that opens while its Folder is hidden is hidden at once.
+        if (this.hosts.shown !== host) this.hidePopout(child)
+      },
+    )
     devToolsKey(contents)
     contents.on('page-title-updated', (_e, title) => {
       this.titles.set(host, title)
@@ -428,7 +442,7 @@ export class FolderWindow implements IpcRoutes {
     })
     // On startup the window is in front before the page has loaded, so its focus went nowhere.
     contents.on('did-finish-load', () => {
-      if (this.hosts.shown === host && this.win.isFocused()) contents.focus()
+      if (this.hosts.shown === host && !this.settings && this.win.isFocused()) contents.focus()
     })
     // A document that took the page's place has not said it listens yet. Only one that commits counts: the
     // page guard cancels every navigation the page starts itself, and the page stays as it was.
@@ -450,6 +464,8 @@ export class FolderWindow implements IpcRoutes {
     this.win.contentView.addChildView(view)
     this.hosts.add(host)
     this.problem = undefined
+    // A Folder the Developer opens is what they want to see.
+    this.settings = false
     this.setRecent(this.recent.filter((f) => folderKey(f) !== id))
     this.rememberOpen()
     this.apply()
@@ -465,11 +481,12 @@ export class FolderWindow implements IpcRoutes {
     const shown = this.hosts.shown
     for (const host of this.hosts.entries) {
       if (this.area) host.view.setBounds(this.area)
-      host.view.setVisible(host === shown)
+      host.view.setVisible(host === shown && !this.settings)
       // The pop-outs follow their Folder.
       for (const popout of host.popouts) {
         if (popout.isDestroyed()) continue
-        if (host !== shown) this.hidePopout(popout)
+        // Settings take the shown Folder's place, its pop-outs' too.
+        if (host !== shown || this.settings) this.hidePopout(popout)
         else this.showPopout(popout)
       }
     }
@@ -501,9 +518,40 @@ export class FolderWindow implements IpcRoutes {
     if (this.hiddenPopouts.delete(popout) && !popout.isMinimized()) popout.showInactive()
   }
 
+  /** Gives the keyboard to the shown Folder, or to the window's own page while Settings show there. */
   private focusShown(): void {
+    if (!this.win.isFocused()) return
+    if (this.settings) {
+      this.win.webContents.focus()
+      return
+    }
     const contents = this.hosts.shown?.view.webContents
-    if (contents && !contents.isDestroyed() && this.win.isFocused()) contents.focus()
+    if (contents && !contents.isDestroyed()) contents.focus()
+  }
+
+  /** Shows Settings in place of the shown Folder, or closes them and shows that Folder again. */
+  setSettingsOpen(open: boolean): void {
+    if (this.settings === open) return
+    this.settings = open
+    this.apply()
+  }
+
+  /** A new colour theme's background, for every view and pop-out window and the ones still to come. */
+  setBackground(color: string): void {
+    this.background = color
+    for (const host of this.hosts.entries) {
+      host.view.setBackgroundColor(color)
+      for (const popout of host.popouts) if (!popout.isDestroyed()) popout.setBackgroundColor(color)
+    }
+  }
+
+  /** Sends to every Blueprint page: the window's own and each Folder's. A pop-out hears through its Folder. */
+  broadcast(channel: string, ...args: unknown[]): void {
+    sendTo(this.win, channel, ...args)
+    for (const host of this.hosts.entries) {
+      const contents = host.view.webContents
+      if (!contents.isDestroyed()) contents.send(channel, ...args)
+    }
   }
 
   /** Each step runs even when one before it failed, so the Folder's programs always end. */

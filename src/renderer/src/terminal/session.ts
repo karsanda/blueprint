@@ -6,7 +6,8 @@ import { Terminal } from '@xterm/xterm'
 import type { SavedConversation, TerminalKind } from '../../../shared/api'
 import { asksBeforeHooks } from '../status/screen'
 import { useClaudeStatus } from '../status/store'
-import { xtermTheme } from '../theme/xterm'
+import { useAppearance } from '../theme/appearance'
+import { XTERM_THEMES } from '../theme/xterm'
 import { TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT } from '../theme/sizes'
 import { terminalKeyAction } from './keys'
 import { useTerminalStatus } from './status'
@@ -58,7 +59,7 @@ export class TerminalSession {
       lineHeight: TERMINAL_LINE_HEIGHT,
       scrollback: 10_000,
       allowProposedApi: true,
-      theme: xtermTheme,
+      theme: XTERM_THEMES[useAppearance.getState().theme],
       // On macOS Option acts as Alt, so the shell's Alt bindings (fzf's Alt+C) work as on Ubuntu.
       macOptionIsMeta: window.blueprint.platform === 'darwin',
     })
@@ -92,6 +93,10 @@ export class TerminalSession {
       window.blueprint.onExit(tabId, (exit) => {
         useTerminalStatus.getState().set(tabId, { state: 'exited', exit })
         if (kind === 'claude') useClaudeStatus.getState().set(tabId, undefined)
+      }),
+      // A new colour theme recolours the terminal at once; its program draws nothing again.
+      useAppearance.subscribe((a, before) => {
+        if (a.theme !== before.theme) this.term.options.theme = XTERM_THEMES[a.theme]
       }),
     )
   }

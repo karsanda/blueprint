@@ -10,12 +10,14 @@ function guard(
   contents: WebContents,
   mayOpen: (url: string) => boolean,
   mayNavigate: (url: string) => boolean,
+  background: () => string = () => '#163b6a',
 ): void {
   contents.on('will-navigate', (event) => {
     if (!mayNavigate(event.url)) event.preventDefault()
   })
   contents.setWindowOpenHandler(({ url }) => {
-    if (mayOpen(url)) return { action: 'allow', overrideBrowserWindowOptions: { backgroundColor: '#163b6a' } }
+    if (mayOpen(url))
+      return { action: 'allow', overrideBrowserWindowOptions: { backgroundColor: background() } }
     if (isWebUrl(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
@@ -26,9 +28,21 @@ export function guardPage(contents: WebContents, mayOpen: (url: string) => boole
   guard(contents, mayOpen, () => false)
 }
 
-/** Allows only the pop-out page beside it, loaded once, and reports each pop-out window. */
-export function guardFolderPage(contents: WebContents, onPopout: (child: BrowserWindow) => void): void {
-  guardPage(contents, (url) => isPopoutUrl(url, contents.getURL()))
+/**
+ * Allows only the pop-out page beside it, loaded once, and reports each pop-out window. A pop-out window
+ * opens on `background`, the colour theme's, so it never shows another colour first.
+ */
+export function guardFolderPage(
+  contents: WebContents,
+  background: () => string,
+  onPopout: (child: BrowserWindow) => void,
+): void {
+  guard(
+    contents,
+    (url) => isPopoutUrl(url, contents.getURL()),
+    () => false,
+    background,
+  )
   // A pop-out window loads its own page once, and nothing after it.
   contents.on('did-create-window', (child, { url: page }) => {
     let loaded = false

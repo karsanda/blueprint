@@ -21,6 +21,8 @@ test('the top bar names the Folder and offers no layouts', async () => {
   await expect(bar).toContainText(folder)
   // The Developer arranges the panes by hand; Blueprint keeps no preset layouts.
   await expect(page.locator('[data-tab="claude-1"]')).toBeVisible()
-  await expect(bar.getByRole('button')).toHaveCount(0)
+  // Its one button opens Settings (#31).
+  await expect(bar.getByRole('button')).toHaveCount(1)
+  await expect(bar.getByRole('button', { name: 'Settings' })).toBeVisible()
   await app.close()
 })

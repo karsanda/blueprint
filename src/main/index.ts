@@ -2,8 +2,15 @@ import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, Menu, net, protocol, screen } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeTheme, net, protocol, screen } from 'electron'
 import type { WindowBounds } from '../shared/api'
+import {
+  AppearanceService,
+  readThemeChoice,
+  settingsFile,
+  THEME_BACKGROUND,
+  writeThemeChoice,
+} from './appearance'
 import { detachedArgs, devUserData, shouldDetach, takeDetachMarker } from './detach'
 import { e2eLog } from './e2e'
 import { loginEnvironment, mergeEnvironment, needsLoginEnvironment } from './environment'
@@ -22,13 +29,13 @@ import { createHookDir, hookSettings, writeHookSettings } from './status/hooks'
 import { type HookListener, startHookListener } from './status/listener'
 
 /** Where the window opens: the saved bounds when they are still on a display, the default otherwise. */
-function createWindow(start: ReturnType<typeof initialWindow>): BrowserWindow {
+function createWindow(start: ReturnType<typeof initialWindow>, background: string): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
     ...start.bounds,
     title: 'Blueprint',
-    backgroundColor: '#163b6a',
+    backgroundColor: background,
     show: false,
     webPreferences: pageWebPreferences(),
   })
@@ -122,6 +129,20 @@ void app.whenReady().then(async () => {
   const folder = resolveFolder(process.argv, { packaged: app.isPackaged, cwd: process.cwd() })
   const userData = app.getPath('userData')
   const savedFolders = readFoldersFile(foldersFile(userData))
+  // The colour theme: every page reads it, and hears each change. Set once the window exists.
+  let onAppearance: ((next: ReturnType<AppearanceService['get']>) => void) | undefined
+  const appearance = new AppearanceService(
+    readThemeChoice(settingsFile(userData)),
+    nativeTheme,
+    (choice) => {
+      try {
+        writeThemeChoice(settingsFile(userData), choice)
+      } catch (err) {
+        console.warn('Blueprint could not save the colour theme:', err)
+      }
+    },
+    (next) => onAppearance?.(next),
+  )
   // The window is created after the listener and settings file exist, so every handler is
   // there before any page loads.
   let win: BrowserWindow | undefined
@@ -149,6 +170,7 @@ void app.whenReady().then(async () => {
         bounds,
         screen.getAllDisplays().map((d) => d.workArea),
       ),
+      THEME_BACKGROUND[appearance.get().theme],
     )
     shared = {
       userData,
@@ -172,6 +194,7 @@ void app.whenReady().then(async () => {
   }
   const window = win
   const folderWindow = new FolderWindow(window, shared, pageUrl, {
+    background: THEME_BACKGROUND[appearance.get().theme],
     problem: folder.problem,
     saved: savedFolders,
     remember: (patch) => {
@@ -183,7 +206,13 @@ void app.whenReady().then(async () => {
     },
   })
   folders = folderWindow
-  registerIpc(folderWindow, userData)
+  onAppearance = (next) => {
+    const background = THEME_BACKGROUND[next.theme]
+    if (!window.isDestroyed()) window.setBackgroundColor(background)
+    folderWindow.setBackground(background)
+    folderWindow.broadcast('appearance:update', next)
+  }
+  registerIpc(folderWindow, userData, appearance)
   // The Folders open when Blueprint last quit open again, with the named one. The shell page loads once their
   // runtimes are open, as the window's page did, so it never shows the start screen for a Folder that is
   // opening. Each Folder's page loads once the shell page gives it its area.

@@ -322,6 +322,11 @@ export async function probeSize(page: Page, tabId: string): Promise<{ cols: numb
   return page.evaluate(`(${probe.toString()})().size(${JSON.stringify(tabId)})`)
 }
 
+/** The background of a tab's terminal colour theme. */
+export async function probeBackground(page: Page, tabId: string): Promise<string | null> {
+  return page.evaluate(`(${probe.toString()})().background(${JSON.stringify(tabId)})`)
+}
+
 /** Frames a tab's terminal drew since the first call for it, which starts the count at 0. */
 export async function probeRenders(page: Page, tabId: string): Promise<number> {
   return page.evaluate(`(${probe.toString()})().renders(${JSON.stringify(tabId)})`)

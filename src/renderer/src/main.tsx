@@ -8,6 +8,7 @@ import { installReview } from './review/install'
 import { installFolderStatus } from './status/folderStatus'
 import { installStatus } from './status/install'
 import { installProbe } from './terminal/probe'
+import { installAppearance } from './theme/appearance'
 
 // Load both faces before the first render, so terminals measure their cells with the right font.
 await Promise.all([
@@ -16,6 +17,7 @@ await Promise.all([
 ])
 
 installProbe()
+installAppearance()
 installStatus()
 installFolderStatus()
 installReview()

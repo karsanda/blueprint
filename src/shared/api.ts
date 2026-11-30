@@ -31,7 +31,19 @@ export interface FoldersState {
   /** The one closed last first. */
   recent: RecentFolder[]
   sidebar: boolean
+  /** Whether Settings show in place of the shown Folder or the start screen. */
+  settings: boolean
   problem?: string
+}
+
+/** A colour theme Blueprint draws in. */
+export type Theme = 'blueprint' | 'light' | 'dark'
+/** The Developer's choice of colour theme: a theme, or `system` to match the desktop's light or dark look. */
+export type ThemeChoice = Theme | 'system'
+/** The Developer's theme choice, and the theme it draws in now. */
+export interface Appearance {
+  choice: ThemeChoice
+  theme: Theme
 }
 
 /** What a Folder key asks the window to do: Ctrl+Shift+O, Ctrl+Shift+B, Ctrl+Shift+1 to 9. */
@@ -153,6 +165,8 @@ export interface BlueprintApi {
   e2e: boolean
   /** The operating system Blueprint runs on, as Node names it (`linux`, `darwin`). */
   platform: string
+  /** The theme choice and theme when the page loaded, so it draws in its theme from the first paint. */
+  appearance: Appearance | null
   /** The Folder of the page that asks; only a Folder page gets an answer. */
   getFolder(): Promise<FolderState>
   /** The shell page's: the open Folders and the shown one. */
@@ -187,6 +201,14 @@ export interface BlueprintApi {
   forgetRecent(folder: string): void
   /** The shell page's or a Folder page's: carries out a Folder key. */
   runFolderKey(action: FolderKeyAction): void
+  /** The shell page's: shows or closes Settings in place of the shown Folder. */
+  setSettingsOpen(open: boolean): void
+  /** Any Blueprint page's: the theme choice, and the theme it draws in now. */
+  getAppearance(): Promise<Appearance>
+  /** Any Blueprint page's: every change of the theme choice or of the theme it draws in. */
+  onAppearance(cb: (appearance: Appearance) => void): () => void
+  /** The shell page's: picks a colour theme, which Blueprint remembers. */
+  setThemeChoice(choice: ThemeChoice): void
   startTerminal(req: StartRequest): Promise<StartResult>
   /** Ends a closed tab's program and makes main forget its start key and session. */
   stopTerminal(tabId: string): void

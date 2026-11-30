@@ -28,6 +28,9 @@ export function installProbe(): void {
       const t = term(tabId)
       return t ? { cols: t.cols, rows: t.rows } : null
     },
+    background(tabId) {
+      return term(tabId)?.options.theme?.background ?? null
+    },
     renders(tabId) {
       const t = term(tabId)
       if (!t) return 0
