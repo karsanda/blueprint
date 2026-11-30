@@ -21,6 +21,12 @@ type PartName = 'list' | 'difference'
 interface ScrollPosition {
   top: number
   left: number
+  /** The row at the top of a part whose rows have keys, and how far below the part's top that row starts. */
+  row?: TopRow
+}
+interface TopRow {
+  key: string
+  offset: number
 }
 
 /** The Changes pane: the list of Changes, and the difference of the picked one beside or below it. */
@@ -72,7 +78,7 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
         }}
       >
         <ResizablePanel id={LIST} defaultSize={String(size)} minSize={String(MIN_PART_SIZE)}>
-          <Part name="list" kept={keptScroll} onScrolled={keepScroll}>
+          <Part name="list" rowKey="data-path" kept={keptScroll} onScrolled={keepScroll}>
             <div className="bp-changes-head">
               <span className="bp-changes-session">{shownName}</span>
               {RANGES.map((r) => (
@@ -115,14 +121,20 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   )
 }
 
-/** One part of the pane. It scrolls on its own, and takes back its scroll position when the divider is rebuilt. */
+/**
+ * One part of the pane. It scrolls on its own, and takes back its scroll position when the divider is rebuilt.
+ * A part whose rows carry a `rowKey` attribute takes back the row that was at its top: in a narrower part its
+ * rows wrap, so the same offset would show other rows.
+ */
 function Part({
   name,
+  rowKey,
   kept,
   onScrolled,
   children,
 }: {
   name: PartName
+  rowKey?: string
   kept: (name: PartName) => ScrollPosition
   onScrolled: (name: PartName, position: ScrollPosition) => void
   children: ReactNode
@@ -132,7 +144,8 @@ function Part({
   useLayoutEffect(() => {
     const position = kept(name)
     if (!el.current) return
-    el.current.scrollTop = position.top
+    const atRow = rowKey === undefined ? undefined : scrollToRow(el.current, rowKey, position.row)
+    el.current.scrollTop = atRow ?? position.top
     el.current.scrollLeft = position.left
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- only a newly built part takes it back
   }, [])
@@ -141,11 +154,36 @@ function Part({
       ref={el}
       className="bp-review-part"
       data-part={name}
-      onScroll={(e) => onScrolled(name, { top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft })}
+      onScroll={(e) => {
+        const part = e.currentTarget
+        onScrolled(name, {
+          top: part.scrollTop,
+          left: part.scrollLeft,
+          ...(rowKey ? { row: topRow(part, rowKey) } : {}),
+        })
+      }}
     >
       {children}
     </div>
   )
+}
+
+/** The first row in view in `part`, by its `rowKey` attribute, and how far below the part's top it starts. */
+function topRow(part: HTMLElement, rowKey: string): TopRow | undefined {
+  const top = part.getBoundingClientRect().top
+  for (const row of part.querySelectorAll(`[${rowKey}]`)) {
+    const box = row.getBoundingClientRect()
+    if (box.bottom > top) return { key: row.getAttribute(rowKey) ?? '', offset: box.top - top }
+  }
+  return undefined
+}
+
+/** The scroll offset that puts `row` back where it was in `part`, or undefined when that row is gone. */
+function scrollToRow(part: HTMLElement, rowKey: string, row: TopRow | undefined): number | undefined {
+  if (!row) return undefined
+  const match = [...part.querySelectorAll(`[${rowKey}]`)].find((r) => r.getAttribute(rowKey) === row.key)
+  if (!match) return undefined
+  return part.scrollTop + match.getBoundingClientRect().top - part.getBoundingClientRect().top - row.offset
 }
 
 /**

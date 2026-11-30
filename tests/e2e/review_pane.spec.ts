@@ -163,9 +163,21 @@ test('a Changes pane in a column keeps its arrangement and its difference behind
 
 const scrollTop = (part: ReturnType<typeof listPart>) => part.evaluate((el) => el.scrollTop)
 
+/** The path of the first list row in view: the rows a Developer was looking at. */
+const topRow = (part: ReturnType<typeof listPart>) =>
+  part.evaluate((el) => {
+    const top = el.getBoundingClientRect().top
+    const rows = [...el.querySelectorAll<HTMLElement>('[data-path]')]
+    return rows.find((r) => r.getBoundingClientRect().bottom > top + 1)?.dataset['path'] ?? null
+  })
+
 test('a rebuilt Changes pane shows the same difference at once, at the same scroll positions', async () => {
   const folder = gitFolder()
   const { app, page, log } = await launch({ folder })
+  // The same size on every runner: it fits macOS CI's 1024 × 768 screen, zooming the pane still makes it wide
+  // enough to put the list beside the difference, and the list is then narrow enough that its rows wrap. So the
+  // rebuilt list must keep its rows in view, not just its offset.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1024, 640))
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await typeInto(page, 'claude-1', 'p')
   await expect.poll(() => readLog(log, 'claude.hooks')).toContain('UserPromptSubmit 204')
@@ -184,6 +196,7 @@ test('a rebuilt Changes pane shows the same difference at once, at the same scro
   await diffPart(page).evaluate((el) => {
     el.scrollTop = 2000
   })
+  const listTop = await topRow(listPart(page))
   // Record any moment the rebuilt difference shows the empty note or plain rows, and mark the old part.
   await page.evaluate(() => {
     const root = document.querySelector('[data-tab="changes"]')!
@@ -202,7 +215,8 @@ test('a rebuilt Changes pane shows the same difference at once, at the same scro
     await expect(diffPart(page)).not.toHaveAttribute('data-mark', 'old')
     await expect(page.locator('body')).not.toHaveAttribute('data-flash')
     await expect.poll(() => scrollTop(diffPart(page))).toBe(2000)
-    await expect.poll(() => scrollTop(listPart(page))).toBe(300)
+    // The same rows, rather than the same offset: in a narrow list rows wrap, and the list keeps them in view.
+    await expect.poll(() => topRow(listPart(page))).toBe(listTop)
     await diffPart(page).evaluate((el) => el.setAttribute('data-mark', 'old'))
   }
   await app.close()
