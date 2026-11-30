@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import type { TerminalKind } from '../../../shared/api'
 import type { TerminalStatus } from './status'
@@ -37,16 +38,12 @@ export function TerminalNotice({
       })
     }
     return lines.map(({ which, text }) => (
-      <div
-        key={which}
-        role="status"
-        className="mt-1.5 flex items-center gap-3 border-t border-bp-line-soft px-1 pt-2 pb-0.5"
-      >
-        <p className="min-w-0 flex-1 text-bp-muted">{text}</p>
+      <Alert key={which} className="mt-1.5">
+        <AlertDescription>{text}</AlertDescription>
         <Button size="sm" onClick={() => onDismiss(which)}>
           Dismiss
         </Button>
-      </div>
+      </Alert>
     ))
   }
   if (status.state !== 'exited' && status.state !== 'failed') return null
@@ -55,27 +52,24 @@ export function TerminalNotice({
   const action = kind === 'shell' && status.state === 'exited' ? 'New shell' : 'Restart'
 
   return (
-    <div
-      role="status"
-      className={`mt-1.5 flex items-center gap-3 border-t px-1 pt-2 pb-0.5 ${failure ? 'border-bp-wait' : 'border-bp-line-soft'}`}
-    >
-      <div className="min-w-0 flex-1">
+    <Alert variant={failure ? 'warning' : 'default'} className="mt-1.5">
+      <AlertDescription>
         {failure ? (
           <>
-            <p className="text-bp-wait">{failure.message}</p>
+            <p>{failure.message}</p>
             {failure.reason === 'not-installed' && (
-              <p className="font-mono text-[12px] text-bp-muted">{failure.fix}</p>
+              <p className="font-mono text-[length:var(--bp-size-count)] text-bp-muted">{failure.fix}</p>
             )}
           </>
         ) : (
-          <p className="text-bp-muted">
+          <p>
             {program} exited ({ending(status)}).
           </p>
         )}
-      </div>
+      </AlertDescription>
       <Button size="sm" onClick={onRestart}>
         {action}
       </Button>
-    </div>
+    </Alert>
   )
 }

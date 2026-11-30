@@ -3,6 +3,7 @@ import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, use
 import type { Change, ReviewRange } from '../../../shared/api'
 import { useShallow } from 'zustand/react/shallow'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { type Arrangement, arrangementFor, MIN_PART_SIZE, readListSize } from './arrangement'
 import { Difference } from './Difference'
 import { useReview } from './store'
@@ -81,16 +82,21 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
           <Part name="list" rowKey="data-path" kept={keptScroll} onScrolled={keepScroll}>
             <div className="bp-changes-head">
               <span className="bp-changes-session">{shownName}</span>
-              {RANGES.map((r) => (
-                <button
-                  key={r.range}
-                  type="button"
-                  aria-pressed={range === r.range}
-                  onClick={() => useReview.getState().setRange(r.range)}
-                >
-                  {r.label}
-                </button>
-              ))}
+              <ToggleGroup
+                aria-label="Range"
+                value={[range]}
+                onValueChange={(value: string[]) => {
+                  // Pressing the range that is on leaves it on.
+                  const picked = RANGES.find((r) => r.range === value[0])
+                  if (picked) useReview.getState().setRange(picked.range)
+                }}
+              >
+                {RANGES.map((r) => (
+                  <ToggleGroupItem key={r.range} value={r.range}>
+                    {r.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             </div>
             {state.kind === 'changes' && state.note && (
               <p className="bp-changes-note" role="note">

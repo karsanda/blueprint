@@ -3,8 +3,8 @@
   --dv-background-color: transparent;
   --dv-group-view-background-color: var(--bp-sheet);
   --dv-tabs-and-actions-container-background-color: var(--bp-sheet);
-  --dv-tabs-and-actions-container-font-size: 10.5px;
-  --dv-tabs-and-actions-container-height: 28px;
+  --dv-tabs-and-actions-container-font-size: var(--bp-size-tab);
+  --dv-tabs-and-actions-container-height: 32px;
   --dv-activegroup-visiblepanel-tab-background-color: var(--bp-sheet);
   --dv-activegroup-hiddenpanel-tab-background-color: var(--bp-sheet);
   --dv-inactivegroup-visiblepanel-tab-background-color: var(--bp-sheet);
@@ -67,7 +67,7 @@
   align-items: center;
   gap: 6px;
   padding: 2px 2px 4px;
-  font: 600 9.5px var(--bp-font-ui);
+  font: 600 var(--bp-size-label) var(--bp-font-ui);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--bp-muted);
@@ -90,7 +90,7 @@
 .bp-status {
   margin-left: 6px;
   padding: 0 4px;
-  font: 600 9.5px var(--bp-font-ui);
+  font: 600 var(--bp-size-label) var(--bp-font-ui);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--bp-muted);
@@ -117,7 +117,7 @@
 .bp-changes {
   height: 100%;
   font-family: var(--bp-font-ui);
-  font-size: 12px;
+  font-size: var(--bp-size-pane);
   color: var(--bp-ink);
 }
 .bp-review-part {
@@ -133,7 +133,7 @@
 .bp-changes-session {
   align-self: center;
   margin-right: 4px;
-  font: 600 9.5px var(--bp-font-ui);
+  font: 600 var(--bp-size-label) var(--bp-font-ui);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--bp-head);
@@ -141,7 +141,7 @@
 .bp-changes-head button {
   padding: 2px 8px;
   border: 1px solid var(--bp-line-faint);
-  font: 600 9.5px var(--bp-font-ui);
+  font: 600 var(--bp-size-label) var(--bp-font-ui);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--bp-muted);
@@ -184,7 +184,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: 10px;
+  font-size: var(--bp-size-label);
   line-height: 1;
   color: var(--bp-del);
   cursor: pointer;
@@ -209,12 +209,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--bp-font-mono);
-  font-size: 11px;
+  font-size: var(--bp-size-code);
 }
 .bp-change-count {
   flex: none;
   font-family: var(--bp-font-mono);
-  font-size: 10.5px;
+  font-size: var(--bp-size-count);
   color: var(--bp-muted);
 }
 
@@ -234,13 +234,13 @@
 }
 .bp-diff-path {
   margin-bottom: 6px;
-  font: 600 11px var(--bp-font-mono);
+  font: 600 var(--bp-size-code) var(--bp-font-mono);
   color: var(--bp-head);
 }
 .bp-diff-rows {
   min-width: max-content;
   padding: 0 20px 0 20px;
-  font: 11px/1.5 var(--bp-font-mono);
+  font: var(--bp-size-code)/1.5 var(--bp-font-mono);
 }
 .bp-chg {
   position: relative;
@@ -289,14 +289,4 @@
 }
 .bp-diff-row[data-kind='del'] .bp-diff-sign {
   color: var(--bp-del);
-}
-.bp-tab-name {
-  width: 12ch;
-  padding: 0 4px;
-  font: inherit;
-  color: inherit;
-  background: var(--bp-bg, transparent);
-  border: 1px solid var(--bp-muted);
-  border-radius: 3px;
-  outline: none;
 }

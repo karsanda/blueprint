@@ -114,3 +114,13 @@ Blueprint takes Ctrl+Shift keys, as terminal emulators do; it already takes Ctrl
   - the layout saved the pop-outs, and reopening brought the pop-out window back;
   - a `keydown` listener on the main window did not hear keys typed in a pop-out.
 - Look: the Blueprint tokens (Default, Light, Dark) feed Tailwind, shadcn/ui on Base UI, dockview's theme and the xterm.js palette. Window chrome in Overpass, pane text in Cascadia Code with ligatures, icons from Lucide.
+- Text size ([#33](https://github.com/karsanda/blueprint/issues/33)), decided on 2026-11-30 while the Developer was away, so open to change:
+  - A fixed size, no setting: the Developer reads Blueprint beside Ghostty, which draws Cascadia Code at 12pt (16px at 96 DPI) with cells 10% taller. Blueprint's terminals take the same: 16px, line height 1.1, in `theme/sizes.ts`. They were 13px.
+  - Pane text grows with the terminals, a step smaller, as tokens in `tokens.css`: uppercase labels 11px (were 9.5), tab titles and menus 12.5px (10.5), the Changes pane's words 13px (12), paths and the difference 13.5px (11), counts 12px (10.5). Tabs are 32px tall (28). The window's chrome stays at 13px.
+  - Checked on 2026-11-30 through XWayland: a terminal cell measures 9 × 20 px. Cascadia Code's advance at 16px is 9.4px, and its line, 10% taller, 20.5px. A side-by-side look with Ghostty was not possible: GNOME lets no tool here take a screenshot of another app.
+- shadcn/ui components ([#33](https://github.com/karsanda/blueprint/issues/33)), in `components/ui/`, written in shadcn's base-nova shape on Base UI and the Blueprint tokens, with square corners:
+  - `dialog`: the close questions, for a tab and for a Folder. It keeps the `dialog` role, which the keys check for.
+  - `toggle-group`: the Changes pane's This turn / This session switch. Each range is a toggle with `aria-pressed`; pressing the range that is on leaves it on.
+  - `alert`: the notices under a terminal. It keeps the `status` role, since a notice reports and does not interrupt.
+  - `input`: a tab's rename field. It keeps the `bp-tab-name` class, which keeps keys typed there in the field.
+  - Hand-built still: the Changes rows, the pane menu (Base UI's menu, styled in place), and the sidebar.

@@ -24,6 +24,13 @@
   --bp-selection: rgba(207, 227, 255, 0.28);
   --bp-font-ui: 'Overpass Variable', system-ui, sans-serif;
   --bp-font-mono: 'Cascadia Code Variable', ui-monospace, monospace;
+  /* Text sizes (#33). Terminals use 16px, in theme/sizes.ts: Cascadia Code at 12pt, as in the Developer's
+     Ghostty. Pane text grows with them, a step smaller, so labels never outgrow what they label. */
+  --bp-size-label: 11px; /* uppercase labels: tab group heads, the dimension line, status */
+  --bp-size-tab: 12.5px; /* tab titles, menus */
+  --bp-size-pane: 13px; /* the Changes pane's words, notices, dialogs */
+  --bp-size-code: 13.5px; /* paths and the difference, in Cascadia Code */
+  --bp-size-count: 12px; /* +/- counts beside a path */
 }
 
 @theme inline {
@@ -41,6 +48,7 @@
   --color-bp-on-agent: var(--bp-on-agent);
   --color-bp-wait: var(--bp-wait);
   --color-bp-ok: var(--bp-ok);
+  --color-bp-selection: var(--bp-selection);
   --font-ui: var(--bp-font-ui);
   --font-mono: var(--bp-font-mono);
 }
