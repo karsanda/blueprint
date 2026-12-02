@@ -2,24 +2,20 @@ import { clipboard, ipcMain, type WebContents } from 'electron'
 import type {
   Appearance,
   ClaudeStatus,
-  FileDiff,
   FolderArea,
   FolderKeyAction,
   FoldersState,
   FolderState,
-  ReviewView,
-  StartRequest,
-  StartResult,
   ThemeChoice,
 } from '../shared/api'
-import { isThemeChoice } from './appearance'
-import { isFolderStatus } from '../shared/status'
-import { isRecord, layoutFile, readLayout, writeLayout } from './layout/store'
+import { type Audience, CALLS, callNames, type CallName, type PageCalls } from '../shared/channels'
+import { layoutFile, readLayout, writeLayout } from './layout/store'
 import type { NeedsYouNotifier } from './notify'
 import type { ReviewService } from './review/service'
 import type { TerminalManager } from './terminal/manager'
 import type { TabStarts } from './terminal/starts'
 
+/** What a Folder page's calls act on: the parts of its runtime they use. */
 export interface IpcDeps {
   folder: FolderState
   /**
@@ -27,11 +23,11 @@ export interface IpcDeps {
    * its layout file, so this one resumes nothing and saves no layout.
    */
   holdsFolder: boolean
-  manager: TerminalManager
-  /** Starts and stops the tabs' programs, and routes their hooks. */
-  starts: TabStarts
-  notifier: NeedsYouNotifier
-  review: ReviewService
+  manager: Pick<TerminalManager, 'foreground' | 'write' | 'resize'>
+  /** Starts and stops the tabs' programs. */
+  starts: Pick<TabStarts, 'start' | 'stop'>
+  notifier: Pick<NeedsYouNotifier, 'notify'>
+  review: Pick<ReviewService, 'setView' | 'clearOverlap' | 'diff'>
 }
 
 /** How the channels find what they act on. */
@@ -74,163 +70,117 @@ export interface AppearanceRoute {
   set(choice: ThemeChoice): void
 }
 
-/** The refusal of an `invoke` from a page that has no Folder here. */
-function refused(): Error {
-  return new Error('No Folder is open for this page.')
+/** What a call's handler knows of the page that made it. A Folder page's call comes with its runtime deps. */
+type Caller<A extends Audience> = A extends 'folder'
+  ? { sender: WebContents; deps: IpcDeps }
+  : A extends 'shell'
+    ? { sender: WebContents }
+    : { sender: WebContents; deps: IpcDeps | undefined }
+
+type Audiences = { [K in CallName]: (typeof CALLS)[K]['audience'] }
+
+/** Main's side of each call: what `window.blueprint`'s method of the same name does. */
+type Handlers = {
+  [K in CallName]: (
+    caller: Caller<Audiences[K]>,
+    ...args: Parameters<PageCalls[K]>
+  ) => ReturnType<PageCalls[K]> | Awaited<ReturnType<PageCalls[K]>>
 }
 
-/** The refusal of a `folders:*` call from a page other than the shell page. */
-function notShell(): Error {
-  return new Error("Only the window's own page manages its Folders.")
+/** Who made a call, or undefined when its audience is another page. */
+function callerOf(audience: Audience, sender: WebContents, routes: IpcRoutes): Caller<Audience> | undefined {
+  if (audience === 'shell') return routes.isShell(sender) ? { sender } : undefined
+  const deps = routes.depsFor(sender)
+  if (audience === 'folder') return deps ? { sender, deps } : undefined
+  return deps || routes.isShell(sender) ? { sender, deps } : undefined
 }
 
-/** Whether a page sent a usable area: four finite numbers, none below 0. */
-function isArea(value: unknown): value is FolderArea {
-  if (!isRecord(value)) return false
-  return ['x', 'y', 'width', 'height'].every((k) => {
-    const n = value[k]
-    return typeof n === 'number' && Number.isFinite(n) && n >= 0
-  })
-}
-
-/** Whether a page sent a Folder key's action: a kind it knows, and for a Folder's number, 0 to 8. */
-function isFolderKeyAction(value: unknown): value is FolderKeyAction {
-  if (!isRecord(value)) return false
-  if (value.kind === 'add-folder' || value.kind === 'toggle-sidebar') return true
-  const index = value.index
-  return (
-    value.kind === 'show-folder' &&
-    typeof index === 'number' &&
-    Number.isInteger(index) &&
-    index >= 0 &&
-    index <= 8
+/** The refusal of an `invoke` from a page the call is not for, or with arguments it does not accept. */
+function refused(audience: Audience): Error {
+  return new Error(
+    audience === 'shell'
+      ? "Only the window's own page manages its Folders."
+      : 'No Folder is open for this page.',
   )
 }
 
 /**
- * Registers the channels behind `window.blueprint`. Folder channels act on the runtime of the page that
- * calls, and the `folders:*` channels answer the shell page only.
+ * Registers the channels behind `window.blueprint`, from the table in `shared/channels.ts`. Each call is
+ * answered only from the page it is for and with arguments its check accepts: a refused `invoke` throws, and
+ * a refused `send` does nothing. Folder calls act on the runtime of the page that calls.
  */
 export function registerIpc(routes: IpcRoutes, userData: string, appearance: AppearanceRoute): void {
-  ipcMain.handle('appearance:get', (e): Appearance => {
-    if (!routes.isShell(e.sender) && !routes.depsFor(e.sender)) throw refused()
-    return appearance.get()
-  })
+  const handlers: Handlers = {
+    getFolder: ({ deps }) => deps.folder,
+    getFolders: () => routes.state(),
+    addFolder: () => routes.pickFolder(),
+    showFolder: (_, id) => routes.show(id),
+    closeFolder: (_, id) => routes.requestClose(id),
+    setFolderStatus: ({ sender }, status) => routes.setStatusOf(sender, status),
+    listensForClose: ({ sender }) => routes.listensForClose(sender),
+    showThisFolder: ({ sender }) => routes.showFolderOf(sender),
+    confirmCloseFolder: ({ sender }) => routes.closeFolderOf(sender),
+    setFolderArea: (_, area) =>
+      routes.setArea({
+        x: Math.round(area.x),
+        y: Math.round(area.y),
+        width: Math.round(area.width),
+        height: Math.round(area.height),
+      }),
+    setSidebar: (_, shown) => routes.setSidebar(shown),
+    openRecent: (_, folder) => routes.openRecent(folder),
+    forgetRecent: (_, folder) => routes.forgetRecent(folder),
+    runFolderKey: (_, action) => routes.runKey(action),
+    setSettingsOpen: (_, open) => routes.setSettingsOpen(open),
+    getAppearance: () => appearance.get(),
+    setThemeChoice: (_, choice) => appearance.set(choice),
+    startTerminal: ({ deps }, req) => deps.starts.start(req),
+    stopTerminal: ({ deps }, tabId) => deps.starts.stop(tabId),
+    foregroundProgram: ({ deps }, tabId) => deps.manager.foreground(tabId),
+    write: ({ deps }, tabId, data) => deps.manager.write(tabId, data),
+    resize: ({ deps }, tabId, cols, rows) => deps.manager.resize(tabId, cols, rows),
+    writeClipboard: (_, text) => void clipboard.writeText(text),
+    readClipboard: () => clipboard.readText(),
+    notify: ({ deps }, tabId, tabTitle) => deps.notifier.notify(tabId, tabTitle),
+    setReviewView: ({ deps }, view) => deps.review.setView(view),
+    clearOverlap: ({ deps }, tabId) => deps.review.clearOverlap(tabId),
+    reviewDiff: ({ deps }, path) => deps.review.diff(path),
+    getLayout: ({ deps }) => {
+      const folder = deps.folder.folder
+      return folder ? (readLayout(layoutFile(userData, folder))?.dockview ?? null) : null
+    },
+    saveLayout: ({ deps }, dockview) => {
+      const folder = deps.folder.folder
+      if (!folder || !deps.holdsFolder) return
+      try {
+        writeLayout(layoutFile(userData, folder), folder, { dockview })
+      } catch (err) {
+        console.warn('Blueprint could not save the layout:', err)
+      }
+    },
+  }
+
+  for (const name of callNames()) {
+    const { channel, kind, audience, args: accepts } = CALLS[name]
+    // The table's check vouches for the arguments, and the audience for the caller's shape.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript cannot tie a name's handler to its own entry
+    const handler = handlers[name] as (caller: Caller<Audience>, ...args: unknown[]) => unknown
+    if (kind === 'invoke') {
+      ipcMain.handle(channel, (e, ...args: unknown[]) => {
+        const caller = callerOf(audience, e.sender, routes)
+        if (!caller || !accepts(args)) throw refused(audience)
+        return handler(caller, ...args)
+      })
+    } else {
+      ipcMain.on(channel, (e, ...args: unknown[]) => {
+        const caller = callerOf(audience, e.sender, routes)
+        if (caller && accepts(args)) handler(caller, ...args)
+      })
+    }
+  }
+
   // Answered at once, while the page's preload waits: a page draws in its theme from the first paint.
   ipcMain.on('appearance:now', (e) => {
-    e.returnValue = routes.isShell(e.sender) || routes.depsFor(e.sender) ? appearance.get() : null
-  })
-  ipcMain.on('appearance:set', (e, choice: unknown) => {
-    if (routes.isShell(e.sender) && isThemeChoice(choice)) appearance.set(choice)
-  })
-  ipcMain.on('folders:settings', (e, open: unknown) => {
-    if (routes.isShell(e.sender) && typeof open === 'boolean') routes.setSettingsOpen(open)
-  })
-
-  ipcMain.handle('folder:get', (e): FolderState => {
-    const deps = routes.depsFor(e.sender)
-    if (!deps) throw refused()
-    return deps.folder
-  })
-
-  ipcMain.handle('folders:get', (e): FoldersState => {
-    if (!routes.isShell(e.sender)) throw notShell()
-    return routes.state()
-  })
-  ipcMain.handle('folders:add', (e): Promise<void> => {
-    if (!routes.isShell(e.sender)) throw notShell()
-    return routes.pickFolder()
-  })
-  ipcMain.on('folders:show', (e, id: unknown) => {
-    if (routes.isShell(e.sender) && typeof id === 'string') routes.show(id)
-  })
-  ipcMain.on('folders:close', (e, id: unknown) => {
-    if (routes.isShell(e.sender) && typeof id === 'string') routes.requestClose(id)
-  })
-  ipcMain.on('folder:show', (e) => routes.showFolderOf(e.sender))
-  ipcMain.on('folder:close-confirmed', (e) => routes.closeFolderOf(e.sender))
-  ipcMain.on('folder:status', (e, status: unknown) => {
-    if (isFolderStatus(status)) routes.setStatusOf(e.sender, status)
-  })
-  ipcMain.on('folder:close-ready', (e) => routes.listensForClose(e.sender))
-  ipcMain.on('folders:sidebar', (e, shown: unknown) => {
-    if (routes.isShell(e.sender) && typeof shown === 'boolean') routes.setSidebar(shown)
-  })
-  ipcMain.on('folders:open-recent', (e, folder: unknown) => {
-    if (routes.isShell(e.sender) && typeof folder === 'string') routes.openRecent(folder)
-  })
-  ipcMain.on('folders:forget-recent', (e, folder: unknown) => {
-    if (routes.isShell(e.sender) && typeof folder === 'string') routes.forgetRecent(folder)
-  })
-  // The keys act from whichever Blueprint page has the keyboard: the shell page or a Folder page.
-  ipcMain.on('folders:key', (e, action: unknown) => {
-    if ((routes.isShell(e.sender) || routes.depsFor(e.sender)) && isFolderKeyAction(action))
-      routes.runKey(action)
-  })
-  ipcMain.on('folders:area', (e, area: unknown) => {
-    if (!routes.isShell(e.sender) || !isArea(area)) return
-    routes.setArea({
-      x: Math.round(area.x),
-      y: Math.round(area.y),
-      width: Math.round(area.width),
-      height: Math.round(area.height),
-    })
-  })
-
-  ipcMain.handle('terminal:start', (e, req: StartRequest): Promise<StartResult> => {
-    const deps = routes.depsFor(e.sender)
-    if (!deps) throw refused()
-    return deps.starts.start(req)
-  })
-  ipcMain.on('terminal:stop', (e, tabId: string) => routes.depsFor(e.sender)?.starts.stop(tabId))
-  ipcMain.handle('terminal:foreground', (e, tabId: string): Promise<string | null> => {
-    const deps = routes.depsFor(e.sender)
-    if (!deps) throw refused()
-    return deps.manager.foreground(tabId)
-  })
-  ipcMain.on('terminal:write', (e, tabId: string, data: string) =>
-    routes.depsFor(e.sender)?.manager.write(tabId, data),
-  )
-  ipcMain.on('terminal:resize', (e, tabId: string, cols: number, rows: number) =>
-    routes.depsFor(e.sender)?.manager.resize(tabId, cols, rows),
-  )
-
-  ipcMain.on('status:notify', (e, tabId: string, tabTitle: string) =>
-    routes.depsFor(e.sender)?.notifier.notify(tabId, tabTitle),
-  )
-
-  ipcMain.on('review:view', (e, view: ReviewView) => routes.depsFor(e.sender)?.review.setView(view))
-  ipcMain.on('review:clear-overlap', (e, tabId: string) =>
-    routes.depsFor(e.sender)?.review.clearOverlap(tabId),
-  )
-  ipcMain.handle('review:diff', (e, path: string): Promise<FileDiff> => {
-    const deps = routes.depsFor(e.sender)
-    if (!deps) throw refused()
-    return deps.review.diff(path)
-  })
-
-  ipcMain.handle('layout:get', (e): unknown => {
-    const deps = routes.depsFor(e.sender)
-    if (!deps) throw refused()
-    const folder = deps.folder.folder
-    return folder ? (readLayout(layoutFile(userData, folder))?.dockview ?? null) : null
-  })
-  ipcMain.on('layout:save', (e, dockview: unknown) => {
-    const deps = routes.depsFor(e.sender)
-    const folder = deps?.folder.folder
-    if (!deps || !folder || !deps.holdsFolder) return
-    try {
-      writeLayout(layoutFile(userData, folder), folder, { dockview })
-    } catch (err) {
-      console.warn('Blueprint could not save the layout:', err)
-    }
-  })
-
-  ipcMain.on('clipboard:write', (e, text: string) => {
-    if (routes.depsFor(e.sender)) void clipboard.writeText(text)
-  })
-  ipcMain.handle('clipboard:read', async (e): Promise<string> => {
-    if (!routes.depsFor(e.sender)) throw refused()
-    return clipboard.readText()
+    e.returnValue = callerOf('any', e.sender, routes) ? appearance.get() : null
   })
 }

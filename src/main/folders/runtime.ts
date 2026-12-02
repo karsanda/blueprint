@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { BrowserWindow } from 'electron'
+import type { Push } from '../../shared/channels'
 import type { IpcDeps } from '../ipc'
 import { holdFolder, lockFile, releaseFolder } from '../layout/lock'
 import { folderKey } from '../layout/store'
@@ -42,11 +43,7 @@ export interface FolderRuntime {
 }
 
 /** `send` reaches this Folder's page only. */
-export async function openRuntime(
-  folder: string,
-  shared: RuntimeShared,
-  send: (channel: string, ...args: unknown[]) => void,
-): Promise<FolderRuntime> {
+export async function openRuntime(folder: string, shared: RuntimeShared, send: Push): Promise<FolderRuntime> {
   const id = folderKey(folder)
   // Another Blueprint that opened the Folder first keeps its conversations, its review and its layout file.
   const holdsFolder = holdFolder(shared.userData, folder)
@@ -57,8 +54,8 @@ export async function openRuntime(
     mkdirSync(reviewDir, { recursive: true })
     review = new ReviewService(
       reviewDir,
-      (state) => send('review:update', state),
-      (overlaps) => send('review:overlaps', overlaps),
+      (state) => send('onReviewUpdate', state),
+      (overlaps) => send('onOverlaps', overlaps),
     )
     // Waits only for the review store to open, at most 8 seconds. The first snapshot runs in the background,
     // so a slow Git does not hold back the window.
@@ -69,8 +66,8 @@ export async function openRuntime(
     throw err
   }
   const manager = new TerminalManager({
-    data: (tabId, data) => send('terminal:data', tabId, data),
-    exit: (tabId, exit) => send('terminal:exit', tabId, exit),
+    data: (tabId, data) => send('onData', tabId, data),
+    exit: (tabId, exit) => send('onExit', tabId, exit),
   })
   const notifier = new NeedsYouNotifier(
     shared.win,
@@ -78,7 +75,7 @@ export async function openRuntime(
     (tabId) => {
       // Show the Folder first, so its page is the one that takes the keyboard.
       shared.showFolder(id)
-      send('status:focus', tabId)
+      send('onFocusTab', tabId)
     },
   )
   const starts = new TabStarts({
@@ -87,8 +84,8 @@ export async function openRuntime(
     manager,
     review,
     notifier,
-    sendSignal: (tabId, signal) => send('status:signal', tabId, signal),
-    sendConversation: (tabId, conversation) => send('claude:conversation', tabId, conversation),
+    sendSignal: (tabId, signal) => send('onStatusSignal', tabId, signal),
+    sendConversation: (tabId, conversation) => send('onConversation', tabId, conversation),
     hookSettingsFor: (startKey) => shared.hookSettingsFor(startKey),
     hookUrlFor: (startKey) => shared.hookUrlFor(startKey),
   })
