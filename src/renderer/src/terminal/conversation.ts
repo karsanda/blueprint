@@ -1,5 +1,5 @@
 import type { DockviewApi } from 'dockview-react'
-import { isClaudeTab } from '../workspace/sessions'
+import { conversationParams, isClaudeTab } from './tab'
 
 /**
  * Keeps each Claude tab's conversation as a panel parameter, so the layout save writes it.
@@ -9,7 +9,6 @@ import { isClaudeTab } from '../workspace/sessions'
 export function installConversationSaving(api: DockviewApi): () => void {
   return window.blueprint.onConversation((tabId, conversation) => {
     if (!isClaudeTab(tabId)) return
-    // dockview deletes a parameter set to undefined.
-    api.getPanel(tabId)?.api.updateParameters({ conversation: conversation ?? undefined })
+    api.getPanel(tabId)?.api.updateParameters(conversationParams(conversation))
   })
 }

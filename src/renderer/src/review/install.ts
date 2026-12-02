@@ -1,5 +1,5 @@
 import type { DockviewApi } from 'dockview-react'
-import { isClaudeTab } from '../workspace/sessions'
+import { isClaudeTab } from '../terminal/tab'
 import { useReview } from './store'
 
 /** Feeds the review main pushes into the store. */

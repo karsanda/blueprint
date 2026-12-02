@@ -10,7 +10,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { type BusyReason, findLifecycle } from '../terminal/lifecycle'
-import { closeTab, tabKind } from './sessions'
+import { tabKind } from '../terminal/tab'
+import { closeTab } from './sessions'
 
 interface Request {
   api: DockviewApi

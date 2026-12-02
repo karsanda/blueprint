@@ -31,7 +31,7 @@ import { installKeys } from './commands'
 import { installPopoutIsolation } from './isolate'
 import { GroupActions } from './GroupActions'
 import { MENU_ITEM, MENU_POPUP } from './PaneMenu'
-import { tabKind } from './sessions'
+import { tabKind } from '../terminal/tab'
 
 const blueprintTheme: DockviewTheme = { name: 'blueprint', className: 'dockview-theme-blueprint', gap: 6 }
 const components = {

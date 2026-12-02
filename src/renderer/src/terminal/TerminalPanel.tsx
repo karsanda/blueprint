@@ -1,16 +1,10 @@
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import type { SavedConversation, TerminalKind } from '../../../shared/api'
 import { STATUS_LABEL } from '../status/labels'
 import { lifecycleOf, useTabs } from './lifecycle'
 import { findSession, getSession, type TerminalSession } from './session'
+import type { TerminalParams } from './tab'
 import { TerminalNotice } from './TerminalNotice'
-
-export interface TerminalParams {
-  kind: TerminalKind
-  /** A Claude tab's conversation, for resuming it when the Folder reopens. */
-  conversation?: SavedConversation
-}
 
 export function TerminalPanel({ api, params }: IDockviewPanelProps<TerminalParams>) {
   const host = useRef<HTMLDivElement>(null)
