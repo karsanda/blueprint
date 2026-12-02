@@ -4,7 +4,7 @@
 
 **Goal:** the Developer picks Blueprint, Light, Dark or Match the desktop from Settings, which a button in the window's header opens. The whole window follows at once, terminals and pop-outs included, and Blueprint remembers the choice.
 
-**Spec:** [Choose the colour theme](../../entries/usecase/blueprint/choose_the_colour_theme.md), Slice 1. Detail: [Workspace notes](../../entries/domain/workspace/notes.md), "Colour themes".
+**Spec:** [Choose the colour theme](../entries/usecase/blueprint/choose_the_colour_theme.md), Slice 1. Detail: [Workspace notes](../entries/domain/workspace/notes.md), "Colour themes".
 
 ## Global Constraints
 

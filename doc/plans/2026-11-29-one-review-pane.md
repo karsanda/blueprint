@@ -17,10 +17,10 @@
 **Tech Stack:** As in build step 8 (Electron 45.4.1, electron-vite 6.0.0, React 19, TypeScript 7, dockview-react 8.9.1, @base-ui/react 1.9.0, zustand 5, Vitest 5, @playwright/test 1.65). One new dependency: `react-resizable-panels` 4.22.1.
 
 **Spec:**
-- [Review what Claude changed, Slice 4](../../entries/usecase/blueprint/review_what_claude_changed.md) and its Alternative Flow 7.
+- [Review what Claude changed, Slice 4](../entries/usecase/blueprint/review_what_claude_changed.md) and its Alternative Flow 7.
 - Notes, the approved design:
-  - [Review](../../entries/domain/review/notes.md), the section "The Changes pane";
-  - [Workspace](../../entries/domain/workspace/notes.md), "Default layout" and the conversion under "Remembering the layout".
+  - [Review](../entries/domain/review/notes.md), the section "The Changes pane";
+  - [Workspace](../entries/domain/workspace/notes.md), "Default layout" and the conversion under "Remembering the layout".
 - Tracking issue: karsanda/blueprint#35.
 
 ## Global Constraints

@@ -19,8 +19,8 @@
 **Tech Stack:** Electron 45.4.1 (`WebContentsView`), electron-vite 6.0.0, React 19.3.1, TypeScript 7.0.2, dockview-react 8.9.1, @base-ui/react 1.9.0, zustand 5.1.0, Vitest 5.1.1, @playwright/test 1.65.1. No new dependency.
 
 **Spec:**
-- [Work on several Folders](../../entries/usecase/blueprint/work_on_several_folders.md), Slice 1, and Basic Flow steps 1 to 7 and Alternative Flows 1 and 2.
-- [Several Folders notes](../../entries/domain/folders/notes.md), the approved design. This plan builds the sections "The window", "Main process", the Slice 1 parts of "Sidebar" and "Remembering", and the spike under "Tests".
+- [Work on several Folders](../entries/usecase/blueprint/work_on_several_folders.md), Slice 1, and Basic Flow steps 1 to 7 and Alternative Flows 1 and 2.
+- [Several Folders notes](../entries/domain/folders/notes.md), the approved design. This plan builds the sections "The window", "Main process", the Slice 1 parts of "Sidebar" and "Remembering", and the spike under "Tests".
 - Tracking issue: karsanda/blueprint#32.
 
 ## Global Constraints

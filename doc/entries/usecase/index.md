@@ -11,7 +11,7 @@ Every use case lives in [blueprint/](blueprint) for the [Blueprint](../system/bl
 - [Actors](../actors/index.md)
 - [Diagram](../diagram/blueprint.puml): every use case and its actors, in PlantUML
 - [Glossary](../domain/glossary.md)
-- [Agent guide](../../AGENTS.md)
+- [Agent guide](../../../AGENTS.md)
 
 ---
 

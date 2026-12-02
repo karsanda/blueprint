@@ -14,8 +14,8 @@
 **Tech Stack:** Electron 45.4.1, React 19.3.1, TypeScript 7.0.2, Vitest 5.1.1, @playwright/test 1.65.1. No new dependency.
 
 **Spec:**
-- [Work on several Folders](../../entries/usecase/blueprint/work_on_several_folders.md), Slices 3 and 4: Alternative Flows 4 to 8.
-- [Several Folders notes](../../entries/domain/folders/notes.md), the approved design: "Sidebar", "Keys", "Remembering" and "One Blueprint".
+- [Work on several Folders](../entries/usecase/blueprint/work_on_several_folders.md), Slices 3 and 4: Alternative Flows 4 to 8.
+- [Several Folders notes](../entries/domain/folders/notes.md), the approved design: "Sidebar", "Keys", "Remembering" and "One Blueprint".
 
 ## Global Constraints
 
@@ -118,6 +118,6 @@ Test cases (e2e):
 
 ### Task 5: Entries
 
-- Tick Slices 3 and 4 in [Work on several Folders](../../entries/usecase/blueprint/work_on_several_folders.md).
-- [Several Folders notes](../../entries/domain/folders/notes.md): recent order and removal as built, "One Blueprint" as built, "Entries to update when building" done.
-- [Talk to Claude in a pane](../../entries/usecase/blueprint/talk_to_claude_in_a_pane.md), Alternative Flow 3; [Claude sessions notes](../../entries/domain/claude_sessions/notes.md), "One Blueprint per Folder"; [Release notes](../../entries/domain/release/notes.md), the `blueprint` command.
+- Tick Slices 3 and 4 in [Work on several Folders](../entries/usecase/blueprint/work_on_several_folders.md).
+- [Several Folders notes](../entries/domain/folders/notes.md): recent order and removal as built, "One Blueprint" as built, "Entries to update when building" done.
+- [Talk to Claude in a pane](../entries/usecase/blueprint/talk_to_claude_in_a_pane.md), Alternative Flow 3; [Claude sessions notes](../entries/domain/claude_sessions/notes.md), "One Blueprint per Folder"; [Release notes](../entries/domain/release/notes.md), the `blueprint` command.

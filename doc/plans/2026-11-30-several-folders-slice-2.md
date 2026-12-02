@@ -13,9 +13,9 @@
 **Tech Stack:** Electron 45.4.1, React 19.3.1, TypeScript 7.0.2, zustand 5.1.0, Vitest 5.1.1, @playwright/test 1.65.1. No new dependency.
 
 **Spec:**
-- [Work on several Folders](../../entries/usecase/blueprint/work_on_several_folders.md), Slice 2: Basic Flow steps 8 to 10, Alternative Flow 3.
-- [Several Folders notes](../../entries/domain/folders/notes.md), the approved design: "Sidebar" (status light, and the page reporting its most urgent status) and "Notifications". The strip and the keys are Slice 3.
-- [Know when Claude needs me](../../entries/usecase/blueprint/know_when_claude_needs_me.md), step 5.
+- [Work on several Folders](../entries/usecase/blueprint/work_on_several_folders.md), Slice 2: Basic Flow steps 8 to 10, Alternative Flow 3.
+- [Several Folders notes](../entries/domain/folders/notes.md), the approved design: "Sidebar" (status light, and the page reporting its most urgent status) and "Notifications". The strip and the keys are Slice 3.
+- [Know when Claude needs me](../entries/usecase/blueprint/know_when_claude_needs_me.md), step 5.
 
 ## Global Constraints
 
@@ -242,7 +242,7 @@ Expected: PASS, including every test in `notify.spec.ts` and `popout.spec.ts`'s 
 - [ ] **Step 6: Update the entries**
 
 - Use case: tick Slice 2's second work item (with the issue link).
-- [Know when Claude needs me](../../entries/usecase/blueprint/know_when_claude_needs_me.md), step 5 becomes: "System brings the window forward, shows the session's Folder, and focuses the session." Follow `.agents/skills/usecase/SKILL.md`.
+- [Know when Claude needs me](../entries/usecase/blueprint/know_when_claude_needs_me.md), step 5 becomes: "System brings the window forward, shows the session's Folder, and focuses the session." Follow `.agents/skills/usecase/SKILL.md`.
 - Folders notes, "Entries to update when building": remove the first bullet, now done.
 - Run `sh scripts/check_links_integrity.sh`. It must print only `check-done`.
 

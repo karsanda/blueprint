@@ -5,7 +5,7 @@
 # Slices still being built are skipped: their test cases come before their tests.
 # Prints one MISSING line per test case without its test, and nothing else.
 cd "$(dirname "$0")/.." || exit 1
-for f in entries/usecase/blueprint/*.md; do
+for f in doc/entries/usecase/blueprint/*.md; do
   grep -q '^status: retired' "$f" && continue
   awk '
     function flush() { if (done > 0 && open == 0) printf "%s", cases; cases = ""; done = 0; open = 0 }

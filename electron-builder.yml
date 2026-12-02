@@ -1,4 +1,4 @@
-# Packages the app electron-vite builds into out/. See entries/domain/release/notes.md.
+# Packages the app electron-vite builds into out/. See doc/entries/domain/release/notes.md.
 appId: io.github.karsanda.blueprint
 productName: Blueprint
 copyright: Copyright © 2026 Pinto Karsanda

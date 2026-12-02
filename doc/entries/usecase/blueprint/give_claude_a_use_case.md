@@ -79,4 +79,4 @@ A Folder can hold use cases in the Use-Case 3.0 format used by this repository a
 ## Resources
 
 - Notes: [Use case context](../../domain/usecase_context/notes.md)
-- Concepts: [Use cases and agentic coding](../../../doc/guides.md#use-cases-and-agentic-coding)
+- Concepts: [Use cases and agentic coding](../../../guides.md#use-cases-and-agentic-coding)

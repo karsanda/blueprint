@@ -4,6 +4,6 @@ dist/
 .shots/
 .sandbox/
 .superpowers/
-entries/diagram/*.svg
+doc/entries/diagram/*.svg
 test-results/
 playwright-report/

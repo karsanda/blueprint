@@ -10,7 +10,7 @@ Code-level detail for [Give Claude a use case as context](../../usecase/blueprin
 
 Checked before the use case was retired, in case a feature comes back that writes into a session's prompt:
 
-- A bracketed paste of `@entries/usecase/blueprint/<slug>.md (Slice 1: <name>)` into an idle session's prompt lands as plain text, with no file suggestions open. On submit, Claude Code reads the file before the turn starts.
+- A bracketed paste of `@doc/entries/usecase/blueprint/<slug>.md (Slice 1: <name>)` into an idle session's prompt lands as plain text, with no file suggestions open. On submit, Claude Code reads the file before the turn starts.
 - A path with a space works as `@"<path>"`.
 - While the session is working, the paste waits in the prompt box.
 - While a permission question shows, the paste is dropped without a trace. The question stays unanswered, even though the text holds a digit.
