@@ -9,6 +9,7 @@ import {
   type WebPreferences,
 } from 'electron'
 import type { ClaudeStatus, FolderArea, FolderKeyAction, FoldersState } from '../../shared/api'
+import { PUSHES, type PushArgs, type PushName } from '../../shared/channels'
 import { folderLabel } from '../../shared/folders'
 import { isDirectory } from '../folder'
 import { guardFolderPage } from '../guard'
@@ -218,7 +219,7 @@ export class FolderWindow implements IpcRoutes {
     if (!host) return
     const contents = host.view.webContents
     if (contents.isDestroyed() || contents.isCrashed() || !this.answering.has(host)) void this.close(id)
-    else contents.send('folder:close-request')
+    else contents.send(PUSHES.onCloseFolderRequest.channel)
   }
 
   /** The Folder page that sent the call listens for close requests from now on. */
@@ -404,9 +405,9 @@ export class FolderWindow implements IpcRoutes {
     let view: WebContentsView | undefined
     let runtime: FolderRuntime
     try {
-      runtime = await openRuntime(folder, this.shared, (channel, ...args) => {
+      runtime = await openRuntime(folder, this.shared, (push, ...args) => {
         const contents = view?.webContents
-        if (contents && !contents.isDestroyed()) contents.send(channel, ...args)
+        if (contents && !contents.isDestroyed()) contents.send(PUSHES[push].channel, ...args)
       })
     } catch (err) {
       dialog.showErrorBox(
@@ -502,7 +503,7 @@ export class FolderWindow implements IpcRoutes {
   }
 
   private tellShell(): void {
-    sendTo(this.win, 'folders:update', this.state())
+    sendTo(this.win, PUSHES.onFolders.channel, this.state())
   }
 
   /**
@@ -552,7 +553,8 @@ export class FolderWindow implements IpcRoutes {
   }
 
   /** Sends to every Blueprint page: the window's own and each Folder's. A pop-out hears through its Folder. */
-  broadcast(channel: string, ...args: unknown[]): void {
+  broadcast<K extends PushName>(push: K, ...args: PushArgs<K>): void {
+    const { channel } = PUSHES[push]
     sendTo(this.win, channel, ...args)
     for (const host of this.hosts.entries) {
       const contents = host.view.webContents

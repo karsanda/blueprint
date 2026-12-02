@@ -206,7 +206,7 @@ void app.whenReady().then(async () => {
     const background = THEME_BACKGROUND[next.theme]
     if (!window.isDestroyed()) window.setBackgroundColor(background)
     folderWindow.setBackground(background)
-    folderWindow.broadcast('appearance:update', next)
+    folderWindow.broadcast('onAppearance', next)
   }
   registerIpc(folderWindow, userData, appearance)
   // The Folders open when Blueprint last quit open again, with the named one. The shell page loads once their
