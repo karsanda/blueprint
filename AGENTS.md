@@ -39,7 +39,6 @@ The format and both guides are adapted from the team's `vidio-usecase` repositor
         ├── usecase/index.md      every use case, grouped by label, with the MVP build order
         ├── actors/<actor>.md     one actor: who it is and what it wants
         ├── actors/index.md       list of every actor
-        ├── diagram/<name>.puml   optional PlantUML diagrams; SVGs are not committed
         ├── domain/glossary.md    terms used by two or more use cases
         └── domain/<topic>/       notes with detail that needs code, e.g. review/notes.md
 ```

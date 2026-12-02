@@ -9,9 +9,38 @@ description: Every Blueprint use case, grouped by label, with the MVP build orde
 Every use case lives in [blueprint/](blueprint) for the [Blueprint](../system/blueprint.md) System. Each one carries `labels` in its frontmatter; this index groups them by label.
 
 - [Actors](../actors/index.md)
-- [Diagram](../diagram/blueprint.puml): every use case and its actors, in PlantUML
+- [Diagram](#diagram): every use case and its actors, below
 - [Glossary](../domain/glossary.md)
 - [Agent guide](../../../AGENTS.md)
+
+---
+
+## Diagram
+
+Every use case that is not retired, the actors in each, and the System boundary. The entries are the source; the diagram only shows how they fit together.
+
+```mermaid
+flowchart LR
+  Developer[Developer]
+  subgraph Blueprint
+    Talk([Talk to Claude in a pane])
+    Several([Run several Claude sessions])
+    Know([Know when Claude needs me])
+    Shell([Run commands in a shell pane])
+    Arrange([Arrange my panes])
+    Review([Review what Claude changed])
+    Folders([Work on several Folders])
+    Theme([Choose the colour theme])
+  end
+  ClaudeCode[Claude Code]
+  OS[Operating system]
+  Git[Git]
+  Developer --> Talk & Several & Know & Shell & Arrange & Review & Folders & Theme
+  Several -. include .-> Talk
+  Talk & Several & Know & Folders --- ClaudeCode
+  Know & Shell & Folders & Theme --- OS
+  Review --- Git
+```
 
 ---
 

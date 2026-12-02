@@ -4,7 +4,6 @@ dist/
 .shots/
 .sandbox/
 .superpowers/
-doc/entries/diagram/*.svg
 test-results/
 playwright-report/
 doc/plans/

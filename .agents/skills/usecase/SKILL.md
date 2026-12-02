@@ -11,7 +11,7 @@ A use case is all the ways one actor achieves one goal, told without code. Share
 
 Update every file marked in the row, in the same change.
 
-| Change | Use case file | `doc/entries/usecase/index.md` | `doc/entries/domain/glossary.md` | `doc/entries/diagram/blueprint.puml` |
+| Change | Use case file | `doc/entries/usecase/index.md` | `doc/entries/domain/glossary.md` | Mermaid diagram in `doc/entries/usecase/index.md` |
 | --- | --- | --- | --- | --- |
 | Add a use case | create | add a row | if a shared term is new | add it and its actor lines |
 | Rename a use case | `git mv`, update `title`, the `#` heading and every link to it | update the row | no | update its label and link |
@@ -36,7 +36,7 @@ If the primary actor has no file in `doc/entries/actors/`, use the `actor` skill
    - `## Slices`: first a table with one row per slice: `| Slice | Covers | Work items done | Test cases |`, counts kept current. Then one `### Slice <n>: <name>` per slice: a delivery unit with real value to the actor. It holds `**Covers:**` (which flows), `**Work items:**` (checkbox list, linked to tracker issues when known) and `**Test cases:**` (Given / when / then lines). Leave a blank line after each label.
    - Optional reference sections: rules, tables, decisions, known gaps.
    - `## Terms`, then `## Resources` (designs, decisions, related use cases, notes).
-6. Add a row to the label's table in `doc/entries/usecase/index.md`: the linked title, the goal in one short sentence, slices, work items done and status. Keep those counts current when slices change. Add the use case and its actor lines to `doc/entries/diagram/blueprint.puml`.
+6. Add a row to the label's table in `doc/entries/usecase/index.md`: the linked title, the goal in one short sentence, slices, work items done and status. Keep those counts current when slices change. Add the use case and its actor lines to the Mermaid diagram in the same file.
 7. Check terms with the glossary rules below.
 8. Run `task check`.
 
