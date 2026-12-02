@@ -299,7 +299,8 @@ describe('TabStarts', () => {
       const result = await r.starts.start({ tabId: 'shell-1', kind: 'shell', cols: 80, rows: 24 })
       expect(result).toEqual({ ok: true, pid: expect.any(Number) })
       await expect.poll(r.started).toHaveLength(1)
-      expect(r.started()[0]).toMatch(/shell$/)
+      // On macOS shells start as login shells: `shell -l`.
+      expect(r.started()[0]).toMatch(/\/shell( -l)?$/)
       expect(r.keys).toEqual([])
       expect(r.conversations).toEqual([])
     })
