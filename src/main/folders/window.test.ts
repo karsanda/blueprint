@@ -86,7 +86,7 @@ vi.mock('./runtime', () => ({
       : Promise.resolve({
           folder,
           dispose: vi.fn<() => void>(),
-          deps: { review: { refresh: () => Promise.resolve() }, relay: { owns: () => false } },
+          deps: { review: { refresh: () => Promise.resolve() }, starts: { owns: () => false } },
         }),
   ),
 }))
