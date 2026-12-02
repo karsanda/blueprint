@@ -1,9 +1,7 @@
 import type { DockviewApi, DockviewGroupPanel } from 'dockview-react'
 import type { TerminalKind } from '../../../shared/api'
 import { focusTab } from '../status/notify'
-import { useClaudeStatus } from '../status/store'
-import { findSession } from '../terminal/session'
-import { useTerminalStatus } from '../terminal/status'
+import { findLifecycle } from '../terminal/lifecycle'
 
 const TERMINAL_TAB = /^(claude|shell)-(\d+)$/
 const TITLE: Record<TerminalKind, string> = { claude: 'Claude', shell: 'Shell' }
@@ -67,7 +65,7 @@ export function openTab(api: DockviewApi, group: DockviewGroupPanel, kind: Termi
   focusTab(api, id)
 }
 
-/** Closes a Claude or shell tab: its pane, its terminal view, its program, and its status. */
+/** Closes a Claude or shell tab: its pane, then its lifecycle, which ends its view, program and state. */
 export function closeTab(api: DockviewApi, tabId: string): void {
   const kind = tabKind(tabId)
   // The last tab of each kind stays.
@@ -76,10 +74,7 @@ export function closeTab(api: DockviewApi, tabId: string): void {
   const panel = api.getPanel(tabId)
   const hadFocus = panel?.api.isActive === true
   if (panel) api.removePanel(panel)
-  findSession(tabId)?.dispose()
-  window.blueprint.stopTerminal(tabId)
-  if (kind === 'claude') useClaudeStatus.getState().set(tabId, undefined)
-  useTerminalStatus.getState().clear(tabId)
+  findLifecycle(tabId)?.close()
   // The terminal tab that takes its place gets the keyboard.
   const next = hadFocus ? api.activePanel : undefined
   if (next && tabKind(next.id)) focusTab(api, next.id)

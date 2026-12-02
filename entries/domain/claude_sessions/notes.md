@@ -15,6 +15,7 @@ Code-level detail for [Talk to Claude in a pane](../../usecase/blueprint/talk_to
 - Claude Code handles sign-in and its folder-trust question itself, inside the pane. The trust question defaults to "No, exit", which ends the session; Blueprint then offers Restart.
 - Restarting a tab replaces its terminal. Only a tab's current terminal reports output and its exit, so the replaced one never shows "exited".
 - One module per Folder, `TabStarts` in `src/main/terminal/starts.ts` ([#90](https://github.com/karsanda/blueprint/issues/90)), starts and stops its tabs' programs. It holds which start key each tab has now, and hands each hook to that tab's status and then its review. A key from a tab's older start, or from a closed tab, reaches neither. A tab that closes or starts again while its review session starts spawns nothing.
+- In the page, one `TabLifecycle` per tab, in `src/renderer/src/terminal/lifecycle.ts` ([#91](https://github.com/karsanda/blueprint/issues/91)), starts, restarts and closes its program. It keeps the conversation to resume until a start succeeds, holds the terminal's state and the Claude status, and says whether closing should ask first. Every tab's state is in one store, `useTabs`, which only the lifecycles write. `TerminalSession` is only the terminal's view.
 - `TERM=xterm-256color`, `COLORTERM=truecolor`.
 - Resume after reopening: see the section below.
 - No Agent SDK: it needs API-key billing. The CLI uses the Developer's own sign-in.
