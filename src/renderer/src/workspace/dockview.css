@@ -4,7 +4,7 @@
   --dv-group-view-background-color: var(--bp-sheet);
   --dv-tabs-and-actions-container-background-color: var(--bp-sheet);
   --dv-tabs-and-actions-container-font-size: var(--bp-size-tab);
-  --dv-tabs-and-actions-container-height: 32px;
+  --dv-tabs-and-actions-container-height: 30px;
   --dv-activegroup-visiblepanel-tab-background-color: var(--bp-sheet);
   --dv-activegroup-hiddenpanel-tab-background-color: var(--bp-sheet);
   --dv-inactivegroup-visiblepanel-tab-background-color: var(--bp-sheet);
