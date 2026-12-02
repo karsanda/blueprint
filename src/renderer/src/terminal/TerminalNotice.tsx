@@ -1,7 +1,7 @@
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import type { TerminalKind } from '../../../shared/api'
-import type { TerminalStatus } from './status'
+import type { TerminalStatus } from './lifecycle'
 
 /** What ended, in the Developer's words: an exit code, or the signal that stopped it. */
 function ending(status: TerminalStatus): string {

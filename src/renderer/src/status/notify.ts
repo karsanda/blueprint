@@ -1,6 +1,5 @@
 import type { DockviewApi } from 'dockview-react'
-import { findSession } from '../terminal/session'
-import { useClaudeStatus } from './store'
+import { findLifecycle, useTabs } from '../terminal/lifecycle'
 
 /** Brings a session forward: leaves another pane's zoom, shows its tab and puts the cursor in it. */
 export function focusTab(api: DockviewApi, tabId: string): void {
@@ -12,7 +11,7 @@ export function focusTab(api: DockviewApi, tabId: string): void {
   const location = panel.group.api.location
   if (location.type === 'popout') location.getWindow().focus()
   // The pane is hidden until dockview has laid out again, and a hidden terminal cannot take focus.
-  requestAnimationFrame(() => findSession(tabId)?.term.focus())
+  requestAnimationFrame(() => findLifecycle(tabId)?.focus())
 }
 
 /**
@@ -20,9 +19,9 @@ export function focusTab(api: DockviewApi, tabId: string): void {
  * session when the Developer clicks it. Returns the unsubscribe.
  */
 export function installNotifications(api: DockviewApi): () => void {
-  const unsubscribe = useClaudeStatus.subscribe((state, prev) => {
-    for (const [tabId, status] of Object.entries(state.tabs)) {
-      if (status === 'needs-you' && prev.tabs[tabId] !== 'needs-you') {
+  const unsubscribe = useTabs.subscribe((state, prev) => {
+    for (const [tabId, tab] of Object.entries(state.tabs)) {
+      if (tab.claude === 'needs-you' && prev.tabs[tabId]?.claude !== 'needs-you') {
         window.blueprint.notify(tabId, api.getPanel(tabId)?.title ?? tabId)
       }
     }

@@ -3,14 +3,12 @@ import { FitAddon } from '@xterm/addon-fit'
 import { LigaturesAddon } from '@xterm/addon-ligatures'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
-import type { SavedConversation, TerminalKind } from '../../../shared/api'
-import { asksBeforeHooks } from '../status/screen'
-import { useClaudeStatus } from '../status/store'
+import type { TerminalKind } from '../../../shared/api'
 import { useAppearance } from '../theme/appearance'
 import { XTERM_THEMES } from '../theme/xterm'
 import { TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT } from '../theme/sizes'
 import { terminalKeyAction } from './keys'
-import { useTerminalStatus } from './status'
+import type { TabLifecycle, TabView } from './lifecycle'
 
 const NAVIGATION_KEYS = new Set([
   'ArrowUp',
@@ -24,16 +22,16 @@ const NAVIGATION_KEYS = new Set([
 ])
 
 /**
- * One tab's terminal: the xterm.js view and its program in the main process. A session lives
- * outside React, so remounting a panel (or React StrictMode) never starts a second program.
+ * One tab's terminal view: xterm.js, fitted to its pane, drawn with WebGL while it shows. Its program's
+ * lifecycle is the tab's `TabLifecycle`, which the view tells about keys and screen output. A view lives
+ * outside React, so remounting a panel (or React StrictMode) keeps the same terminal.
  */
-export class TerminalSession {
+export class TerminalSession implements TabView {
   readonly tabId: string
   readonly kind: TerminalKind
   readonly term: Terminal
-  private readonly fit = new FitAddon()
+  private readonly fitAddon = new FitAddon()
   private opened = false
-  private started = false
   private disposed = false
   private observer: ResizeObserver | null = null
   private host: HTMLElement | null = null
@@ -43,14 +41,10 @@ export class TerminalSession {
   /** Set once WebGL2 turned out to be missing, so showing the tab again does not try it once more. */
   private noWebgl = false
   private visible = true
-  /** The saved conversation the first start asks to continue; restarts never do. */
-  private resume: SavedConversation | undefined
-  /** Whether the screen shows a question Claude Code asks before any hook can fire. */
-  private asking = false
   private screenTimer: ReturnType<typeof setTimeout> | undefined
 
-  constructor(tabId: string, kind: TerminalKind, resume?: SavedConversation) {
-    this.resume = resume
+  constructor(private readonly life: TabLifecycle) {
+    const { tabId, kind } = life
     this.tabId = tabId
     this.kind = kind
     this.term = new Terminal({
@@ -63,7 +57,7 @@ export class TerminalSession {
       // On macOS Option acts as Alt, so the shell's Alt bindings (fzf's Alt+C) work as on Ubuntu.
       macOptionIsMeta: window.blueprint.platform === 'darwin',
     })
-    this.term.loadAddon(this.fit)
+    this.term.loadAddon(this.fitAddon)
     this.term.attachCustomKeyEventHandler((e) => {
       const action = terminalKeyAction(e)
       if (action === 'copy') {
@@ -82,7 +76,7 @@ export class TerminalSession {
     if (kind === 'claude') {
       this.term.onKey(({ domEvent }) => {
         // These keys move through a prompt's options without answering it.
-        if (!NAVIGATION_KEYS.has(domEvent.key)) useClaudeStatus.getState().apply(tabId, { kind: 'typed' })
+        if (!NAVIGATION_KEYS.has(domEvent.key)) life.typed()
       })
       this.term.onWriteParsed(() => this.scheduleScreenCheck())
     }
@@ -90,10 +84,6 @@ export class TerminalSession {
     this.term.onResize(({ cols, rows }) => window.blueprint.resize(tabId, cols, rows))
     this.offs.push(
       window.blueprint.onData(tabId, (data) => this.term.write(data)),
-      window.blueprint.onExit(tabId, (exit) => {
-        useTerminalStatus.getState().set(tabId, { state: 'exited', exit })
-        if (kind === 'claude') useClaudeStatus.getState().set(tabId, undefined)
-      }),
       // A new colour theme recolours the terminal at once; its program draws nothing again.
       useAppearance.subscribe((a, before) => {
         if (a.theme !== before.theme) this.term.options.theme = XTERM_THEMES[a.theme]
@@ -101,7 +91,7 @@ export class TerminalSession {
     )
   }
 
-  /** Shows the terminal in `el`, and starts its program the first time. */
+  /** Shows the terminal in `el`; the lifecycle starts its program the first time. */
   attach(el: HTMLElement): void {
     this.host = el
     if (!this.opened) {
@@ -114,10 +104,7 @@ export class TerminalSession {
     this.observer?.disconnect()
     this.observer = new ResizeObserver(() => this.scheduleFit())
     this.observer.observe(el)
-    if (!this.started) {
-      this.started = true
-      void this.start()
-    }
+    this.life.attach(this)
   }
 
   detach(): void {
@@ -125,7 +112,7 @@ export class TerminalSession {
     this.observer = null
   }
 
-  /** Ends the view for good: the tab is closed. Stopping its program is main's part. */
+  /** Ends the view for good: the tab's lifecycle closes it. */
   dispose(): void {
     this.disposed = true
     cancelAnimationFrame(this.frame)
@@ -136,51 +123,31 @@ export class TerminalSession {
     sessions.delete(this.tabId)
   }
 
-  /** Starts the program again in the same tab, below the old output. */
-  async restart(): Promise<void> {
-    this.term.write('\r\n')
-    await this.start()
+  fit(): { cols: number; rows: number } {
+    this.fitToHost()
+    return this.size()
   }
 
-  private async start(): Promise<void> {
-    const status = useTerminalStatus.getState()
-    status.set(this.tabId, { state: 'starting' })
-    if (this.kind === 'claude') useClaudeStatus.getState().set(this.tabId, undefined)
-    this.fitToHost()
-    const { cols, rows } = this.term
-    // The conversation stays until a start succeeds, so Restart after a failed first start still resumes it.
-    const resume = this.resume
-    const result = await window.blueprint.startTerminal({
-      tabId: this.tabId,
-      kind: this.kind,
-      cols,
-      rows,
-      ...(resume ? { resume } : {}),
-    })
-    // The tab was closed while its program was starting.
-    if (this.disposed) return
-    if (!result.ok) {
-      status.set(this.tabId, { state: 'failed', failure: result.failure })
-      return
+  size(): { cols: number; rows: number } {
+    return { cols: this.term.cols, rows: this.term.rows }
+  }
+
+  newLine(): void {
+    this.term.write('\r\n')
+  }
+
+  /** The rows the screen shows, as text. */
+  screen(): string[] {
+    const buffer = this.term.buffer.active
+    const lines: string[] = []
+    for (let y = buffer.baseY; y < buffer.baseY + this.term.rows; y++) {
+      lines.push(buffer.getLine(y)?.translateToString(true) ?? '')
     }
-    this.resume = undefined
-    status.set(this.tabId, {
-      state: 'running',
-      ...(resume && result.resumed === false
-        ? { notice: result.heldElsewhere ? 'held-elsewhere' : 'conversation-lost' }
-        : {}),
-      ...(result.hooksBlocked ? { hooksBlocked: result.hooksBlocked } : {}),
-    })
-    if (this.kind === 'claude') {
-      useClaudeStatus.getState().set(this.tabId, 'idle')
-      // A question drawn while the start was still answering found no status to mark.
-      this.asking = false
-      this.checkScreen()
-    }
-    // The pane may have changed size while the program was starting.
-    if (this.term.cols !== cols || this.term.rows !== rows) {
-      window.blueprint.resize(this.tabId, this.term.cols, this.term.rows)
-    }
+    return lines
+  }
+
+  focus(): void {
+    this.term.focus()
   }
 
   /**
@@ -236,30 +203,13 @@ export class TerminalSession {
     }
   }
 
-  /** Looks at the screen once its output settles, at most every 100 ms. */
+  /** Has the lifecycle look at the screen once its output settles, at most every 100 ms. */
   private scheduleScreenCheck(): void {
     if (this.screenTimer !== undefined) return
     this.screenTimer = setTimeout(() => {
       this.screenTimer = undefined
-      this.checkScreen()
+      if (!this.disposed) this.life.checkScreen()
     }, 100)
-  }
-
-  /**
-   * Marks Needs you while Claude Code asks to trust the Folder or to sign in, and Idle once the question is
-   * gone: no hook tells either. A session that is not running yet is checked again when its start lands.
-   */
-  private checkScreen(): void {
-    if (this.disposed || useClaudeStatus.getState().tabs[this.tabId] === undefined) return
-    const buffer = this.term.buffer.active
-    const lines: string[] = []
-    for (let y = buffer.baseY; y < buffer.baseY + this.term.rows; y++) {
-      lines.push(buffer.getLine(y)?.translateToString(true) ?? '')
-    }
-    const asking = asksBeforeHooks(lines)
-    if (asking === this.asking) return
-    this.asking = asking
-    useClaudeStatus.getState().apply(this.tabId, { kind: asking ? 'asks' : 'stop' })
   }
 
   private dropWebgl(): void {
@@ -278,17 +228,18 @@ export class TerminalSession {
    */
   private fitToHost(): void {
     if (!this.host || this.host.clientWidth === 0 || this.host.clientHeight === 0) return
-    this.fit.fit()
+    this.fitAddon.fit()
   }
 }
 
 const sessions = new Map<string, TerminalSession>()
 
-export function getSession(tabId: string, kind: TerminalKind, resume?: SavedConversation): TerminalSession {
-  let session = sessions.get(tabId)
+/** The view of the tab whose lifecycle this is, made the first time. */
+export function getSession(life: TabLifecycle): TerminalSession {
+  let session = sessions.get(life.tabId)
   if (!session) {
-    session = new TerminalSession(tabId, kind, resume)
-    sessions.set(tabId, session)
+    session = new TerminalSession(life)
+    sessions.set(life.tabId, session)
   }
   return session
 }

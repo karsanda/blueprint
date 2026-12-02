@@ -1,12 +1,12 @@
 import type { DockviewApi } from 'dockview-react'
 import { create } from 'zustand'
 import { folderLabel } from '../../../shared/folders'
-import type { Reason } from './CloseDialog'
+import { type BusyReason, findLifecycle } from '../terminal/lifecycle'
 
 /** A Claude or shell tab that works, by its title, and why closing its Folder asks first. */
 export interface Busy {
   name: string
-  reason: Reason
+  reason: BusyReason
 }
 
 /** One line per busy tab, for the Folder's close question. */
@@ -30,12 +30,11 @@ export function installFolderClosing(api: DockviewApi): () => void {
   return window.blueprint.onCloseFolderRequest(() => {
     const ask = ++asking
     void (async () => {
-      // Loaded here so the pure `folderCloseLines` stays testable without these modules' page-only imports.
-      const [{ busyReason }, { tabKind }] = await Promise.all([import('./CloseDialog'), import('./sessions')])
       const busy: Busy[] = []
       for (const panel of api.panels) {
-        if (!tabKind(panel.id)) continue
-        const reason = await busyReason(panel.id).catch(() => null)
+        const life = findLifecycle(panel.id)
+        if (!life) continue
+        const reason = await life.busy().catch(() => null)
         if (reason) busy.push({ name: panel.title ?? panel.id, reason })
       }
       // A newer request answers instead.

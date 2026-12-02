@@ -1,8 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
-// sessions.ts reaches the terminal view, which needs a browser; nextTab and tabKind do not.
-vi.mock('../status/notify', () => ({ focusTab: () => undefined }))
-vi.mock('../terminal/session', () => ({ findSession: () => undefined }))
-
+import { describe, expect, it } from 'vitest'
 import { nextTab, tabKind } from './sessions'
 
 describe('nextTab', () => {

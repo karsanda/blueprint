@@ -9,46 +9,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useClaudeStatus } from '../status/store'
-import { useTerminalStatus } from '../terminal/status'
+import { type BusyReason, findLifecycle } from '../terminal/lifecycle'
 import { closeTab, tabKind } from './sessions'
-
-/** What the dialog asks about: a Claude session that works or waits, or a shell that runs a program. */
-export type Reason = { kind: 'working' } | { kind: 'waiting' } | { kind: 'program'; program: string }
 
 interface Request {
   api: DockviewApi
   tabId: string
   name: string
-  reason: Reason
+  reason: BusyReason
   /** The body of the window that holds the tab, so a pop-out asks in its own window. */
   container: HTMLElement
 }
 
 const useRequest = create<{ request: Request | null }>(() => ({ request: null }))
 
-function ask(api: DockviewApi, tabId: string, reason: Reason): void {
+function ask(api: DockviewApi, tabId: string, reason: BusyReason): void {
   const panel = api.getPanel(tabId)
   const name = panel?.title ?? tabId
   const container = panel?.group.element.ownerDocument.body ?? document.body
   useRequest.setState({ request: { api, tabId, name, reason, container } })
-}
-
-/** Why closing a tab asks first, or null when it closes at once; `requestClose` uses it too. */
-export async function busyReason(tabId: string): Promise<Reason | null> {
-  const kind = tabKind(tabId)
-  if (kind === 'claude') {
-    const status = useClaudeStatus.getState().tabs[tabId]
-    if (status === 'working') return { kind: 'working' }
-    return status === 'needs-you' ? { kind: 'waiting' } : null
-  }
-  if (kind === 'shell') {
-    const state = useTerminalStatus.getState().tabs[tabId]?.state
-    if (state === 'exited' || state === 'failed') return null
-    const program = await window.blueprint.foregroundProgram(tabId).catch(() => null)
-    return program ? { kind: 'program', program } : null
-  }
-  return null
 }
 
 /**
@@ -58,13 +37,13 @@ export async function busyReason(tabId: string): Promise<Reason | null> {
  */
 export function requestClose(api: DockviewApi, tabId: string): void {
   if (!tabKind(tabId)) return
-  void busyReason(tabId).then((reason) => {
+  void (findLifecycle(tabId)?.busy() ?? Promise.resolve(null)).then((reason) => {
     if (reason) ask(api, tabId, reason)
     else closeTab(api, tabId)
   })
 }
 
-function description(reason: Reason): string {
+function description(reason: BusyReason): string {
   if (reason.kind === 'program') return `It is still running ${reason.program}.`
   return reason.kind === 'waiting' ? 'It is waiting for your answer.' : 'It is still working.'
 }

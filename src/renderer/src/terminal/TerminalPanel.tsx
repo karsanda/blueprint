@@ -2,9 +2,8 @@ import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import type { SavedConversation, TerminalKind } from '../../../shared/api'
 import { STATUS_LABEL } from '../status/labels'
-import { useClaudeStatus } from '../status/store'
+import { lifecycleOf, useTabs } from './lifecycle'
 import { findSession, getSession, type TerminalSession } from './session'
-import { useTerminalStatus } from './status'
 import { TerminalNotice } from './TerminalNotice'
 
 export interface TerminalParams {
@@ -15,10 +14,11 @@ export interface TerminalParams {
 
 export function TerminalPanel({ api, params }: IDockviewPanelProps<TerminalParams>) {
   const host = useRef<HTMLDivElement>(null)
-  const status = useTerminalStatus((s) => s.tabs[api.id])
-  const claude = useClaudeStatus((s) => s.tabs[api.id])
-  // The first render creates the session with its conversation, before it attaches.
-  const session = getSession(api.id, params.kind, params.conversation)
+  const status = useTabs((s) => s.tabs[api.id]?.terminal)
+  const claude = useTabs((s) => s.tabs[api.id]?.claude)
+  // The first render creates the tab's lifecycle with its conversation, and its view, before it attaches.
+  const life = lifecycleOf(api.id, params.kind, params.conversation)
+  const session = getSession(life)
   const cols = useCols(session)
   useEffect(() => {
     // A tab that opens hidden takes no WebGL context until it shows.
@@ -86,11 +86,8 @@ export function TerminalPanel({ api, params }: IDockviewPanelProps<TerminalParam
         <TerminalNotice
           kind={params.kind}
           status={status}
-          onRestart={() => void session.restart()}
-          onDismiss={(which) => {
-            const now = useTerminalStatus.getState().tabs[api.id]
-            if (now) useTerminalStatus.getState().set(api.id, { ...now, [which]: undefined })
-          }}
+          onRestart={() => void life.restart()}
+          onDismiss={(which) => life.dismiss(which)}
         />
       )}
     </div>
