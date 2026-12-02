@@ -2,7 +2,8 @@ import type { DockviewApi, DockviewGroupPanel } from 'dockview-react'
 import { focusTab } from '../status/notify'
 import { type Direction, folderKeyAction, type WorkspaceAction, workspaceKeyAction } from '../terminal/keys'
 import { findSession } from '../terminal/session'
-import { openTab, tabKind } from './sessions'
+import { tabKind } from '../terminal/tab'
+import { openTab } from './sessions'
 
 /**
  * The nearest docked pane in a direction from `group`, as dockview's `adjacentGroupInDirection` finds it

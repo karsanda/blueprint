@@ -1,6 +1,6 @@
 import type { DockviewApi, SerializedDockview } from 'dockview-react'
 import { mergeReview } from './mergeReview'
-import { isClaudeTab, tabKind } from './sessions'
+import { isClaudeTab, isTerminalPanel, tabKind } from '../terminal/tab'
 
 const SAVE_DELAY_MS = 500
 
@@ -8,24 +8,16 @@ function isSerialized(value: unknown): value is SerializedDockview {
   return typeof value === 'object' && value !== null && 'grid' in value && 'panels' in value
 }
 
-/** What the Changes panel must be: a saved layout whose panel of that id is something else is foreign. */
-const EXPECTED: Record<string, { component: string; kind?: string }> = {
-  changes: { component: 'changes' },
-}
-
-/** What a panel must be: the Changes panel, or a terminal of the kind its id names (`claude-<n>`, `shell-<n>`). */
-function wanted(id: string): { component: string; kind?: string } | undefined {
-  const kind = tabKind(id)
-  return kind ? { component: 'terminal', kind } : EXPECTED[id]
-}
-
+/**
+ * Whether a restored panel is one Blueprint makes: the Changes panel, or the terminal its id names
+ * (`claude-<n>`, `shell-<n>`).
+ */
 function isExpected(api: DockviewApi, id: string): boolean {
-  const want = wanted(id)
   const panel = api.getPanel(id)
-  if (!want || !panel) return false
-  const view = panel.api.component
-  const params = panel.params as { kind?: unknown } | undefined
-  return view === want.component && (want.kind === undefined || params?.kind === want.kind)
+  if (!panel) return false
+  const component = panel.api.component
+  if (tabKind(id)) return isTerminalPanel({ id, component, params: panel.params })
+  return id === 'changes' && component === 'changes'
 }
 
 /**
