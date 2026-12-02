@@ -18,7 +18,7 @@ function claudeEnv(log: string): { BLUEPRINT_LOGIN_MARK?: string; PATH?: string 
   return parsed.env ?? {}
 }
 
-test("Claude Code gets the login shell's environment when Blueprint starts from the desktop", async () => {
+test("given Blueprint starts from the desktop, when a Claude session starts, then Claude Code gets the login shell's environment", async () => {
   const home = homeWithProfile()
   const { app, page, log } = await launch({ home, shell: '/bin/sh', env: { TERM: undefined } })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')

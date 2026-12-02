@@ -108,7 +108,7 @@ status: draft
 
 - Given one Claude tab and no close action, when the Developer starts a second, then both tabs can close.
 - Given Claude 2 closed, when the Developer starts another session, then it opens as Claude 3.
-- Given a session needs the Developer, when the Developer closes it, then its notification and the title's Needs you go.
+- Given a session needs the Developer, when the Developer closes it, then its Needs you leaves the window title.
 - Given the Changes pane follows a session, when the Developer closes that session, then the pane follows another.
 - Given a closed session made Changes, when the Developer chooses This session, then they keep its name.
 - Given two tabs in a pane, when the Developer closes one, then the keyboard goes to the tab that takes its place.

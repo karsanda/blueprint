@@ -23,7 +23,7 @@ async function focusTerminal(page: Page, tabId: string): Promise<void> {
   await expect(textarea(page, tabId)).toBeFocused()
 }
 
-test('Ctrl+Shift+H, J, K and L move the keyboard between panes', async () => {
+test('given two panes, when the Developer presses the key for the right, then the right pane takes the keyboard', async () => {
   const { app, page } = await launch()
   await ready(page)
   await focusTerminal(page, 'claude-1')

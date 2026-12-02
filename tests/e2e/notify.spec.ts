@@ -6,7 +6,7 @@ function groupWith(page: Page, title: string): Locator {
   return page.locator('.dv-groupview', { has: page.locator('.dv-tab', { hasText: title }) })
 }
 
-test('a desktop notification appears when a session needs the Developer and the window is not in front', async () => {
+test('given the window is not in front, when a session needs the Developer, then a desktop notification appears', async () => {
   const { app, page, folder, log } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await stubDesktop(app, { focused: false })
@@ -51,7 +51,7 @@ test('the marks still show when the Operating system cannot notify', async () =>
   await app.close()
 })
 
-test('clicking the notification brings the window forward with that session focused', async () => {
+test('given a notification, when the Developer clicks it, then the window comes forward with that session focused', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await stubDesktop(app, { focused: false })

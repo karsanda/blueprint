@@ -79,7 +79,7 @@ The shell is the Developer's own, with their usual prompt, aliases and programs.
 
 - Given one shell is open, when the Developer opens another, then it opens in a new tab.
 - Given a shell that runs a program, when the Developer closes its tab, then System asks to confirm.
-- Given a shell at its prompt or one that exited, when the Developer closes its tab, then it closes without a question.
+- Given a shell at its prompt, when the Developer closes its tab, then it closes without a question.
 - Given one shell and no close action, when the Developer opens a second, then both tabs can close.
 - Given Shell 2 closed, when the Developer opens another shell, then it opens as Shell 3.
 - Given a renamed shell, when the Developer reopens the Folder, then the shell keeps its name.

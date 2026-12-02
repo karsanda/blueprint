@@ -49,7 +49,7 @@ status: draft
 | 1. Tabs, splits and resizing | Basic Flow steps 1 to 5, A1 | 4 of 4 | 6 |
 | 2. Remember the layout | Basic Flow steps 6 and 7, A5 | 4 of 4 | 5 |
 | 3. Keys and floating | A2, A3 | 2 of 2 | 6 |
-| 4. Work in a pop-out window | A4 | 2 of 2 | 4 |
+| 4. Work in a pop-out window | A4 | 2 of 2 | 5 |
 
 ### Slice 1: Tabs, splits and resizing
 
@@ -106,7 +106,7 @@ status: draft
 - Given a popped-out pane, when the Developer closes its window, then the pane returns to the layout.
 - Given a popped-out pane, when the Developer picks Dock from its pane menu, then the pane returns to the layout.
 - Given a floating pane whose neighbour closed, when the Developer docks it, then it docks at the right edge.
-- Given a floating pane and a pop-out window, when the Developer reopens the Folder, then both come back.
+- Given a floating pane, when the Developer reopens the Folder, then it floats again.
 
 ### Slice 4: Work in a pop-out window
 
@@ -123,6 +123,7 @@ status: draft
 - Given a busy shell in a pop-out window, when the Developer closes its tab, then the close question shows in that window.
 - Given a tab in a pop-out window, when the Developer renames it, then the tab shows the new name.
 - Given a popped-out pane, when the Developer moves the keyboard by direction, then it skips the place the pane left.
+- Given a pop-out window, when the Developer reopens the Folder, then the window comes back.
 
 ---
 

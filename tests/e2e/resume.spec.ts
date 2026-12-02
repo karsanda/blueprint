@@ -57,7 +57,7 @@ async function secondWindow(first: Launched): Promise<Launched> {
   return launch({ folder: first.folder, home: first.home, ownInstance: true })
 }
 
-test('a Claude session continues its conversation when the Developer reopens the Folder', async () => {
+test('given a Folder had a Claude session, when the Developer reopens Blueprint on it, then the same conversation continues', async () => {
   const first = await launch()
   await prompt(first.page, first.log, 'claude-1', 'claude')
   const id = sessionOf(first.log, 'claude')
@@ -137,7 +137,7 @@ test('each session resumes its own conversation', async () => {
   }
 })
 
-test('a restarted session starts a new conversation after reopening', async () => {
+test('given a restarted session, when the Developer reopens the Folder, then the restarted conversation continues', async () => {
   const first = await launch()
   await prompt(first.page, first.log, 'claude-1', 'claude')
   await typeInto(first.page, 'claude-1', '~')
@@ -170,7 +170,7 @@ test('after /clear the newer conversation is the one resumed', async () => {
   }
 })
 
-test('a conversation cleared with no prompt since starts anew after reopening', async () => {
+test('given the Developer cleared a conversation and sent no prompt since, when they reopen Blueprint on the Folder, then a new conversation starts', async () => {
   const first = await launch()
   await prompt(first.page, first.log, 'claude-1', 'claude')
   await typeInto(first.page, 'claude-1', 'c')
@@ -213,7 +213,7 @@ test('a session that failed to start resumes its conversation on Restart', async
 
 const ELSEWHERE = 'This Folder is open in another Blueprint window, so a new conversation started.'
 
-test('a second window on an open Folder starts a new conversation and says why', async () => {
+test('given a Folder open in one window, when the Developer opens it in another, then that window starts new conversations and says why', async () => {
   const first = await launch()
   await prompt(first.page, first.log, 'claude-1', 'claude')
   // The first window saves the conversation with its layout.
@@ -248,7 +248,7 @@ test('a second window on an open Folder leaves its layout file alone', async () 
   await first.app.close()
 })
 
-test('the Folder resumes again once the window that held it closes', async () => {
+test('given another Blueprint held the Folder and closed it, when the Developer opens the Folder, then the conversation continues', async () => {
   const first = await launch()
   await prompt(first.page, first.log, 'claude-1', 'claude')
   const id = sessionOf(first.log, 'claude')

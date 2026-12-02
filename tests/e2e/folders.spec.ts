@@ -116,7 +116,7 @@ test('given two open Folders, when a Claude session in the hidden one starts wor
   await run.app.close()
 })
 
-test('a Folder whose Claude session ended shows no light in the sidebar', async () => {
+test("given a hidden Folder's Claude session ended, when the Developer looks at the sidebar, then that Folder has no mark", async () => {
   const { run, b } = await hiddenFirst()
   await expect(light(run.shell, run.folder)).toHaveAttribute('data-status', 'idle')
   await run.page.evaluate(() => window.blueprint.write('claude-1', '~'))
@@ -388,7 +388,7 @@ test('quitting with two Folders saves both layouts and leaves no terminal', asyn
   await expect.poll(() => pids.some(alive), { timeout: 3000 }).toBe(false)
 })
 
-test('closing the window with two Folders saves both layouts, pop-outs included, ends every terminal and quits', async () => {
+test('given two open Folders, when the Developer closes the window, then Blueprint quits and saves both layouts', async () => {
   const run = await launch()
   const pageA = run.page
   await ready(pageA)

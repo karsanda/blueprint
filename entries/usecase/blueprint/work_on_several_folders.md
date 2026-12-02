@@ -130,7 +130,7 @@ The sidebar sits at the window's left edge. It lists the open Folders, each with
 - Given a recent Folder was deleted, when the sidebar lists the recent Folders, then that Folder is not there.
 - Given Blueprint runs, when the Developer opens a Folder from the command line, then the running window shows it and no second Blueprint starts.
 - Given two open Folders, when the Developer quits and starts Blueprint again, then both open and the last one shown shows.
-- Given two open Folders, when the Developer closes the window, then both open when Blueprint starts again.
+- Given two open Folders, when the Developer closes the window, then Blueprint quits and saves both layouts.
 - Given a recent Folder, when the Developer takes it out of the list, then the list no longer shows it.
 
 ---

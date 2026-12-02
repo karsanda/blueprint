@@ -25,7 +25,7 @@ The format and both guides are adapted from the team's `vidio-usecase` repositor
 .
 ├── AGENTS.md                 this guide (CLAUDE.md imports it)
 ├── .agents/skills/           task guides as Agent Skills
-├── scripts/                  check_links_integrity.sh (`task check`)
+├── scripts/                  check_links_integrity.sh and check_test_cases.sh (`task check`)
 ├── doc/
 │   ├── guides.md             use case concepts
 │   ├── template.md           entry template
@@ -45,7 +45,7 @@ The format and both guides are adapted from the team's `vidio-usecase` repositor
 
 ## Code
 
-- A slice's test cases become Playwright tests in `tests/e2e/`, each named after its Given / when / then line, run against the built app. Fake `claude` and shell programs in `tests/e2e/fixtures/` record what they receive. Tests read terminals through the e2e probe (`src/shared/probe.ts`), because WebGL draws them on a canvas.
+- A slice's test cases become Playwright tests in `tests/e2e/`, each named after its Given / when / then line, run against the built app. The title is the line with a lowercase "given" and no full stop; `task check` reports a built slice's test case without its test. A test that checks no test case, such as hardening or a regression, keeps a plain descriptive name. Fake `claude` and shell programs in `tests/e2e/fixtures/` record what they receive. Tests read terminals through the e2e probe (`src/shared/probe.ts`), because WebGL draws them on a canvas.
 - Pure logic gets Vitest tests beside the source, as `*.test.ts`.
 - A new call between a page and main is a method on `BlueprintApi` (`src/shared/api.ts`), its entry in `src/shared/channels.ts`, and its handler in `registerIpc` (`src/main/ipc.ts`). Preload builds `window.blueprint` from the table.
 - `pnpm dev -- <folder>` opens Blueprint on a Folder: the `--` hands the path to Electron.
@@ -59,6 +59,6 @@ The format and both guides are adapted from the team's `vidio-usecase` repositor
 
 ## Before you finish
 
-1. Run `task check` (or `sh scripts/check_links_integrity.sh`). It must print only `check-done`.
+1. Run `task check` (or `sh scripts/check_test_cases.sh && sh scripts/check_links_integrity.sh`). It must print only `check-done`.
 2. After code changes, `pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm e2e` passes.
 3. List every file you changed in your report.

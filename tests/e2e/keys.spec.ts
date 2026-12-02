@@ -11,7 +11,7 @@ async function keepingClipboard(app: ElectronApplication, body: () => Promise<vo
   }
 }
 
-test('pasting sends the text to the shell', async () => {
+test('given a shell, when the Developer pastes text, then the shell receives that text', async () => {
   const { app, page, log } = await launch()
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
   await keepingClipboard(app, async () => {
@@ -23,7 +23,7 @@ test('pasting sends the text to the shell', async () => {
   await app.close()
 })
 
-test('Ctrl+Shift+C copies the selection', async () => {
+test('given selected text in a shell, when the Developer presses the usual copy key, then the text is on the clipboard', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
   await keepingClipboard(app, async () => {
@@ -37,7 +37,7 @@ test('Ctrl+Shift+C copies the selection', async () => {
   await app.close()
 })
 
-test('Ctrl+W and Ctrl+R reach the program', async () => {
+test('given a program in a shell, when the Developer presses a key Blueprint does not use, then the program receives it', async () => {
   const { app, page, log } = await launch()
   // Ubuntu has no app menu; the macOS one has no Close Window or Reload, so Ctrl+W and Ctrl+R stay free there too.
   if (process.platform !== 'darwin') {

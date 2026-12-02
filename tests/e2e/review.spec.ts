@@ -42,7 +42,7 @@ test("a file Claude's shell command makes is Claude's", async () => {
   await expect.poll(async () => paths(await lastReview(page))).toEqual([['bash-made.txt', true]])
 })
 
-test("a file Claude makes through another program's tool is Claude's", async () => {
+test("given Claude Code changes a file through another program's tool, when the Developer views the list, then it shows as Claude's", async () => {
   const { page } = await launch({ folder: gitFolder() })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await watchReview(page)
@@ -102,7 +102,7 @@ async function readyClaude(page: Page): Promise<void> {
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
 }
 
-test('the default layout puts Claude over the shell on the left, and Changes on the right at full height', async () => {
+test('given a Folder opened for the first time, when it shows, then Claude sits over the shell on the left and Changes on the right', async () => {
   const { page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   const group = (title: string) =>
@@ -123,7 +123,7 @@ test('the default layout puts Claude over the shell on the left, and Changes on 
   await expect(page.locator('[data-tab="changes"]')).toHaveAttribute('data-arrangement', 'above')
 })
 
-test('the list shows exactly the two files Claude edits after the prompt', async () => {
+test('given the Developer sent a prompt, when Claude edits two files, then the list shows exactly those two files', async () => {
   const { page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pww')
@@ -132,7 +132,7 @@ test('the list shows exactly the two files Claude edits after the prompt', async
     await expect(row.getByRole('img', { name: 'Claude' })).toBeVisible()
 })
 
-test("only Claude's file is listed when the Developer edited another file before the prompt", async () => {
+test("given the Developer edited a file before the prompt, when Claude edits another file, then only Claude's file is listed", async () => {
   const folder = gitFolder()
   const { page } = await launch({ folder })
   await readyClaude(page)
@@ -141,7 +141,7 @@ test("only Claude's file is listed when the Developer edited another file before
   await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt'])
 })
 
-test('a file a formatter changes mid-turn shows as changed outside Claude', async () => {
+test('given a formatter changes a file mid-turn, when the Developer views the list, then it shows as changed outside Claude', async () => {
   const folder = gitFolder()
   const { page } = await launch({ folder })
   await readyClaude(page)
@@ -157,7 +157,7 @@ test('a file a formatter changes mid-turn shows as changed outside Claude', asyn
   )
 })
 
-test('the review explains that it needs Git when the Folder is not under Git', async () => {
+test('given the Folder is not under Git, when the Developer opens the review, then System explains that review needs Git', async () => {
   const { page } = await launch()
   await expect(page.locator('[data-tab="changes"]')).toContainText(
     'Review needs Git. This Folder is not a Git repository.',
@@ -172,7 +172,7 @@ test('This turn says there is no prompt yet before the first prompt', async () =
   )
 })
 
-test('This session lists the Changes from both turns of a session', async () => {
+test('given two prompts in one session, when the Developer chooses This session, then Changes from both turns are listed', async () => {
   const { page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pwsp')
@@ -184,7 +184,7 @@ test('This session lists the Changes from both turns of a session', async () => 
   await expect(session).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('This session survives /clear', async () => {
+test("given a session's Changes, when the Developer clears the conversation, then This session still lists them", async () => {
   const { page, log } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pwsc')
@@ -236,7 +236,7 @@ const diffRows = (page: Page, kind: 'add' | 'del') =>
   page.locator(`[data-tab="changes"] [data-part="difference"] .bp-diff-row[data-kind="${kind}"]`)
 const pick = (page: Page, path: string) => page.locator(`[data-tab="changes"] [data-path="${path}"]`).click()
 
-test('picking a listed file shows its added and removed lines', async () => {
+test('given a listed file, when the Developer picks it, then the difference shows its added and removed lines', async () => {
   const { page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pe')
@@ -303,7 +303,7 @@ test('a new file and a deleted file show whole, and a binary file says so', asyn
   await expect(page.locator('[data-tab="changes"] [data-part="difference"]')).toContainText('Binary file.')
 })
 
-test('This session keeps its Changes across a reopen', async () => {
+test("given a session's Changes, when the Developer reopens the Folder, then This session still lists them as Claude's", async () => {
   // Two launches, and on macOS CI the first app's process sometimes takes 15 s or more to end after it quits (#74).
   test.setTimeout(60_000)
   const folder = gitFolder()
@@ -326,7 +326,7 @@ test('This session keeps its Changes across a reopen', async () => {
   }
 })
 
-test("with Git reading the Folder slowly, Changes says Claude's first changes may be missing", async () => {
+test("given Git reads the Folder slowly, when the Developer sends a prompt, then Changes says Claude's first changes may be missing", async () => {
   test.setTimeout(60_000)
   // A git whose next add after the flag file appears ends 9 seconds after it read the Folder, past the 8-second
   // hold. Only one: a poll's snapshot may take it, and the turn base then waits behind it, which is late too.

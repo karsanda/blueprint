@@ -46,7 +46,7 @@ async function expectAbove(page: Page): Promise<void> {
   expect(list.y + list.height).toBeLessThanOrEqual(diff.y + 1)
 }
 
-test('picking a listed file shows its difference while the list stays in view', async () => {
+test('given a listed file, when the Developer picks it, then its difference shows and the list stays in view', async () => {
   const { app, page } = await pickedNotes()
   await expect(row(page, 'notes.txt')).toBeVisible()
   await expect(changesGroup(page).locator('.dv-tab.dv-active-tab')).toHaveText('Changes')
@@ -54,7 +54,7 @@ test('picking a listed file shows its difference while the list stays in view', 
   await app.close()
 })
 
-test('narrowing a wide Changes pane moves the list above the difference', async () => {
+test('given a wide pane, when the Developer narrows it, then the list moves above the difference', async () => {
   const { app, page } = await pickedNotes()
   await changesGroup(page).getByRole('button', { name: 'Zoom pane' }).click()
   await expect(pane(page)).toHaveAttribute('data-arrangement', 'beside')
@@ -69,7 +69,7 @@ test('narrowing a wide Changes pane moves the list above the difference', async 
   await app.close()
 })
 
-test('dragging the line between the list and the difference resizes both', async () => {
+test('given the list and the difference, when the Developer drags the line between them, then both resize', async () => {
   const { app, page } = await pickedNotes()
   const [list, diff] = [await box(page, 'list'), await box(page, 'difference')]
   await dragLine(page, 0, 80)
@@ -79,7 +79,7 @@ test('dragging the line between the list and the difference resizes both', async
   await app.close()
 })
 
-test('the narrow sizes return after the pane widens and narrows again', async () => {
+test('given the Developer resized them while narrow, when the pane widens and narrows again, then the narrow sizes return', async () => {
   const { app, page } = await pickedNotes()
   const before = (await box(page, 'list')).height
   await dragLine(page, 0, 80)
@@ -97,7 +97,7 @@ test('the narrow sizes return after the pane widens and narrows again', async ()
   await app.close()
 })
 
-test('the list and the difference keep their sizes after reopening', async () => {
+test('given resized list and difference, when the Developer reopens the Folder, then both keep their sizes', async () => {
   const first = await pickedNotes()
   const before = (await box(first.page, 'list')).height
   await dragLine(first.page, 0, 80)

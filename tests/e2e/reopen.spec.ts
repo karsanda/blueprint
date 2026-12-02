@@ -95,7 +95,7 @@ test('given a recent Folder was deleted, when the sidebar lists the recent Folde
   }
 })
 
-test('the Developer takes a Folder out of the recent Folders', async () => {
+test('given a recent Folder, when the Developer takes it out of the list, then the list no longer shows it', async () => {
   const run = await launch()
   await ready(run.page)
   const b = newFolder()

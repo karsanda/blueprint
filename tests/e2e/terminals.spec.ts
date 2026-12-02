@@ -7,7 +7,7 @@ function lastLine(text: string): string {
   return text.trim().split('\n').at(-1) ?? ''
 }
 
-test('a Claude session starts in the opened Folder', async () => {
+test('given Claude Code is signed in, when the Developer opens a Folder, then a Claude session starts there', async () => {
   const { app, page, log, folder } = await launch()
   await expect.poll(() => readLog(log, 'claude.start')).not.toBe('')
   const start = JSON.parse(lastLine(readLog(log, 'claude.start')))
@@ -18,7 +18,7 @@ test('a Claude session starts in the opened Folder', async () => {
   await app.close()
 })
 
-test('Claude Code receives exactly the typed prompt', async () => {
+test('given a running session, when the Developer types a prompt, then Claude Code receives exactly that text', async () => {
   const { app, page, log } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await typeInto(page, 'claude-1', 'Fix the login bug => please')
@@ -26,7 +26,7 @@ test('Claude Code receives exactly the typed prompt', async () => {
   await app.close()
 })
 
-test('a shell starts in the Folder', async () => {
+test('given a Folder is open, when the Developer opens a shell, then it starts in that Folder', async () => {
   const { app, page, log, folder } = await launch()
   await expect.poll(() => readLog(log, 'fake-shell.start')).not.toBe('')
   expect(JSON.parse(lastLine(readLog(log, 'fake-shell.start'))).cwd).toBe(folder)
@@ -34,7 +34,7 @@ test('a shell starts in the Folder', async () => {
   await app.close()
 })
 
-test('a full-screen program fills the tab and responds to keys', async () => {
+test('given a shell, when the Developer runs a full-screen program, then it fills the tab and responds to keys', async () => {
   const { app, page, log } = await launch()
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
   await typeInto(page, 'shell-1', 'f')

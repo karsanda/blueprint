@@ -5,7 +5,7 @@ import { layoutFile } from '../../src/main/layout/store'
 import { dropTab, folderPage, launch, probeText } from './launch'
 
 // 800 × 600 at (100, 80) fits every test screen, the macOS runner's 1024 × 768 included.
-test('the window comes back at the same size and place', async () => {
+test('given a moved and resized window, when the Developer starts Blueprint again, then the window has the same size and place', async () => {
   const first = await launch()
   await first.app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0]?.setBounds({ x: 100, y: 80, width: 800, height: 600 }),
@@ -98,7 +98,7 @@ async function expectDefault(page: Page): Promise<void> {
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
 }
 
-test('the layout is the same when the Developer reopens the Folder', async () => {
+test('given a changed layout, when the Developer reopens the Folder, then the layout is the same', async () => {
   const first = await launch()
   await expect.poll(() => probeText(first.page, 'shell-1')).toContain('fake-shell ready')
   const claude = groupWith(first.page, 'Claude')
@@ -161,7 +161,7 @@ test('a Folder opened for the first time gets the default layout', async () => {
   }
 })
 
-test('a broken saved layout gives the default layout', async () => {
+test('given a broken saved layout, when the Developer opens the Folder, then it shows the default layout', async () => {
   const { folder, home, file } = await layoutFileOf()
   for (const content of ['{', claudeAndShell(['nope'])]) {
     writeLayoutFile(file, folder, content)
@@ -174,7 +174,7 @@ test('a broken saved layout gives the default layout', async () => {
   }
 })
 
-test('a layout saved without the Changes pane gets it back', async () => {
+test('given a layout saved without the Changes pane, when the Developer opens the Folder, then the Changes pane is back', async () => {
   const { folder, home, file } = await layoutFileOf()
   writeLayoutFile(file, folder, claudeAndShell())
   const run = await launch({ folder, home })
@@ -232,7 +232,7 @@ function twoReviewPanes(): object {
   }
 }
 
-test('a layout saved with Changes and Difference apart opens as one Changes pane', async () => {
+test('given a layout saved with Changes and Difference apart, when the Developer reopens the Folder, then one pane holds both', async () => {
   const { folder, home, file } = await layoutFileOf()
   writeLayoutFile(file, folder, twoReviewPanes())
   const run = await launch({ folder, home })
@@ -317,7 +317,7 @@ test('a layout change made just before closing is saved', async () => {
   }
 })
 
-test('a Folder closed while zoomed reopens unzoomed', async () => {
+test('given a zoomed pane, when the Developer closes and reopens the Folder, then nothing is zoomed', async () => {
   const first = await launch()
   await expect(first.page.locator('.dv-groupview')).toHaveCount(3)
   const cb = (await groupWith(first.page, 'Claude').boundingBox())!
