@@ -152,9 +152,9 @@ export class FolderWindow implements IpcRoutes {
     return sender === this.win.webContents
   }
 
-  /** The runtime whose status relay made `startKey`, which a hook names. */
+  /** The runtime whose tab's start made `startKey`, which a hook names. */
   runtimeFor(startKey: string): FolderRuntime | undefined {
-    return this.hosts.entries.find((h) => h.runtime.deps.relay.owns(startKey))?.runtime
+    return this.hosts.entries.find((h) => h.runtime.deps.starts.owns(startKey))?.runtime
   }
 
   /**

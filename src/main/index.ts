@@ -153,12 +153,8 @@ void app.whenReady().then(async () => {
   try {
     reviewDir = createReviewDir(userData)
     const l = (listener = await startHookListener((startKey, e) => {
-      // A hook goes to the Folder whose relay made its start key.
-      const owner = folders?.runtimeFor(startKey)
-      if (!owner) return undefined
-      // The status goes out first: the review may hold the reply while it takes a snapshot.
-      owner.deps.relay.hook(startKey, e)
-      return owner.deps.review.hook(startKey, e)
+      // A hook goes to the Folder whose tab's start made its key.
+      return folders?.runtimeFor(startKey)?.deps.starts.hook(startKey, e)
     }))
     const hd = (hookDir = createHookDir())
     // The window's place belongs to the window; a Blueprint that never saved one takes the Folder's old place.

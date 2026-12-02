@@ -7,8 +7,8 @@ import { folderKey } from '../layout/store'
 import { NeedsYouNotifier } from '../notify'
 import { keptReviewDir } from '../review/kept'
 import { ReviewService } from '../review/service'
-import { StatusRelay } from '../status/relay'
 import { TerminalManager } from '../terminal/manager'
+import { TabStarts } from '../terminal/starts'
 
 /** What belongs to the whole window and run, and is lent to each Folder's runtime. */
 export interface RuntimeShared {
@@ -23,13 +23,13 @@ export interface RuntimeShared {
   hookUrlFor(startKey: string): string
 }
 
-/** Everything one open Folder owns: its lock, terminals, status relay, review and notifier. */
+/** Everything one open Folder owns: its lock, terminals, their starts, review and notifier. */
 export interface FolderRuntime {
   /** `folderKey(folder)`. */
   readonly id: string
   readonly folder: string
   readonly deps: IpcDeps
-  /** Ends the Folder's terminals, relay, review and notifications, and releases its lock if it holds it. */
+  /** Ends the Folder's terminals, starts, review and notifications, and releases its lock if it holds it. */
   dispose(): void
 }
 
@@ -43,11 +43,6 @@ export async function openRuntime(
   // Another Blueprint that opened the Folder first keeps its conversations, its review and its layout file.
   const holdsFolder = holdFolder(shared.userData, folder)
   const lock = lockFile(shared.userData, folder)
-  const relay = new StatusRelay(
-    (tabId, signal) => send('status:signal', tabId, signal),
-    undefined,
-    (tabId, conversation) => send('claude:conversation', tabId, conversation),
-  )
   let review: ReviewService | undefined
   try {
     const reviewDir = join(shared.reviewRoot, id)
@@ -62,7 +57,6 @@ export async function openRuntime(
     await review.setFolder(folder, holdsFolder ? keptReviewDir(shared.userData, folder) : undefined)
   } catch (err) {
     review?.close()
-    relay.close()
     if (holdsFolder) releaseFolder(lock, process.pid)
     throw err
   }
@@ -70,25 +64,27 @@ export async function openRuntime(
     data: (tabId, data) => send('terminal:data', tabId, data),
     exit: (tabId, exit) => send('terminal:exit', tabId, exit),
   })
-  const deps: IpcDeps = {
-    folder: { folder },
+  const notifier = new NeedsYouNotifier(
+    shared.win,
+    () => basename(folder),
+    (tabId) => {
+      // Show the Folder first, so its page is the one that takes the keyboard.
+      shared.showFolder(id)
+      send('status:focus', tabId)
+    },
+  )
+  const starts = new TabStarts({
+    folder,
     holdsFolder,
     manager,
-    relay,
-    sendConversation: (tabId, conversation) => send('claude:conversation', tabId, conversation),
     review,
-    notifier: new NeedsYouNotifier(
-      shared.win,
-      () => basename(folder),
-      (tabId) => {
-        // Show the Folder first, so its page is the one that takes the keyboard.
-        shared.showFolder(id)
-        send('status:focus', tabId)
-      },
-    ),
+    notifier,
+    sendSignal: (tabId, signal) => send('status:signal', tabId, signal),
+    sendConversation: (tabId, conversation) => send('claude:conversation', tabId, conversation),
     hookSettingsFor: (startKey) => shared.hookSettingsFor(startKey),
     hookUrlFor: (startKey) => shared.hookUrlFor(startKey),
-  }
+  })
+  const deps: IpcDeps = { folder: { folder }, holdsFolder, manager, starts, review, notifier }
   let disposed = false
   return {
     id,
@@ -98,9 +94,9 @@ export async function openRuntime(
       if (disposed) return
       disposed = true
       manager.close()
-      relay.close()
+      starts.close()
       review.close()
-      deps.notifier.forgetAll()
+      notifier.forgetAll()
       if (holdsFolder) releaseFolder(lock, process.pid)
     },
   }
