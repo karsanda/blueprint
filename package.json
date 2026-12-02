@@ -11,6 +11,8 @@
     "selftest": "node scripts/build.mjs && PROTO_SELFTEST=1 electron . --no-sandbox",
     "proto:tauri": "node scripts/build.mjs && cargo run --release --manifest-path src-tauri/Cargo.toml",
     "selftest:tauri": "node scripts/build.mjs && PROTO_SELFTEST=1 cargo run --release --manifest-path src-tauri/Cargo.toml",
+    "proto:gpui": "cargo run --release --manifest-path gpui-proto/Cargo.toml --",
+    "selftest:gpui": "PROTO_SELFTEST=1 cargo run --release --manifest-path gpui-proto/Cargo.toml",
     "looks": "node scripts/build.mjs && PROTO_PAGE=looks electron . --no-sandbox",
     "looks:shots": "bash scripts/make-sandbox.sh shots-repo && node scripts/build.mjs && BLUEPRINT_REPO=.sandbox/shots-repo PROTO_PAGE=looks PROTO_SHOTS=.shots electron . --no-sandbox"
   },

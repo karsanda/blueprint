@@ -1,0 +1,28 @@
+[package]
+name = "blueprint-gpui-proto"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gpui = "0.2.2"
+alacritty_terminal = "0.26.0"
+portable-pty = "0.9.0"
+futures = "0.3"
+anyhow = "1"
+
+[profile.release]
+debug = 1
+
+# xattr 0.2.3 (pulled in by gpui 0.2.2's http client) names libc::ENOATTR, which newer libc
+# no longer has on Linux. ENODATA is what it was an alias for.
+[patch.crates-io]
+xattr = { path = "vendor/xattr" }
+
+# What a release would ship: no debug info, stripped, whole-program optimised.
+[profile.dist]
+inherits = "release"
+debug = 0
+strip = true
+lto = "fat"
+codegen-units = 1

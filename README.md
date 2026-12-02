@@ -72,3 +72,19 @@ Everything on screen is live: Claude runs in the center pane, zsh at the bottom,
 - Electron runs with `--no-sandbox` here. Ubuntu's AppArmor blocks Chromium's sandbox for apps run straight from `node_modules`; a packaged app ships an AppArmor profile instead. That's fine for a local prototype that only loads local files.
 - Restty downloads its fonts from the jsDelivr CDN at startup. The real app would bundle fonts.
 - No tests, no error handling, no polish. Delete this folder once the verdict is written.
+
+## GPUI spike: Electron vs GPUI
+
+```sh
+pnpm proto:gpui                 # GPUI 0.2.2 + alacritty_terminal 0.26 on the demo repo
+pnpm proto:gpui <folder>        # on another Folder
+pnpm selftest:gpui              # opens for ~5 s: PTY echo check, then the 6.5 MB benchmark on the Shell pane
+```
+
+`gpui-proto/` is a Rust copy of the real Blueprint window, matched to it pixel by pixel at 1280×800. It has the header, the Folders sidebar, and the default layout of Claude, Shell and Changes panes on the drafting grid. It uses the same fonts (Overpass and Cascadia Code, cut to fixed weights in `assets/fonts`), lucide icons and Blueprint theme, and the same 8×17 terminal cells as xterm.js. Each pane's ⋯ menu has Restart and Run benchmark; the result shows in the header. Zoom works.
+
+Built: Claude and a shell in a PTY, copy and paste (Ctrl+Shift+C/V, Shift+Insert), mouse selection, scrollback, resizing, the Changes list and difference with revision clouds. This turn starts when Enter is pressed in the Claude pane.
+
+Not built: hooks, so every change counts as Claude's and Working means "Claude is writing output"; Needs you; syntax colours in the difference; dragging panes and sashes; tabs; more Folders; Settings; IME and mouse reporting.
+
+Two workarounds for this machine: `gpui-proto/vendor/xattr` patches a crate that newer libc broke, and `gpui-proto/syslib` stands in for `libxkbcommon-x11-dev`.
