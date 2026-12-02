@@ -15,6 +15,7 @@ import { guardFolderPage } from '../guard'
 import type { IpcDeps, IpcRoutes } from '../ipc'
 import { folderKey } from '../layout/store'
 import { sendTo } from '../send'
+import type { HookInput } from '../status/hooks'
 import { FolderList } from './list'
 import { type FolderRuntime, openRuntime, type RuntimeShared } from './runtime'
 import { type FoldersFile, type FoldersPatch, withRecent } from './state'
@@ -152,9 +153,14 @@ export class FolderWindow implements IpcRoutes {
     return sender === this.win.webContents
   }
 
-  /** The runtime whose tab's start made `startKey`, which a hook names. */
-  runtimeFor(startKey: string): FolderRuntime | undefined {
-    return this.hosts.entries.find((h) => h.runtime.deps.starts.owns(startKey))?.runtime
+  /** Gives a hook to the open Folder whose tab's start made `startKey`; a key no Folder owns is dropped. */
+  async hook(startKey: string, e: HookInput): Promise<void> {
+    await this.hosts.entries.find((h) => h.runtime.owns(startKey))?.runtime.hook(startKey, e)
+  }
+
+  /** Refreshes the shown Folder's review, which may have missed changes while no window had the focus. */
+  refreshShownReview(): void {
+    this.hosts.shown?.runtime.refreshReview()
   }
 
   /**
@@ -190,7 +196,7 @@ export class FolderWindow implements IpcRoutes {
     this.settings = false
     this.rememberOpen()
     this.apply()
-    void this.hosts.shown?.runtime.deps.review.refresh()
+    this.refreshShownReview()
   }
 
   /** Brings the window to the front, from minimized too, as a second start of Blueprint does. */

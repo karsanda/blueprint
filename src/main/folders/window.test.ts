@@ -45,6 +45,10 @@ const fakes = vi.hoisted(() => {
     views: [] as { webContents: ReturnType<typeof contents> }[],
     /** Folders whose runtime fails to open. */
     failing: new Set<string>(),
+    /** The Folder and start key of each hook a runtime took. */
+    hooks: [] as [string, string][],
+    /** The Folders whose review refreshed, in order. */
+    refreshed: [] as string[],
   }
 })
 
@@ -86,7 +90,15 @@ vi.mock('./runtime', () => ({
       : Promise.resolve({
           folder,
           dispose: vi.fn<() => void>(),
-          deps: { review: { refresh: () => Promise.resolve() }, starts: { owns: () => false } },
+          // Each Folder's tabs own one start key: `key:<folder>`.
+          owns: (startKey: string) => startKey === `key:${folder}`,
+          hook: (startKey: string) => {
+            fakes.hooks.push([folder, startKey])
+            return Promise.resolve()
+          },
+          refreshReview: () => {
+            fakes.refreshed.push(folder)
+          },
         }),
   ),
 }))
@@ -142,6 +154,8 @@ beforeEach(() => {
   vi.mocked(openRuntime).mockClear()
   fakes.views.length = 0
   fakes.failing.clear()
+  fakes.hooks.length = 0
+  fakes.refreshed.length = 0
 })
 
 describe('FolderWindow', () => {
@@ -320,5 +334,23 @@ describe('FolderWindow', () => {
     folders.setSettingsOpen(true)
     folders.show(folderKey('/a'))
     expect(folders.state().settings).toBe(false)
+  })
+
+  it("gives a hook to the open Folder whose tab's start made its key, and drops one no Folder owns", async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    await folders.add('/b')
+    await folders.hook('key:/a', { hook_event_name: 'Stop', session_id: 's' })
+    await folders.hook('key:/gone', { hook_event_name: 'Stop', session_id: 's' })
+    expect(fakes.hooks).toEqual([['/a', 'key:/a']])
+  })
+
+  it('refreshes the review of the shown Folder only', async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    await folders.add('/b')
+    fakes.refreshed.length = 0
+    folders.refreshShownReview()
+    expect(fakes.refreshed).toEqual(['/b'])
   })
 })
