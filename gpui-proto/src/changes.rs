@@ -18,7 +18,7 @@ pub enum Range {
     Session,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Change {
     pub path: String,
     pub kind: char,
@@ -26,7 +26,7 @@ pub struct Change {
     pub removed: String,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 enum State {
     Loading,
     NotGit,
@@ -41,7 +41,7 @@ enum RowKind {
     Del,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Row {
     kind: RowKind,
     old: Option<u32>,
@@ -238,22 +238,30 @@ impl ChangesPane {
                         })
                         .await;
                     if let Some((now, changes, patch)) = result {
+                        // Redraw only when the list or the difference changed, as the real app does.
                         let ok = this.update(cx, |p, cx| {
                             p.now = Some(now);
-                            p.state = State::Changes(changes);
+                            let state = State::Changes(changes);
+                            let mut changed = p.state != state;
+                            p.state = state;
                             if let Some(patch) = patch {
-                                p.rows = parse_patch(&patch);
+                                let rows = parse_patch(&patch);
+                                changed |= p.rows != rows;
+                                p.rows = rows;
                                 if p.picked.is_none() && !p.rows.is_empty() {
                                     p.picked = std::env::var("PROTO_PICK").ok();
+                                    changed = true;
                                 }
                             }
-                            cx.notify();
+                            if changed {
+                                cx.notify();
+                            }
                         });
                         if ok.is_err() {
                             break;
                         }
                     }
-                    cx.background_executor().timer(Duration::from_millis(1200)).await;
+                    cx.background_executor().timer(Duration::from_millis(2000)).await;
                 }
             })
         };

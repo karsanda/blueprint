@@ -23,6 +23,8 @@ use crate::ui::{self, Status, label};
 pub const FONT_FAMILY: &str = crate::ui::MONO_FONT;
 /// The real app's terminal text: 14px, cells 10% taller than the font's own line.
 pub const FONT_SIZE: f32 = 14.;
+static STARTUP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub const LINE_HEIGHT: f32 = 1.1;
 
 /// Counts painted terminal frames, for the top bar.
@@ -105,6 +107,9 @@ pub struct TerminalPane {
     waker: Option<Waker>,
     /// Every frame's time and interval while a `cat` benchmark runs (PROTO_BENCH_CAT).
     pub frame_log: Option<(Instant, Vec<(Instant, Duration)>)>,
+    /// PROTO_LATENCY: when the last key was handled and what the grid held then, and each key's
+    /// time to the end of painting the first frame that shows its echo, in ms.
+    pub latency: Option<(Option<(Instant, usize)>, Vec<(f64, f64)>)>,
     /// Called when Enter is pressed: a Claude tab starts a turn.
     pub on_enter: Option<Arc<dyn Fn() + Send + Sync>>,
     /// Called when the terminal is clicked, so its pane becomes the active one.
@@ -132,6 +137,7 @@ impl TerminalPane {
             on_enter: None,
             on_focus: None,
             frame_log: None,
+            latency: None,
         }
     }
 
@@ -285,6 +291,11 @@ impl TerminalPane {
             return;
         }
         let app_cursor = s.term.lock().mode().contains(TermMode::APP_CURSOR);
+        if ks.key == "a" {
+            if let Some((pending, _)) = &mut self.latency {
+                *pending = Some((Instant::now(), s.parsed.load(Ordering::Acquire)));
+            }
+        }
         if let Some(bytes) = keys::to_bytes(ks, app_cursor) {
             {
                 let mut t = s.term.lock();
@@ -396,6 +407,7 @@ impl TerminalPane {
 // ---------------- drawing ----------------
 
 struct Frame {
+    parsed: usize,
     rects: Vec<(Bounds<Pixels>, Hsla)>,
     lines: Vec<(Point<Pixels>, ShapedLine)>,
     cursor: Option<(Bounds<Pixels>, bool)>,
@@ -431,6 +443,7 @@ fn build_frame(
     window: &mut Window,
 ) -> Frame {
     let term = session.term.lock();
+    let parsed = session.parsed.load(Ordering::Acquire);
     let content = term.renderable_content();
     let offset = content.display_offset as i32;
     let colors = content.colors;
@@ -557,7 +570,7 @@ fn build_frame(
         }
     }
     flush(&mut batch, &batch_style, batch_col, cur_row, &mut lines);
-    Frame { rects, lines, cursor }
+    Frame { parsed, rects, lines, cursor }
 }
 
 /// The column-width dimension line above a Claude pane: |—— 96 COL ——|. Each half is a 7px-tall
@@ -623,6 +636,7 @@ impl Render for TerminalPane {
 
         let focused = self.focus.is_focused(window);
         let this = cx.entity();
+        let this2 = this.clone();
         let pal = self.palette.clone();
         let metrics = self.metrics.unwrap();
         let is_claude = self.kind == Kind::Claude;
@@ -687,6 +701,25 @@ impl Render for TerminalPane {
                                     }
                                     for (p, line) in &frame.lines {
                                         let _ = line.paint(*p, metrics.line_h, window, cx);
+                                    }
+                                });
+                                this2.update(cx, |pane, _| {
+                                    // PROTO_STARTUP=<file>: when the Shell pane first painted its prompt.
+                                    if pane.kind == Kind::Shell && frame.parsed > 0 && !STARTUP_DONE.swap(true, Ordering::Relaxed) {
+                                        if let Ok(path) = std::env::var("PROTO_STARTUP") {
+                                            let ns = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+                                            let _ = std::fs::write(path, ns.to_string());
+                                        }
+                                    }
+                                    if let Some((pending, samples)) = &mut pane.latency {
+                                        if let Some((t0, base)) = *pending {
+                                            if frame.parsed > base {
+                                                let parsed_at = pane.session.as_ref().map(|s| *s.parsed_at.lock().unwrap());
+                                                let parse_ms = parsed_at.map_or(0., |p| (p - t0).as_secs_f64() * 1000.);
+                                                samples.push((parse_ms, t0.elapsed().as_secs_f64() * 1000.));
+                                                *pending = None;
+                                            }
+                                        }
                                     }
                                 });
                             },

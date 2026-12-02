@@ -82,6 +82,25 @@ The file holds coloured, wide-character lines from the benchmark generator above
 
 Both exclude the shell. Electron's figure adds up its processes' RSS, which counts some shared memory more than once.
 
+### Everyday use: startup, typing, idle and memory with work
+
+Measured on Electron's packaged build (startup, idle) or its e2e build (typing, memory with work), and on the GPUI `dist` build. Each run had a fresh home, bash, the e2e fake `claude`, and a Git folder; the display runs at 165 Hz.
+
+| | Electron | GPUI |
+|---|---|---|
+| Startup: launch → bash's first prompt (5 runs) | 501–523 ms | **62–65 ms** (painted at 72–77 ms) |
+| Idle CPU over 30 s, git polling included (5 runs) | **0.8%** | 0.2–1.7%, median 1.0% |
+| Memory (PSS) at idle | 320 MB (packaged), 7 processes | **46 MB**, 1 process |
+| Memory (PSS) with work | 428 MB | **65 MB** |
+| Typing: key handler → echo on the terminal's grid, median | 0.4–0.8 ms | **0.03 ms** |
+| Typing: key handler → frame with the echo drawn, median / p95 | **0.7–1.1 / 1.5–1.9 ms** | 3.5–5.0 / 6–9.7 ms |
+
+- "With work": 4 Claude sessions, the Shell's 10,000-line scrollback filled by `cat`, and a difference open in Changes. PSS counts shared memory once, so these figures are lower than the RSS ones above. Both exclude the shell and `claude`.
+- Typing is a draw. GPUI puts the echo on the grid far sooner, then waits for the compositor's next frame callback, 0–6 ms at 165 Hz, on Wayland and XWayland alike. Chromium draws the first frame after idle at once, but it still reaches the screen at the next refresh. Neither figure runs to the screen, and the gap is under one refresh; only a camera, or hands, can split them. Electron's keys came from Playwright, GPUI's through the window's key dispatch, 100 per run at 60–140 ms apart.
+- GPUI's idle CPU is GPUI's own. Its git polling adds 0.17%, and the window doesn't repaint, but GPUI 0.2 on Wayland asks for a frame callback on every frame, so it wakes once per refresh (165 times a second) to find nothing to draw. Zed does the same; a 60 Hz screen costs less.
+- For a fair idle, the GPUI copy now redraws its status light and Changes pane only when they change, and polls git every 2 s, as Blueprint does.
+- How to rerun on the GPUI side: `PROTO_LATENCY=100` types and prints the latency; `PROTO_STARTUP=<file>` writes the time of the first painted prompt; `PROTO_EXTRA_CLAUDE=3`, `PROTO_TYPE=<command>` and `PROTO_PICK=<path>` set up the work for memory. The Electron side used throwaway Playwright specs and a script reading `/proc`, with `XDG_CONFIG_HOME` pointed away from the Developer's own Blueprint profile.
+
 ### Size
 
 | | Electron (Blueprint 0.2.0) | GPUI |
@@ -98,6 +117,6 @@ Claude's hooks (so every change counts as Claude's, Working means "printing outp
 
 ### Still to decide by hand
 
-- [ ] Typing, scrolling, selection and resizing feel at least as smooth in GPUI as in Electron, with a real Claude session
+- [ ] Typing, scrolling, selection and resizing feel at least as smooth in GPUI as in Electron, with a real Claude session (the measured typing latency is a draw, see above)
 - [ ] Text rendering (Cascadia Code, ligatures, CJK, emoji) looks as good in GPUI
 - [ ] Worth porting: whether the gains above justify rebuilding the app in Rust

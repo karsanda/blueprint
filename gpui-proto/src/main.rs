@@ -36,6 +36,8 @@ struct Blueprint {
     active: Pane,
     zoomed: Option<Pane>,
     menu: Option<Pane>,
+    /// PROTO_EXTRA_CLAUDE=<n>: more Claude sessions, running but not shown, as tabs behind the first.
+    _extra: Vec<Entity<TerminalPane>>,
     _ticker: Task<()>,
 }
 
@@ -124,14 +126,23 @@ impl Blueprint {
         });
         window.focus(&claude.read(cx).focus);
 
-        // Twice a second: the Claude status light and label, which follow the program's output.
+        // Twice a second, check the Claude status, which follows the program's output, and redraw
+        // the light and label only when it changed.
         let ticker = cx.spawn(async move |this, cx| {
+            let mut last = None;
             loop {
                 cx.background_executor().timer(Duration::from_millis(500)).await;
                 if this
                     .update(cx, |b, cx| {
-                        b.claude.update(cx, |_, cx| cx.notify());
-                        cx.notify();
+                        if std::env::var("PROTO_PAINTS").is_ok() {
+                            eprintln!("PAINTS {} rss {}", view::PAINTS.load(std::sync::atomic::Ordering::Relaxed), rss_mb());
+                        }
+                        let status = b.claude.read(cx).status();
+                        if last != Some(status) {
+                            last = Some(status);
+                            b.claude.update(cx, |_, cx| cx.notify());
+                            cx.notify();
+                        }
                     })
                     .is_err()
                 {
@@ -145,9 +156,43 @@ impl Blueprint {
             cx.spawn(async move |this, cx| cat_bench(this, cx, file).await).detach();
         } else if selftest {
             cx.spawn(async move |this, cx| selftest_run(this, cx).await).detach();
+        } else if let Some(n) = std::env::var("PROTO_LATENCY").ok().and_then(|v| v.parse().ok()) {
+            cx.spawn_in(window, async move |this, cx| latency_run(this, cx, n).await).detach();
         }
 
-        Self { claude, shell, changes, log, folder, active: Pane::Claude, zoomed: None, menu: None, _ticker: ticker }
+        let extra = (0..std::env::var("PROTO_EXTRA_CLAUDE").ok().and_then(|v| v.parse().ok()).unwrap_or(0))
+            .map(|_| {
+                let pane = cx.new(|cx| TerminalPane::new("Claude", Kind::Claude, folder.clone(), log.clone(), cx));
+                pane.update(cx, |p, cx| p.start(cx));
+                pane
+            })
+            .collect();
+        // PROTO_TYPE=<text>: typed into the Shell pane once it is up, e.g. to fill its scrollback.
+        if let Ok(text) = std::env::var("PROTO_TYPE") {
+            let shell = shell.clone();
+            cx.spawn(async move |_, cx| {
+                cx.background_executor().timer(Duration::from_millis(1500)).await;
+                let _ = shell.update(cx, |p, _| {
+                    if let Some(s) = &p.session {
+                        s.write(format!("{text}\r").as_bytes());
+                    }
+                });
+            })
+            .detach();
+        }
+
+        Self {
+            claude,
+            shell,
+            changes,
+            log,
+            folder,
+            active: Pane::Claude,
+            zoomed: None,
+            menu: None,
+            _extra: extra,
+            _ticker: ticker,
+        }
     }
 
     fn header(&self, cx: &mut Context<Self>) -> Div {
@@ -532,6 +577,51 @@ async fn cat_bench(this: WeakEntity<Blueprint>, cx: &mut AsyncApp, file: String)
         );
     }
     let _ = cx.update(|cx| cx.quit());
+}
+
+/// PROTO_LATENCY=<n>: types `a` into the Shell pane n times, through the window's key dispatch, at
+/// 60-140 ms apart, and prints the time from key handler to the end of painting the echo's frame.
+/// A backspace after each key, not timed, keeps the line short.
+async fn latency_run(this: WeakEntity<Blueprint>, cx: &mut AsyncWindowContext, n: usize) {
+    let exec = cx.background_executor().clone();
+    exec.timer(Duration::from_millis(2500)).await;
+    let Ok(shell) = this.read_with(cx, |b, _| b.shell.clone()) else { return };
+    let _ = this.update_in(cx, |b, window, cx| {
+        window.focus(&b.shell.read(cx).focus);
+        b.shell.update(cx, |p, _| p.latency = Some((None, Vec::new())));
+    });
+    let mut seed = terminal::now_ms() | 1;
+    let mut rand = move |lo: u64, hi: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        lo + seed % (hi - lo)
+    };
+    let key = |cx: &mut AsyncWindowContext, k: &str| {
+        let ks = Keystroke::parse(k).unwrap();
+        let _ = this.update_in(cx, |_, window, cx| window.dispatch_keystroke(ks, cx));
+    };
+    for _ in 0..n {
+        exec.timer(Duration::from_millis(rand(60, 140))).await;
+        key(cx, "a");
+        for _ in 0..200 {
+            exec.timer(Duration::from_millis(2)).await;
+            if shell.read_with(cx, |p, _| p.latency.as_ref().is_some_and(|l| l.0.is_none())).unwrap_or(true) {
+                break;
+            }
+        }
+        exec.timer(Duration::from_millis(40)).await;
+        key(cx, "backspace");
+    }
+    let samples = shell.read_with(cx, |p, _| p.latency.clone().map(|l| l.1)).ok().flatten().unwrap_or_default();
+    let stats = |mut v: Vec<f64>| {
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let q = |f: f64| v[((v.len() - 1) as f64 * f).round() as usize];
+        format!("median={:.2} p95={:.2} max={:.2} min={:.2}", q(0.5), q(0.95), q(1.0), q(0.0))
+    };
+    println!("LATENCY app=gpui n={} parsed: {}", samples.len(), stats(samples.iter().map(|s| s.0).collect()));
+    println!("LATENCY app=gpui n={} painted: {}", samples.len(), stats(samples.iter().map(|s| s.1).collect()));
+    let _ = cx.update(|_, cx| cx.quit());
 }
 
 /// PROTO_SELFTEST=1: echo through the shell's PTY, benchmark the shell pane, print, quit.

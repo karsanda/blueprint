@@ -107,6 +107,10 @@ pub struct Session {
     master: Box<dyn MasterPty + Send>,
     child: Box<dyn portable_pty::Child + Send + Sync>,
     pub bytes_in: Arc<AtomicUsize>,
+    /// Bytes the parser has put on the grid; read under the grid's lock, so a frame knows what it shows.
+    pub parsed: Arc<AtomicUsize>,
+    /// When the parser last finished a read.
+    pub parsed_at: Arc<Mutex<Instant>>,
     #[allow(dead_code)]
     pub exited: Arc<AtomicBool>,
     /// When the program last wrote, and when the Developer last typed, in ms since the epoch.
@@ -162,12 +166,16 @@ impl Session {
         let term = Arc::new(FairMutex::new(Term::new(config, &Size { cols, rows }, listener.clone())));
 
         let bytes_in = Arc::new(AtomicUsize::new(0));
+        let parsed = Arc::new(AtomicUsize::new(0));
+        let parsed_at = Arc::new(Mutex::new(Instant::now()));
         let exited = Arc::new(AtomicBool::new(false));
         let last_output = Arc::new(AtomicU64::new(0));
         let last_input = Arc::new(AtomicU64::new(0));
         {
             let term = term.clone();
             let bytes_in = bytes_in.clone();
+            let parsed = parsed.clone();
+            let parsed_at = parsed_at.clone();
             let last_output = last_output.clone();
             let exited = exited.clone();
             let wake = wake.clone();
@@ -180,7 +188,12 @@ impl Session {
                         Ok(n) => {
                             bytes_in.fetch_add(n, Ordering::Relaxed);
                             last_output.store(now_ms(), Ordering::Relaxed);
-                            parser.advance(&mut *term.lock(), &buf[..n]);
+                            {
+                                let mut t = term.lock();
+                                parser.advance(&mut *t, &buf[..n]);
+                                parsed.fetch_add(n, Ordering::Release);
+                            }
+                            *parsed_at.lock().unwrap() = Instant::now();
                             wake.wake();
                         }
                     }
@@ -194,7 +207,7 @@ impl Session {
             })?;
         }
 
-        Ok(Self { term, writer, listener, master: pair.master, child, bytes_in, exited, last_output, last_input, cols, rows, wake })
+        Ok(Self { term, writer, listener, master: pair.master, child, bytes_in, parsed, parsed_at, exited, last_output, last_input, cols, rows, wake })
     }
 
     /// Keys the Developer typed: also marks the time, so their echo isn't taken for work.
