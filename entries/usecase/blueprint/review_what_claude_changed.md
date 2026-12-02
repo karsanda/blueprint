@@ -12,7 +12,7 @@ status: draft
 
 **Goal.** The Developer sees which files Claude changed in a turn and how, without opening an editor.
 
-Changes count from the moment the Developer sent the prompt. Edits the Developer made earlier stay out of the way.
+Changes count from the moment the Developer sent the prompt. Edits the Developer made earlier stay out of the way. Before the first prompt, This turn says there is no prompt yet. System never writes into the Folder's Git repository.
 
 ---
 
@@ -21,16 +21,16 @@ Changes count from the moment the Developer sent the prompt. Edits the Developer
 1. Developer sends a prompt to a Claude session.
 2. System records the state of the Folder at that moment.
 3. Claude Code changes files during the turn.
-4. System lists each Change since the prompt, with the session that made it.
+4. System lists each Change since the prompt, with the session that made it. Files that Claude's shell commands change count as Claude's.
 5. Developer picks a Change.
 6. System shows the difference in the same pane as the list, with Claude's changes marked as revisions.
 7. Developer reads the difference and continues the conversation.
 
 ## Alternative Flows
 
-- **A1. This session:** At step 4, Developer chooses This session. System lists every Change since the session started, also after a reopen that resumes it.
+- **A1. This session:** At step 4, Developer chooses This session. System lists every Change since the session started, also after a /clear, and after a reopen that resumes it.
 
-- **A2. Changed outside Claude:** At step 4, a Change came from the Developer or a tool, such as a formatter. System marks it as changed outside Claude.
+- **A2. Changed outside Claude:** At step 4, a Change came from the Developer or a tool, such as a formatter. System marks it as changed outside Claude, without a revision cloud.
 
 - **A3. The file changes again:** At step 6, the file changes again. System updates the list and the difference.
 
@@ -40,7 +40,7 @@ Changes count from the moment the Developer sent the prompt. Edits the Developer
 
 - **A6. Git reads the Folder slowly:** At step 2, Git takes longer than System waits, and Claude Code goes on. Claude's first changes may be in the record. System lists the Changes and says Claude's first changes may be missing.
 
-- **A7. Resize the list:** At step 6, Developer drags the line between the list and the difference. System resizes both. They keep their sizes when the Folder opens again.
+- **A7. Resize the list:** At step 6, Developer drags the line between the list and the difference, or moves it with the arrow keys. System resizes both. They keep their sizes when the Folder opens again.
 
 ---
 
@@ -49,7 +49,7 @@ Changes count from the moment the Developer sent the prompt. Edits the Developer
 | Slice | Covers | Work items done | Test cases |
 | --- | --- | --- | --- |
 | 1. This turn | Basic Flow, A2, A3, A4, A5 | 6 of 6 | 6 |
-| 2. This session | A1 | 2 of 2 | 2 |
+| 2. This session | A1 | 2 of 2 | 3 |
 | 3. Slow Folders | A6 | 1 of 1 | 1 |
 | 4. One pane | Basic Flow steps 4 to 6, A7 | 3 of 3 | 6 |
 
@@ -88,6 +88,7 @@ Changes count from the moment the Developer sent the prompt. Edits the Developer
 
 - Given two prompts in one session, when the Developer chooses This session, then Changes from both turns are listed.
 - Given a session's Changes, when the Developer reopens the Folder, then This session still lists them as Claude's.
+- Given a session's Changes, when the Developer clears the conversation, then This session still lists them.
 
 ### Slice 3: Slow Folders
 

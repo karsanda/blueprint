@@ -28,7 +28,7 @@ Blueprint has three colour themes: Blueprint, the default blue drafting look, Li
 4. System draws the whole window in that theme at once, terminals and popped-out panes included.
 5. Developer closes Settings.
 6. System shows the Folder as the Developer left it. Its programs kept running.
-7. When Developer starts Blueprint again, System draws it in the chosen theme.
+7. When Developer starts Blueprint again, System draws it in the chosen theme from the moment the window shows.
 
 ## Alternative Flows
 
@@ -36,7 +36,7 @@ Blueprint has three colour themes: Blueprint, the default blue drafting look, Li
 
 - **A2. No Folder is open:** At step 1, the window shows the start screen. System shows Settings in its place, and the start screen again once they close.
 
-- **A3. Leave Settings another way:** At step 5, Developer presses Escape, clicks the Settings button again, or picks a Folder in the sidebar. System closes Settings and shows that Folder.
+- **A3. Leave Settings another way:** At step 5, Developer presses Escape, clicks the Settings button again, or picks or adds a Folder in the sidebar. System closes Settings and shows that Folder.
 
 ---
 

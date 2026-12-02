@@ -21,7 +21,7 @@ status: draft
 3. System shows a desktop notification when the window is not in front.
 4. Developer clicks the notification or the marked tab.
 5. System brings the window forward, shows the session's Folder, and focuses the session.
-6. Developer answers Claude Code.
+6. Developer answers Claude Code. Clicking into the pane or moving through the choices keeps Needs you until the answer.
 7. System marks the session as working.
 8. Claude Code finishes its turn, and System marks the session as idle.
 

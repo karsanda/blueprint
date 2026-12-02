@@ -12,7 +12,7 @@ status: draft
 
 **Goal.** The Developer runs commands in the Folder without leaving Blueprint.
 
-The shell is the Developer's own, with their usual prompt, aliases and programs.
+The shell is the Developer's own, with their usual prompt, aliases and programs. Blueprint keeps only its own keys; every other key reaches the shell and its programs.
 
 ---
 
@@ -42,7 +42,7 @@ The shell is the Developer's own, with their usual prompt, aliases and programs.
 
 | Slice | Covers | Work items done | Test cases |
 | --- | --- | --- | --- |
-| 1. A shell in the window | Basic Flow, A1, A2 | 3 of 3 | 4 |
+| 1. A shell in the window | Basic Flow, A1, A2 | 3 of 3 | 6 |
 | 2. More than one shell | A3, A4, A5 | 4 of 4 | 6 |
 
 ### Slice 1: A shell in the window
@@ -61,6 +61,8 @@ The shell is the Developer's own, with their usual prompt, aliases and programs.
 - Given a shell, when the Developer runs a full-screen program, then it fills the tab and responds to keys.
 - Given a shell, when the Developer pastes text, then the shell receives that text.
 - Given a shell, when it exits, then System offers a new shell in the same tab.
+- Given selected text in a shell, when the Developer presses the usual copy key, then the text is on the clipboard.
+- Given a program in a shell, when the Developer presses a key Blueprint does not use, then the program receives it.
 
 ### Slice 2: More than one shell
 
