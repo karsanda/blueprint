@@ -30,7 +30,7 @@ At any step, Developer resizes the pane or the window. The shell and its program
 
 ## Alternative Flow 3: Another shell
 
-At step 1, a shell is already open. Developer opens one more shell. System opens it in a new tab, named with the next number, like Shell 2. See [Arrange my panes](arrange_my_panes.md).
+At step 1, a shell is already open. Developer opens one more shell. System opens it in a new tab, named with the next number, like Shell 2. System never reuses a closed shell's number. Every pane that holds a shell offers to open another there. See [Arrange my panes](arrange_my_panes.md).
 
 ## Alternative Flow 4: Rename a shell
 
@@ -38,7 +38,7 @@ At any step, Developer renames a shell's tab, such as "dev server". The tab keep
 
 ## Alternative Flow 5: Close a shell
 
-At any step, Developer closes a shell's tab while another shell is open. If a program still runs in it, System asks the Developer to confirm first.
+At any step, Developer closes a shell's tab. System asks to confirm first while a program runs in it. A shell at its prompt, or one that exited, closes at once. The last shell has no close action. System puts the keyboard in the tab that takes its place.
 
 ## Slice 1: A shell in the window
 
@@ -66,11 +66,16 @@ Work items:
 - [x] Open another shell in a new tab, and bring every shell tab back when the Folder reopens ([#13](https://github.com/karsanda/blueprint/issues/13))
 - [x] Rename a shell's tab ([#13](https://github.com/karsanda/blueprint/issues/13))
 - [x] Close a shell's tab, and confirm first while a program runs in it ([#13](https://github.com/karsanda/blueprint/issues/13))
+- [x] Keep the last shell open, and never reuse a closed shell's number ([#13](https://github.com/karsanda/blueprint/issues/13))
 
 Test cases:
 
 - Given one shell is open, when the Developer opens another, then it opens in a new tab.
 - Given a shell that runs a program, when the Developer closes its tab, then System asks to confirm.
+- Given a shell at its prompt or one that exited, when the Developer closes its tab, then it closes without a question.
+- Given one shell and no close action, when the Developer opens a second, then both tabs can close.
+- Given Shell 2 closed, when the Developer opens another shell, then it opens as Shell 3.
+- Given a renamed shell, when the Developer reopens the Folder, then the shell keeps its name.
 
 ## Resources
 

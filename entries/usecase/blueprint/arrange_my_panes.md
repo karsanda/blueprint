@@ -28,9 +28,17 @@ At any step, Developer zooms a pane. It fills the window until the Developer zoo
 
 At steps 2 to 5, Developer uses keys instead of the mouse to move focus, move tabs and switch tabs.
 
-## Alternative Flow 3: Float or pop out a tab
+## Alternative Flow 3: Float or pop out a pane
 
-At step 4, Developer floats the tab above the layout, or opens it in its own window.
+At step 4, Developer floats a pane above the layout, or pops it out into its own window. The pane menu offers Float, Pop out and Dock.
+
+Developer docks the pane again, or closes its pop-out window. System puts the pane back beside the pane it left. If that pane is gone, System puts it at the right edge.
+
+System brings back floating panes and pop-out windows when the Folder reopens.
+
+## Alternative Flow 4: Work in a pop-out window
+
+At Alternative Flow 3, Developer works in the pop-out window as in the main window. System takes keys, renaming and closing there too. System asks its close questions in the window where the Developer closed the tab. In the main window, direction keys skip the place a popped-out pane left.
 
 ## Slice 1: Tabs, splits and resizing
 
@@ -49,6 +57,7 @@ Test cases:
 - Given a tab, when the Developer drops it on the middle of another pane, then it joins that pane's tabs.
 - Given a tab, when the Developer drops it on a pane's edge, then that pane splits on that side.
 - Given a zoomed pane, when the Developer zooms out, then the previous layout returns.
+- Given two tabs in a pane, when the Developer clicks the other tab, then its terminal takes the keyboard.
 
 ## Slice 2: Remember the layout
 
@@ -77,6 +86,29 @@ Test cases:
 - Given two panes, when the Developer presses the key for the right, then the right pane takes the keyboard.
 - Given a floated pane, when the Developer docks it, then it returns beside the pane it left.
 - Given a popped-out pane, when the Developer closes its window, then the pane returns to the layout.
+- Given a popped-out pane, when the Developer picks Dock from its pane menu, then the pane returns to the layout.
+- Given a floating pane whose neighbour closed, when the Developer docks it, then it docks at the right edge.
+- Given a floating pane and a pop-out window, when the Developer reopens the Folder, then both come back.
+
+## Slice 4: Work in a pop-out window
+
+Covers: Alternative Flow 4.
+
+Work items:
+
+- [x] Take keys in a pop-out window, and rename and close its tabs there ([#14](https://github.com/karsanda/blueprint/issues/14))
+- [x] Skip a popped-out pane's place when moving the keyboard by direction ([#14](https://github.com/karsanda/blueprint/issues/14))
+
+Test cases:
+
+- Given a pop-out window has the keyboard, when the Developer presses the key for a new shell, then the shell opens there.
+- Given a busy shell in a pop-out window, when the Developer closes its tab, then the close question shows in that window.
+- Given a tab in a pop-out window, when the Developer renames it, then the tab shows the new name.
+- Given a popped-out pane, when the Developer moves the keyboard by direction, then it skips the place the pane left.
+
+## Known gaps
+
+- After the Folder reopens, Dock puts a floating pane at the right edge. System no longer knows the pane it left.
 
 ## Resources
 

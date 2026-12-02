@@ -49,6 +49,10 @@ At step 1, Claude Code's settings keep it from telling System about the session.
 
 At step 1, Claude Code asks the Developer to trust the Folder or to sign in. System marks the session as Needs you, as at step 2. Once the Developer answers, System marks it Idle.
 
+## Alternative Flow 8: The session is in a pop-out window
+
+At step 2, the pop-out window's title bar shows Needs you too. At step 3, a pop-out window in front counts as the window in front. At step 5, System raises the pop-out window that holds the session.
+
 ## Slice 1: Status and notification
 
 Covers: Basic Flow, Alternative Flow 1, Alternative Flow 2, Alternative Flow 3, Alternative Flow 4.
@@ -85,6 +89,23 @@ Test cases:
 - Given a working session, when Claude Code ends its turn on a question, then it shows Needs you.
 - Given settings that turn off hooks, when a Claude session starts, then its pane names the setting and its file.
 - Given a starting session, when Claude Code asks to trust the Folder, then it shows Needs you until the Developer answers.
+
+## Slice 3: Sessions in pop-out windows
+
+Covers: Alternative Flow 8.
+
+Work items:
+
+- [x] Show the same title, Needs you included, on every Blueprint window ([#14](https://github.com/karsanda/blueprint/issues/14))
+- [x] Skip the notification while a pop-out window is in front ([#50](https://github.com/karsanda/blueprint/pull/50))
+- [x] Raise the pop-out window that holds the session on a notification click ([#14](https://github.com/karsanda/blueprint/issues/14))
+- [ ] Check the notification click with a real desktop notification ([#44](https://github.com/karsanda/blueprint/issues/44))
+
+Test cases:
+
+- Given a session in a pop-out window, when it needs the Developer, then the pop-out's title shows Needs you.
+- Given a pop-out window is in front, when a session needs the Developer, then no desktop notification appears.
+- Given a session in a pop-out window, when the Developer clicks its notification, then that pop-out window comes forward.
 
 ## Known gaps
 
