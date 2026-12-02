@@ -154,7 +154,7 @@ void app.whenReady().then(async () => {
     reviewDir = createReviewDir(userData)
     const l = (listener = await startHookListener((startKey, e) => {
       // A hook goes to the Folder whose tab's start made its key.
-      return folders?.runtimeFor(startKey)?.deps.starts.hook(startKey, e)
+      return folders?.hook(startKey, e)
     }))
     const hd = (hookDir = createHookDir())
     // The window's place belongs to the window; a Blueprint that never saved one takes the Folder's old place.
@@ -218,7 +218,7 @@ void app.whenReady().then(async () => {
   void window.loadURL(pageUrl('shell.html'))
   keepWindowBounds(window, userData)
   // Any Blueprint window coming to the front refreshes the review: a pop-out may hold the Changes pane.
-  app.on('browser-window-focus', () => void folderWindow.hosts.shown?.runtime.deps.review.refresh())
+  app.on('browser-window-focus', () => folderWindow.refreshShownReview())
   // Both events fire on quit, so the cleanup runs once.
   let cleaned = false
   const cleanUp = (): void => {

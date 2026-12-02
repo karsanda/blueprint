@@ -7,6 +7,7 @@ import { folderKey } from '../layout/store'
 import { NeedsYouNotifier } from '../notify'
 import { keptReviewDir } from '../review/kept'
 import { ReviewService } from '../review/service'
+import type { HookInput } from '../status/hooks'
 import { TerminalManager } from '../terminal/manager'
 import { TabStarts } from '../terminal/starts'
 
@@ -28,7 +29,14 @@ export interface FolderRuntime {
   /** `folderKey(folder)`. */
   readonly id: string
   readonly folder: string
+  /** What the Folder page's channels act on. Only the IPC reaches into these parts. */
   readonly deps: IpcDeps
+  /** Whether a start key belongs to one of this Folder's tabs' current starts. */
+  owns(startKey: string): boolean
+  /** Gives a hook to the status and the review of the tab whose current start made `startKey`. */
+  hook(startKey: string, e: HookInput): Promise<void>
+  /** Looks at the Folder again, for changes the review may have missed while nothing showed it. */
+  refreshReview(): void
   /** Ends the Folder's terminals, starts, review and notifications, and releases its lock if it holds it. */
   dispose(): void
 }
@@ -90,6 +98,11 @@ export async function openRuntime(
     id,
     folder,
     deps,
+    owns: (startKey) => starts.owns(startKey),
+    hook: (startKey, e) => starts.hook(startKey, e),
+    refreshReview(): void {
+      void review.refresh()
+    },
     dispose(): void {
       if (disposed) return
       disposed = true
