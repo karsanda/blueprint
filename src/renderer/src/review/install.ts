@@ -2,13 +2,11 @@ import type { DockviewApi } from 'dockview-react'
 import { isClaudeTab } from '../terminal/tab'
 import { useReview } from './store'
 
-/** Feeds the review main pushes into the store. */
 export function installReview(): void {
   window.blueprint.onReviewUpdate((state) => useReview.getState().receive(state))
   window.blueprint.onOverlaps((overlaps) => useReview.getState().setOverlaps(overlaps))
 }
 
-/** Keeps the store's session names and shown session in step with the Claude tabs. Returns the unsubscribe. */
 export function installReviewFollow(api: DockviewApi): () => void {
   const store = useReview.getState()
   const open = () => api.panels.filter((p) => isClaudeTab(p.id))

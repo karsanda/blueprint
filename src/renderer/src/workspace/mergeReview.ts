@@ -1,6 +1,5 @@
 import type { SerializedDockview } from 'dockview-react'
 
-/** A group as dockview saves it: its tabs' panel ids, the active one, and its own id. */
 interface GroupState {
   views: string[]
   activeView?: string
@@ -13,17 +12,12 @@ interface GridNode {
   size?: number
 }
 
-/** A floating or popped-out window's groups: one group, or a grid of them. */
 interface WindowGroups {
   data?: GroupState
   grid?: { root: GridNode }
   gridReferenceGroup?: string
 }
 
-/**
- * Takes Changes out of a group's tabs and puts Changes where Difference was. Gives true when the group
- * held tabs and now holds none.
- */
 function mergeGroup(group: GroupState): boolean {
   const hadDifference = group.views.includes('difference')
   const views = group.views.filter((v) => v !== 'changes').map((v) => (v === 'difference' ? 'changes' : v))
@@ -37,11 +31,6 @@ function mergeGroup(group: GroupState): boolean {
   return emptied
 }
 
-/**
- * Merges every group under `node`, and removes each group that `mergeGroup` emptied or `drop` names. A removed
- * node's size goes to the next sibling, else the previous one; a branch left with no children goes too. Gives
- * false when `node` itself is to be removed.
- */
 function mergeTree(node: GridNode, drop: Set<string>, removed: Set<string>): boolean {
   if (!Array.isArray(node.data)) {
     const group = node.data
@@ -65,7 +54,6 @@ function mergeTree(node: GridNode, drop: Set<string>, removed: Set<string>): boo
   return children.length > 0
 }
 
-/** Merges a floating or popped-out window's groups. Gives false when none is left. */
 function mergeWindow(entry: WindowGroups, removed: Set<string>): boolean {
   if (entry.data) {
     if (!mergeGroup(entry.data)) return true
@@ -75,11 +63,7 @@ function mergeWindow(entry: WindowGroups, removed: Set<string>): boolean {
   return entry.grid ? mergeTree(entry.grid.root, new Set(), removed) : true
 }
 
-/**
- * Turns a layout saved with Changes and Difference apart (before #35) into one with a single Changes pane in
- * Difference's place. The old Changes tab goes, and so does its pane when it held nothing else. A layout
- * without Difference comes back unchanged. `saved` itself is never changed.
- */
+/** Migrates a layout saved before #35, with Changes and Difference apart, to one Changes pane. */
 export function mergeReview(saved: SerializedDockview): SerializedDockview {
   if (!saved.panels['difference']) return saved
   const layout = structuredClone(saved)

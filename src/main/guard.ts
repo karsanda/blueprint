@@ -1,11 +1,7 @@
 import { type BrowserWindow, shell, type WebContents } from 'electron'
 import { isPopoutUrl } from './protocol'
 
-/**
- * Keeps a page on Blueprint's page: a page it navigated to would get the terminal API. It navigates only
- * where `mayNavigate` allows. Links (such as OSC 8 links in terminal output) open in the Developer's browser
- * instead, and no window opens unless `mayOpen` allows its URL.
- */
+/** A page the window navigated to would get the terminal API, so links open in the Developer's browser. */
 function guard(
   contents: WebContents,
   mayOpen: (url: string) => boolean,
@@ -23,15 +19,11 @@ function guard(
   })
 }
 
-/** Keeps a page where it is: it navigates nowhere, and opens a window only where `mayOpen` allows. */
 export function guardPage(contents: WebContents, mayOpen: (url: string) => boolean): void {
   guard(contents, mayOpen, () => false)
 }
 
-/**
- * Allows only the pop-out page beside it, loaded once, and reports each pop-out window. A pop-out window
- * opens on `background`, the colour theme's, so it never shows another colour first.
- */
+/** A pop-out opens on the theme's `background`, so it never shows another colour first. */
 export function guardFolderPage(
   contents: WebContents,
   background: () => string,

@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button'
 import type { TerminalKind } from '../../../shared/api'
 import type { TerminalStatus } from './lifecycle'
 
-/** What ended, in the Developer's words: an exit code, or the signal that stopped it. */
 function ending(status: TerminalStatus): string {
   const exit = status.exit
   if (!exit) return ''
@@ -15,7 +14,6 @@ const NOTICE_TEXT: Record<NonNullable<TerminalStatus['notice']>, string> = {
   'held-elsewhere': 'This Folder is open in another Blueprint window, so a new conversation started.',
 }
 
-/** A bar under a terminal whose program ended or could not start, with a way to start it again. */
 export function TerminalNotice({
   kind,
   status,
@@ -25,7 +23,6 @@ export function TerminalNotice({
   kind: TerminalKind
   status: TerminalStatus
   onRestart: () => void
-  /** Hides one of a running terminal's muted lines. */
   onDismiss: (which: 'notice' | 'hooksBlocked') => void
 }) {
   if (status.state === 'running') {

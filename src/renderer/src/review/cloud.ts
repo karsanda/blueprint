@@ -1,4 +1,3 @@
-/** A scalloped outline of arcs around a w by h box, starting at (pad, pad) and running clockwise. */
 export function cloudPath(w: number, h: number, pad: number): string {
   const nx = Math.max(2, Math.round(w / 13))
   const ny = Math.max(1, Math.round(h / 13))

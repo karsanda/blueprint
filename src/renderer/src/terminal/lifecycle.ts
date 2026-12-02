@@ -11,67 +11,49 @@ import type {
 import { nextStatus } from '../../../shared/status'
 import { asksBeforeHooks } from '../status/screen'
 
-/** A tab's program: starting, running, ended, or never started, with what the pane says about it. */
 export interface TerminalStatus {
   state: 'starting' | 'running' | 'exited' | 'failed'
   exit?: ExitInfo
   failure?: StartFailure
-  /** A muted line beside a running terminal. */
   notice?: 'conversation-lost' | 'held-elsewhere'
-  /** Why Claude Code's settings keep Blueprint's hooks from running: a second muted line. */
   hooksBlocked?: string
 }
 
-/** One open tab's state. */
 export interface TabState {
   terminal: TerminalStatus
-  /** A Claude session's status: Idle, Working or Needs you. Set only while its program runs. */
+  /** Set only while its program runs. */
   claude?: ClaudeStatus
 }
 
-/** Why closing a tab asks first: a Claude session that works or waits, or a shell that runs a program. */
 export type BusyReason = { kind: 'working' } | { kind: 'waiting' } | { kind: 'program'; program: string }
 
-/** Every open terminal tab's state, which only the tabs' lifecycles write. */
+/** Written only by the tabs' lifecycles. */
 export const useTabs = create<{ tabs: Record<string, TabState> }>(() => ({ tabs: {} }))
 
-/** Each Claude session's status, by tab: none for a shell or a program that is not running. */
 export function claudeStatuses(tabs: Record<string, TabState>): Record<string, ClaudeStatus | undefined> {
   return Object.fromEntries(Object.entries(tabs).map(([id, tab]) => [id, tab.claude]))
 }
 
-/** What a tab's lifecycle asks of main. */
 export type TabBridge = Pick<
   BlueprintApi,
   'startTerminal' | 'stopTerminal' | 'foregroundProgram' | 'resize' | 'onExit'
 >
 
-/** What a tab's lifecycle asks of its terminal view. */
 export interface TabView {
-  /** Fits the terminal to its pane, and gives its size. */
   fit(): { cols: number; rows: number }
   size(): { cols: number; rows: number }
-  /** Moves below the old output, before a restart. */
   newLine(): void
-  /** The lines the screen shows. */
   screen(): string[]
   focus(): void
-  /** Ends the view for good. */
   dispose(): void
 }
 
-/**
- * One terminal tab's life: it starts and restarts its program, keeps the conversation to resume until a
- * start succeeds, holds the terminal's state and the Claude status, says whether closing should ask, and
- * closes. It lives outside React, so remounting a panel never starts a second program.
- */
+/** Lives outside React, so remounting a panel never starts a second program. */
 export class TabLifecycle {
   private view: TabView | undefined
   private started = false
   private closed = false
-  /** The saved conversation the first start asks to continue; once a start succeeds, none is. */
   private resume: SavedConversation | undefined
-  /** Whether the screen shows a question Claude Code asks before any hook can fire. */
   private asking = false
   private readonly offExit: () => void
 
@@ -85,7 +67,6 @@ export class TabLifecycle {
     this.offExit = bridge.onExit(tabId, (exit) => this.write({ terminal: { state: 'exited', exit } }))
   }
 
-  /** Shows the tab in a view, and starts its program the first time. */
   attach(view: TabView): void {
     this.view = view
     if (this.started || this.closed) return
@@ -93,14 +74,12 @@ export class TabLifecycle {
     void this.start()
   }
 
-  /** Starts the program again in the same tab, below the old output. */
   async restart(): Promise<void> {
     if (this.closed || !this.view) return
     this.view.newLine()
     await this.start()
   }
 
-  /** Folds a signal from Claude Code's hooks into the status; one before the program runs is ignored. */
   signal(signal: StatusSignal): void {
     const tab = this.state()
     if (this.closed || tab?.claude === undefined) return
@@ -108,15 +87,11 @@ export class TabLifecycle {
     if (next !== tab.claude) this.write({ ...tab, claude: next })
   }
 
-  /** The Developer pressed a key in the terminal: it answers a question. */
   typed(): void {
     this.signal({ kind: 'typed' })
   }
 
-  /**
-   * Marks Needs you while Claude Code asks to trust the Folder or to sign in, and Idle once the question is
-   * gone: no hook tells either. A session that is not running yet is checked again when its start lands.
-   */
+  /** Claude Code's trust and sign-in questions fire no hook, so the screen is read for them. */
   checkScreen(): void {
     if (this.closed || !this.view || this.state()?.claude === undefined) return
     const asking = asksBeforeHooks(this.view.screen())
@@ -125,13 +100,11 @@ export class TabLifecycle {
     this.signal({ kind: asking ? 'asks' : 'stop' })
   }
 
-  /** Hides one of a running terminal's muted lines. */
   dismiss(which: 'notice' | 'hooksBlocked'): void {
     const tab = this.state()
     if (tab) this.write({ ...tab, terminal: { ...tab.terminal, [which]: undefined } })
   }
 
-  /** Why closing the tab should ask first, or null when it closes at once. */
   async busy(): Promise<BusyReason | null> {
     const tab = this.state()
     if (this.kind === 'claude') {
@@ -148,7 +121,6 @@ export class TabLifecycle {
     this.view?.focus()
   }
 
-  /** Ends the tab: its view, its program and its state. */
   close(): void {
     if (this.closed) return
     this.closed = true
@@ -215,7 +187,6 @@ export class TabLifecycle {
 
 const lifecycles = new Map<string, TabLifecycle>()
 
-/** The tab's lifecycle, made the first time with the conversation it resumes. */
 export function lifecycleOf(
   tabId: string,
   kind: TerminalKind,

@@ -6,10 +6,7 @@ import { neighbourInDirection } from './commands'
 
 type Side = 'left' | 'right' | 'top' | 'bottom'
 
-/**
- * Where each floating pane came from, while Blueprint runs: the active tab of the pane beside it, and
- * the side it was on. dockview forgets this when a pane floats.
- */
+/** dockview forgets where a pane floated from, so Blueprint keeps it for Dock. */
 const origins = new Map<string, { panelId: string; side: Side }>()
 
 const LOOK: { direction: 'left' | 'right' | 'up' | 'down'; side: Side }[] = [
@@ -19,7 +16,6 @@ const LOOK: { direction: 'left' | 'right' | 'up' | 'down'; side: Side }[] = [
   { direction: 'down', side: 'top' },
 ]
 
-/** Lifts a docked pane above the layout, noting the pane beside it so Dock can put it back. */
 export function floatPane(api: DockviewApi, group: DockviewGroupPanel): void {
   for (const { direction, side } of LOOK) {
     const neighbour = neighbourInDirection(api, group, direction)?.activePanel
@@ -31,10 +27,6 @@ export function floatPane(api: DockviewApi, group: DockviewGroupPanel): void {
   api.addFloatingGroup(group)
 }
 
-/**
- * Docks a floating pane beside the pane it left, while that pane is still open in the grid; otherwise
- * as a new column at the right edge.
- */
 export function dockPane(api: DockviewApi, group: DockviewGroupPanel): void {
   const origin = origins.get(group.id)
   origins.delete(group.id)
@@ -45,18 +37,17 @@ export function dockPane(api: DockviewApi, group: DockviewGroupPanel): void {
   else group.api.moveTo({ position: 'right' })
 }
 
-/** Opens a docked or floating pane in a window of its own. */
 function popOut(api: DockviewApi, group: DockviewGroupPanel): void {
   void api.addPopoutGroup(group, { popoutUrl: 'popout.html' })
 }
 
-/** Docks a popped-out pane the way closing its window does: dockview puts it back where it was. */
+/** Closing the window docks it: dockview puts it back where it was. */
 function dockPopout(group: DockviewGroupPanel): void {
   const location = group.api.location
   if (location.type === 'popout') location.getWindow().close()
 }
 
-/** Where a pane sits, kept current as it floats and docks; read on every render, so a header made anew is never stale. */
+/** Read on every render, so a header made anew is never stale. */
 function useLocation(group: DockviewGroupPanel): string {
   const subscribe = useCallback(
     (onChange: () => void) => {
@@ -70,14 +61,9 @@ function useLocation(group: DockviewGroupPanel): string {
 
 export const MENU_POPUP =
   'min-w-28 border border-bp-line bg-bp-sheet py-1 text-[length:var(--bp-size-tab)] text-bp-ink shadow-lg outline-none'
-/** The look of a menu item, and of a menu's popup, shared with the overlap mark's menu. */
 export const MENU_ITEM =
   'flex cursor-default items-center px-3 py-1.5 outline-none select-none data-[highlighted]:bg-bp-line-soft'
 
-/**
- * The pane's menu, before zoom: Float a docked pane, Pop out a docked or floating one, and Dock a floating
- * or popped-out one. The menu opens in the window that holds the pane.
- */
 export function PaneMenu({ containerApi, group }: IDockviewHeaderActionsProps) {
   const location = useLocation(group)
   return (

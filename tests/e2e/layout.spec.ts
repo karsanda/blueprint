@@ -45,7 +45,6 @@ async function width(locator: Locator): Promise<number> {
   return b.width
 }
 
-/** Opens the app once to learn where it keeps its user data, then closes it. Returns the layout file of the Folder. */
 async function layoutFileOf(): Promise<{ folder: string; home: string; file: string }> {
   const first = await launch()
   const userData = await first.app.evaluate(({ app }) => app.getPath('userData'))
@@ -65,7 +64,6 @@ function panel(id: string, title: string, kind: string) {
   return { id, contentComponent: 'terminal', title, params: { kind }, renderer: 'always' }
 }
 
-/** A hand-built dockview layout: one group holding Claude and Shell, plus any extra panels. */
 function claudeAndShell(extra: string[] = []): object {
   const ids = ['claude-1', 'shell-1', ...extra]
   return {
@@ -139,7 +137,6 @@ test('given a changed layout, when the Developer reopens the Folder, then the la
 test('a Folder opened for the first time gets the default layout', async () => {
   const first = await launch()
   await expect.poll(() => probeText(first.page, 'shell-1')).toContain('fake-shell ready')
-  // The middle of the Claude pane, wherever the window's size puts it.
   const claude = (await groupWith(first.page, 'Claude').boundingBox())!
   await dropTab(first.page, 'Shell', claude.x + claude.width / 2, claude.y + claude.height / 2)
   await expect(first.page.locator('.dv-groupview')).toHaveCount(2)
@@ -187,11 +184,10 @@ test('given a layout saved without the Changes pane, when the Developer opens th
       ['Changes', 'Claude'].map((t) => groupWith(run.page, t).boundingBox()),
     )
     expect(changes!.x).toBeGreaterThanOrEqual(claude!.x + claude!.width)
-    // The saved active tab stays active, and the filled-in pane did not take the focus.
     await expect(groupWith(run.page, 'Claude').locator('.dv-tab.dv-active-tab')).toHaveText('Claude')
     await expect(groupWith(run.page, 'Claude')).toHaveClass(/dv-active-group/)
     await expect.poll(() => probeText(run.page, 'claude-1')).toContain('claude ready')
-    // Terminals stay mounted (renderer: 'always') while Shell is the hidden tab of its group.
+    // Terminals stay mounted (renderer: 'always') in a hidden tab.
     await expect(run.page.locator('[data-tab="shell-1"]')).toBeAttached()
     await expect.poll(() => probeText(run.page, 'shell-1')).toContain('fake-shell ready')
   } finally {

@@ -29,7 +29,7 @@ function closeAction(page: Page, title: string): Locator {
   return tab(page, title).locator('.dv-default-tab-action')
 }
 
-/** Clicks a tab's close action as the Developer does: hovering the tab first, which shows it on an inactive tab. */
+/** Hovers first: an inactive tab shows its close action only on hover. */
 async function clickClose(page: Page, title: string): Promise<void> {
   await tab(page, title).hover()
   await closeAction(page, title).click()
@@ -215,7 +215,6 @@ async function focusClaude(page: Page, title: string): Promise<void> {
   await expect(target).toHaveClass(/dv-active-tab/)
 }
 
-/** Brings a session's tab forward, then types into it. */
 async function typeIn(page: Page, log: string, title: string, tabId: string, text: string): Promise<void> {
   const hooks = tabId === 'claude-1' ? 'claude.hooks' : `claude${tabId.slice(7)}.hooks`
   const stops = () =>
@@ -397,7 +396,6 @@ test('closing the first Claude tab keeps the saved layout', async () => {
   }
 })
 
-/** Waits until the keyboard is in the tab's terminal, as the Developer sees the cursor there. */
 async function expectKeyboardIn(page: Page, tabId: string): Promise<void> {
   await expect(page.locator(`[data-tab="${tabId}"] .xterm-helper-textarea`)).toBeFocused()
 }
@@ -420,7 +418,7 @@ test('given two tabs in a pane, when the Developer clicks the other tab, then it
   await app.close()
 })
 
-/** Clicks a session's tab as a Developer does, holding the button briefly, and returns at once to type. */
+/** Holds the button briefly, as a Developer does, and returns at once to type. */
 async function clickTab(page: Page, title: string): Promise<void> {
   await page.locator('.dv-tab', { hasText: new RegExp(`^\\s*⚠?\\s*${title}\\s*$`) }).click({ delay: 80 })
 }

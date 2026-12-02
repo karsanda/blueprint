@@ -1,7 +1,6 @@
 import { type ElectronApplication, expect, test } from '@playwright/test'
 import { launch, popouts, probeCall, probeText, readLog, typeInto } from './launch'
 
-/** Runs `body`, then puts the Developer's clipboard back as it was. */
 async function keepingClipboard(app: ElectronApplication, body: () => Promise<void>): Promise<void> {
   const saved = await app.evaluate(({ clipboard }) => clipboard.readText())
   try {

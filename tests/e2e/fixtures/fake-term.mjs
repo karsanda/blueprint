@@ -6,10 +6,8 @@ import { basename, join, resolve } from 'node:path'
 
 const program = basename(process.argv[1])
 const log = process.env.BLUEPRINT_TEST_LOG
-// Each started fake claude takes the next instance number k, counted in claude.instances. The
-// first keeps the stem `claude`; instance k >= 2 uses `claude<k>`, so its logs and files stay apart.
-// A claude that exits on its own (the `~` key) hands its number to the next start, which is the
-// tab's Restart: a closed tab's number is never reused.
+// Each fake claude takes the next instance number k from claude.instances; k >= 2 uses the stem `claude<k>`.
+// One that exits on its own (`~`) hands its number to the next start, the tab's Restart.
 const readLines = (file) => {
   try {
     return readFileSync(join(log, file), 'utf8').trim().split('\n').filter(Boolean)
@@ -51,7 +49,6 @@ process.stdin.resume()
 process.stdout.write(`${program} ready\r\n`)
 process.stdout.on('resize', () => out('size', size() + '\n'))
 
-// As `claude`, it reads Blueprint's hook settings once and posts hook events on keys.
 const arg = (flag) => {
   const at = process.argv.indexOf(flag)
   return at < 0 ? undefined : process.argv[at + 1]
@@ -70,15 +67,12 @@ const hook = (() => {
 })()
 const interrupt =
   '{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]},"isSidechain":false,"userType":"external"}'
-// Posts run one at a time, in order.
 let posting = Promise.resolve()
-// Queues work behind earlier posts, so it runs once the post before it has had its reply.
-// A failed step is logged to stderr, so it never wedges the queue or reaches the terminal output.
+// Runs fn once earlier posts have had their reply. A failure goes to stderr, so it never wedges the queue.
 const later = (fn) => {
   posting = posting.then(fn).catch((err) => process.stderr.write(`fake ${name}: ${err}\n`))
 }
 let writes = 0
-// Whether the question to trust the Folder shows.
 let asking = false
 let shellCalls = 0
 const postNow = (event, extra = {}) => {
@@ -108,9 +102,7 @@ const hookKeys = {
   n: () => post('Notification', { notification_type: 'permission_prompt' }),
   t: () => post('PostToolUse'),
   s: () => post('Stop'),
-  // Claude ends its turn on a question in plain text.
   Q: () => post('Stop', { last_assistant_message: 'I found two configs.\n\nWhich one should I change?' }),
-  // Claude writes a file with its Write tool.
   w: () =>
     later(() => {
       const n = ++writes
@@ -122,7 +114,6 @@ const hookKeys = {
         tool_input: { file_path: file },
       })
     }),
-  // Claude edits notes.txt with its Edit tool.
   e: () =>
     later(async () => {
       const file = resolve('notes.txt')
@@ -132,7 +123,6 @@ const hookKeys = {
       await postNow('PostToolUse', { tool_name: 'Edit', tool_input: { file_path: file } })
       return undefined
     }),
-  // Claude runs a shell command that makes a file: Blueprint hears it before and after.
   b: () =>
     later(async () => {
       const id = `b${++shellCalls}`
@@ -141,7 +131,7 @@ const hookKeys = {
       writeFileSync(resolve('bash-made.txt'), 'made by a shell command\n')
       await postNow('PostToolUse', { tool_name: 'Bash', tool_use_id: id, tool_input: input })
     }),
-  // Claude Code asks whether to trust the Folder, as it does before any hook can fire. Enter answers it.
+  // Claude Code's trust question, which comes before any hook can fire. Enter answers it.
   T: () => {
     asking = true
     process.stdout.write(
@@ -154,7 +144,6 @@ const hookKeys = {
     asking = false
     process.stdout.write('\x1b[2J\x1b[Hclaude ready\r\n')
   },
-  // Claude makes a file through another program's tool, an MCP server's: Blueprint hears it before and after.
   m: () =>
     later(async () => {
       const id = `m${++shellCalls}`
@@ -170,8 +159,8 @@ const hookKeys = {
   // Claude Code's own message, as when a background command ends.
   g: () =>
     post('UserPromptSubmit', { prompt: '<task-notification>\n<task-id>b1</task-id>\n</task-notification>' }),
-  // Stands in for /clear: Claude Code ends the session, with reason `clear`, then gives the conversation a
-  // new session id and a new transcript. It waits behind earlier posts, so they still carry the old session.
+  // /clear: SessionEnd with reason `clear`, then a new session id and transcript, queued so earlier posts
+  // still carry the old session.
   c: () => {
     post('SessionEnd', { reason: 'clear' })
     later(() => {

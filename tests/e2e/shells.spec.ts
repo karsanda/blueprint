@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { dropTab, launch, probeText, readLog } from './launch'
 
-/** A tab by its exact title: `Shell` is also part of `Shell 2`. */
+/** Exact title: `Shell` is also part of `Shell 2`. */
 function tab(page: Page, title: string): Locator {
   return page.locator('.dv-tab', { hasText: new RegExp(`^\\s*${title}\\s*$`) })
 }
@@ -28,7 +28,7 @@ function closeAction(page: Page, title: string): Locator {
   return tab(page, title).locator('.dv-default-tab-action')
 }
 
-/** Clicks a tab's close action as the Developer does: hovering the tab first, which shows it on an inactive tab. */
+/** Hovers first: an inactive tab shows its close action only on hover. */
 async function clickClose(page: Page, title: string): Promise<void> {
   await tab(page, title).hover()
   await closeAction(page, title).click()
@@ -43,7 +43,6 @@ function alive(pid: number): boolean {
   }
 }
 
-/** Whether a process whose command line matches `pattern` runs anywhere. */
 function running(pattern: string): boolean {
   try {
     execFileSync('pgrep', ['-f', pattern], { stdio: 'ignore' })

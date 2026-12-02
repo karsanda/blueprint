@@ -6,7 +6,6 @@ import type { WindowBounds } from '../../shared/api'
 export interface SavedLayout {
   version: 1
   folder: string
-  /** The value of dockview's `toJSON()`. Main treats it as opaque. */
   dockview?: unknown
   window?: WindowBounds
 }
@@ -18,12 +17,10 @@ interface Rect {
   height: number
 }
 
-/** A Folder's name in Blueprint's own files: the first 16 hex digits of sha256(folder). */
 export function folderKey(folder: string): string {
   return createHash('sha256').update(folder).digest('hex').slice(0, 16)
 }
 
-/** The file that keeps this Folder's layout: `<userData>/layouts/<folderKey>.json`. */
 export function layoutFile(userData: string, folder: string): string {
   return join(userData, 'layouts', `${folderKey(folder)}.json`)
 }
@@ -43,7 +40,6 @@ export function validWindow(value: unknown): WindowBounds | undefined {
   return { x, y, width, height, maximized: maximized === true }
 }
 
-/** A file's JSON object, read once, or `null` when the file is missing, broken or holds no object. */
 export function readRecord(file: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
@@ -53,12 +49,10 @@ export function readRecord(file: string): Record<string, unknown> | null {
   }
 }
 
-/** Whether a later Blueprint wrote a file, by what `readRecord` gave. */
 export function newerVersion(record: Record<string, unknown> | null): boolean {
   return record !== null && typeof record.version === 'number' && record.version > 1
 }
 
-/** Reads a saved layout, or `null` when the file is missing or not one Blueprint wrote. */
 export function readLayout(file: string): SavedLayout | null {
   return layoutFrom(readRecord(file))
 }
@@ -72,7 +66,6 @@ function layoutFrom(record: Record<string, unknown> | null): SavedLayout | null 
   return layout
 }
 
-/** Merges the patch into the saved layout and writes it whole to `<file>.<pid>.tmp`, then renames it over the old one. */
 export function writeLayout(
   file: string,
   folder: string,
@@ -86,7 +79,7 @@ export function writeLayout(
   if (patch.dockview !== undefined) layout.dockview = patch.dockview
   if (patch.window !== undefined) layout.window = patch.window
   mkdirSync(dirname(file), { recursive: true })
-  // The process id keeps two Blueprints (one per Electron instance) from sharing a temp file.
+  // The process id keeps two Blueprints from sharing a temp file.
   const temp = `${file}.${process.pid}.tmp`
   writeFileSync(temp, JSON.stringify(layout))
   renameSync(temp, file)
@@ -108,10 +101,6 @@ function fitInto(bounds: Rect, area: Rect): Rect {
   return { x, y, width, height }
 }
 
-/**
- * The saved bounds when at least 100 × 100 px of them are on a work area, none otherwise. The
- * bounds are cut to the size of that work area and moved to lie within it.
- */
 export function initialWindow(
   saved: WindowBounds | undefined,
   workAreas: Rect[],

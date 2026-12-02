@@ -2,7 +2,6 @@ import { Toggle as TogglePrimitive } from '@base-ui/react/toggle'
 import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group'
 import { cn } from '@/lib/utils'
 
-/** A row of toggles where one is on, as a segmented switch. */
 function ToggleGroup({ className, ...props }: ToggleGroupPrimitive.Props) {
   return (
     <ToggleGroupPrimitive

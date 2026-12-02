@@ -9,7 +9,6 @@ import type {
 } from '../../../shared/api'
 import { findLifecycle, lifecycleOf, type TabBridge, TabLifecycle, type TabView, useTabs } from './lifecycle'
 
-/** A start main has not answered yet: the test answers it. */
 interface Pending {
   req: StartRequest
   answer(result: StartResult): Promise<void>
@@ -17,7 +16,6 @@ interface Pending {
 
 const noProgram = (): Promise<string | null> => Promise.resolve(null)
 
-/** Main as one tab sees it: the test answers each start and ends the program. */
 function fakeBridge() {
   const starts: Pending[] = []
   const stopped: string[] = []
@@ -49,7 +47,6 @@ function fakeBridge() {
     starts,
     stopped,
     resizes,
-    /** The start main has yet to answer. */
     pending(i = starts.length - 1): Pending {
       const p = starts[i]
       if (!p) throw new Error(`No start ${i}`)
@@ -63,7 +60,6 @@ function fakeBridge() {
   }
 }
 
-/** The terminal view: its size, its screen and what the lifecycle asked of it. */
 function fakeView(cols = 80, rows = 24) {
   const view = {
     cols,
@@ -96,7 +92,6 @@ function tab(kind: TerminalKind = 'claude', resume?: SavedConversation) {
   const life = new TabLifecycle(tabId, kind, resume, main.bridge)
   const { view, tabView } = fakeView()
   const state = () => useTabs.getState().tabs[tabId]
-  /** Starts the tab and answers its start. */
   const run = async (result: StartResult = RUNNING) => {
     life.attach(tabView)
     await main.pending().answer(result)

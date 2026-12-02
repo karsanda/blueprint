@@ -28,7 +28,6 @@ import { createReviewDir } from './review/git'
 import { createHookDir, hookSettings, writeHookSettings } from './status/hooks'
 import { type HookListener, startHookListener } from './status/listener'
 
-/** Where the window opens: the saved bounds when they are still on a display, the default otherwise. */
 function createWindow(start: ReturnType<typeof initialWindow>, background: string): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -39,26 +38,23 @@ function createWindow(start: ReturnType<typeof initialWindow>, background: strin
     show: false,
     webPreferences: pageWebPreferences(),
   })
-  // Blueprint asks for no browser permissions. Denying them also keeps the ligatures add-on on its built-in list.
-  // The Folder pages share the session, so this covers them too.
+  // Denying all also keeps the ligatures add-on on its built-in list. Folder pages share this session.
   win.webContents.session.setPermissionRequestHandler((_wc, _permission, done) => done(false))
   win.once('ready-to-show', () => {
     if (start.maximized) win.maximize()
     win.show()
   })
-  // The shell page opens no window.
   guardPage(win.webContents, () => false)
   devToolsKey(win.webContents)
   return win
 }
 
-/** A page of Blueprint's renderer: from the dev server in `pnpm dev`, from blueprint://app/ otherwise. */
 function pageUrl(file: string): string {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   return !app.isPackaged && devUrl ? `${devUrl}/${file}` : `blueprint://app/${file}`
 }
 
-// `blueprint <folder>` from a terminal: hand over to a detached copy and give the prompt back.
+// `blueprint <folder>` from a terminal: a detached copy gives the prompt back.
 const isCopy = takeDetachMarker(process.env)
 if (shouldDetach({ packaged: app.isPackaged, stdinIsTTY: process.stdin.isTTY, isCopy })) {
   spawn(process.execPath, detachedArgs(process.argv, process.cwd()), {
@@ -69,7 +65,6 @@ if (shouldDetach({ packaged: app.isPackaged, stdinIsTTY: process.stdin.isTTY, is
   process.exit(0)
 }
 
-// `pnpm dev` keeps its settings apart from the installed app's.
 const devData = devUserData({
   packaged: app.isPackaged,
   name: app.getName(),
@@ -77,8 +72,7 @@ const devData = devUserData({
 })
 if (devData) app.setPath('userData', devData)
 
-// One Blueprint per user data: a second start hands its Folder to the running one, which adds and shows it,
-// and exits. The e2e tests of two Blueprints on one Folder (#29) skip the lock.
+// One Blueprint per user data. The e2e tests of two Blueprints on one Folder (#29) skip the lock.
 const ownInstance = process.env['BLUEPRINT_E2E'] === '1' && process.env['BLUEPRINT_E2E_OWN_INSTANCE'] === '1'
 const firstBlueprint = ownInstance || app.requestSingleInstanceLock()
 if (!firstBlueprint) app.quit()
@@ -88,9 +82,8 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'blueprint', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ])
 
-// No app menu on Ubuntu: its shortcuts (Ctrl+W closes, Ctrl+R reloads) would take keys from the terminals.
-// macOS gets a small standard one, for Cmd+C, Cmd+V and Cmd+Q.
-// The window's Folders, once it exists: the menu's File › Open Folder… and the hook listener act on them.
+// No app menu outside macOS: its shortcuts (Ctrl+W, Ctrl+R) would take keys from the terminals. macOS needs
+// one for Cmd+C, Cmd+V and Cmd+Q.
 let folders: FolderWindow | undefined
 Menu.setApplicationMenu(
   process.platform === 'darwin'
@@ -98,7 +91,6 @@ Menu.setApplicationMenu(
     : null,
 )
 
-// A second start comes in through here, once the window and its Folders exist.
 let foldersReady: (folders: FolderWindow) => void = () => undefined
 const whenFolders = new Promise<FolderWindow>((resolve) => {
   foldersReady = resolve
@@ -120,8 +112,7 @@ void app.whenReady().then(async () => {
     const file = rendererFile(rendererDir, request.url)
     return file ? net.fetch(pathToFileURL(file).toString()) : new Response(null, { status: 404 })
   })
-  // Started by the desktop, Blueprint takes the login shell's environment before it starts any program, so
-  // Claude Code and its tools find what the Developer's terminal would.
+  // Started from the desktop, programs need the login shell's environment to find what a terminal would.
   if (needsLoginEnvironment(process.env)) {
     const login = await loginEnvironment(process.env['SHELL'] || userInfo().shell || '/bin/sh')
     if (login) process.env = mergeEnvironment(process.env, login)
@@ -129,7 +120,6 @@ void app.whenReady().then(async () => {
   const folder = resolveFolder(process.argv, { packaged: app.isPackaged, cwd: process.cwd() })
   const userData = app.getPath('userData')
   const savedFolders = readFoldersFile(foldersFile(userData))
-  // The colour theme: every page reads it, and hears each change. Set once the window exists.
   let onAppearance: ((next: ReturnType<AppearanceService['get']>) => void) | undefined
   const appearance = new AppearanceService(
     readThemeChoice(settingsFile(userData)),
@@ -143,8 +133,7 @@ void app.whenReady().then(async () => {
     },
     (next) => onAppearance?.(next),
   )
-  // The window is created after the listener and settings file exist, so every handler is
-  // there before any page loads.
+  // The window comes after the listener and settings file, so every handler exists before any page loads.
   let win: BrowserWindow | undefined
   let reviewDir: ReturnType<typeof createReviewDir> | undefined
   let listener: HookListener | undefined
@@ -153,11 +142,9 @@ void app.whenReady().then(async () => {
   try {
     reviewDir = createReviewDir(userData)
     const l = (listener = await startHookListener((startKey, e) => {
-      // A hook goes to the Folder whose tab's start made its key.
       return folders?.hook(startKey, e)
     }))
     const hd = (hookDir = createHookDir())
-    // The window's place belongs to the window; a Blueprint that never saved one takes the Folder's old place.
     const bounds =
       savedFolders?.window ??
       (folder.folder ? readLayout(layoutFile(userData, folder.folder))?.window : undefined)
@@ -180,7 +167,7 @@ void app.whenReady().then(async () => {
   } catch (err) {
     // A window without status would show Idle while Claude waits, which is worse than no window.
     dialog.showErrorBox('Blueprint could not start', err instanceof Error ? err.message : String(err))
-    // The cleanup below is not registered yet, so remove what was already made.
+    // The cleanup below is not registered yet.
     win?.destroy()
     void listener?.close()
     hookDir?.remove()
@@ -209,15 +196,14 @@ void app.whenReady().then(async () => {
     folderWindow.broadcast('onAppearance', next)
   }
   registerIpc(folderWindow, userData, appearance)
-  // The Folders open when Blueprint last quit open again, with the named one. The shell page loads once their
-  // runtimes are open, as the window's page did, so it never shows the start screen for a Folder that is
-  // opening. Each Folder's page loads once the shell page gives it its area.
+  // The shell page loads once the Folders' runtimes are open, so it never shows the start screen for a Folder
+  // that is opening.
   const start = foldersToOpen(savedFolders, folder.folder, isDirectory)
   await folderWindow.restore(start.open, start.shown)
   foldersReady(folderWindow)
   void window.loadURL(pageUrl('shell.html'))
   keepWindowBounds(window, userData)
-  // Any Blueprint window coming to the front refreshes the review: a pop-out may hold the Changes pane.
+  // Any window, not just the main one: a pop-out may hold the Changes pane.
   app.on('browser-window-focus', () => folderWindow.refreshShownReview())
   // Both events fire on quit, so the cleanup runs once.
   let cleaned = false
@@ -230,17 +216,14 @@ void app.whenReady().then(async () => {
     hookDir?.remove()
     reviewDir?.remove()
   }
-  // No terminal outlives the window: quitting ends every Claude session and shell.
   app.on('window-all-closed', () => {
     e2eLog('all windows closed')
     cleanUp()
     app.quit()
   })
-  // Each Folder page saves its layout, with its pop-outs still in place, before anything else closes: a
-  // pop-out that closed first would dock its pane back, and not come back. So closing the window and quitting
-  // both wait for closeAll first.
+  // Folder pages save their layout with pop-outs still open before anything else closes: a pop-out closed
+  // first would dock its pane back. So closing and quitting both wait for closeAll.
   let foldersClosed = false
-  // Whatever fails while the Folders close, the window still closes and the app still quits.
   const closeFolders = (): Promise<void> =>
     folderWindow
       .closeAll()
@@ -274,7 +257,6 @@ void app.whenReady().then(async () => {
   })
 })
 
-/** Saves the window's normal bounds 500 ms after the last move or resize, and at once on close. */
 function keepWindowBounds(win: BrowserWindow, userData: string): void {
   let timer: NodeJS.Timeout | undefined
   const save = (): void => {

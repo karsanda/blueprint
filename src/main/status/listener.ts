@@ -73,10 +73,6 @@ function readBody(req: IncomingMessage, res: ServerResponse, onBody: (body: stri
   })
 }
 
-/**
- * Listens on 127.0.0.1 for Claude Code's HTTP hooks, posted to /hook/<startKey>. Requests need the
- * bearer token. Replies are always empty, and wait for the handler to finish.
- */
 export async function startHookListener(
   onEvent: (startKey: string, e: HookInput) => void | Promise<void>,
 ): Promise<HookListener> {

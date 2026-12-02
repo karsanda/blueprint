@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { dropTab, launch, probeText } from './launch'
 
-/** A tab by its exact title: `Claude` is also part of `Claude 2`. */
+/** Exact title: `Claude` is also part of `Claude 2`. */
 function tab(page: Page, title: string): Locator {
   return page.locator('.dv-tab', { hasText: new RegExp(`^\\s*${title}\\s*$`) })
 }
@@ -10,7 +10,6 @@ function groupWith(page: Page, title: string): Locator {
   return page.locator('.dv-groupview', { has: tab(page, title) })
 }
 
-/** dockview's floating panes. */
 const floating = (page: Page) => page.locator('.dv-resize-container')
 
 async function box(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {

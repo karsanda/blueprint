@@ -6,7 +6,6 @@ import type { FolderArea } from '../shared/api'
 import { type Audience, CALLS, callNames, type CallName } from '../shared/channels'
 import type { AppearanceRoute, IpcDeps, IpcRoutes } from './ipc'
 
-/** Every part of main a call can reach records its name here. */
 const touched = vi.hoisted(() => [] as string[])
 const channels = vi.hoisted(() => new Map<string, (e: { sender: object }, ...args: unknown[]) => unknown>())
 
@@ -29,7 +28,6 @@ vi.mock('electron', () => ({
 const { registerIpc } = await import('./ipc')
 const { layoutFile } = await import('./layout/store')
 
-/** Records a call of `name`, and answers with `value`. */
 function reach<T>(name: string, value: T): () => T {
   return () => {
     touched.push(name)
@@ -94,7 +92,6 @@ beforeEach(() => {
   touched.length = 0
 })
 
-/** Arguments each call's own page may send. */
 const VALID: Record<CallName, unknown[]> = {
   getFolder: [],
   getFolders: [],
@@ -135,7 +132,6 @@ const WRONG_PAGES: Record<Audience, object[]> = {
   any: [strangerPage],
 }
 
-/** Makes a call as a page does; an invoke's refusal comes back as `refused`. */
 async function call(name: CallName, sender: object, args: unknown[]): Promise<unknown> {
   const listener = channels.get(CALLS[name].channel)
   if (!listener) throw new Error(`Nothing listens on ${CALLS[name].channel}`)
@@ -146,7 +142,6 @@ async function call(name: CallName, sender: object, args: unknown[]): Promise<un
   }
 }
 
-/** Asks for the appearance synchronously, as preload does before the page draws. */
 function now(sender: object): unknown {
   const e: { sender: object; returnValue?: unknown } = { sender }
   channels.get('appearance:now')?.(e)
@@ -155,7 +150,7 @@ function now(sender: object): unknown {
 
 const names = callNames()
 const invokes = names.filter((name) => CALLS[name].kind === 'invoke')
-/** The calls that only read or write the Folder's own state and layout file, which reach no other part. */
+/** Calls that touch only the Folder's own state and layout file. */
 const OWN_STATE: CallName[] = ['getFolder', 'getLayout', 'saveLayout']
 const reaching = names.filter((name) => !OWN_STATE.includes(name))
 

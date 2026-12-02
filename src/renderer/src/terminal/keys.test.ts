@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 import { folderKeyAction, terminalKeyAction, workspaceKeyAction } from './keys'
 
-/** The physical key a character sits on, as `KeyboardEvent.code` names it. */
 const codeOf = (k: string): string =>
   /^[a-z]$/i.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : k
 

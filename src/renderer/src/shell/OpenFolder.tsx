@@ -1,7 +1,6 @@
 import type { RecentFolder } from '../../../shared/api'
 import { Button } from '@/components/ui/button'
 
-/** The start screen: Open Folder, and the recent Folders to open again with a click. */
 export function OpenFolder({
   problem,
   recent,

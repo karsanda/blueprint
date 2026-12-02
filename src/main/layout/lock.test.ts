@@ -14,7 +14,6 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-/** A lock file another Blueprint wrote. */
 function heldBy(file: string, pid: number | string): void {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, `${pid}\n`)

@@ -14,7 +14,6 @@ const RANGES: { range: ReviewRange; label: string }[] = [
 ]
 const LETTER = { added: 'A', modified: 'M', deleted: 'D' } as const
 
-/** The divider's panels. They become DOM ids, so they name the pane. */
 const LIST = 'changes-list'
 const DIFFERENCE = 'changes-difference'
 
@@ -22,7 +21,6 @@ type PartName = 'list' | 'difference'
 interface ScrollPosition {
   top: number
   left: number
-  /** The row at the top of a part whose rows have keys, and how far below the part's top that row starts. */
   row?: TopRow
 }
 interface TopRow {
@@ -30,7 +28,6 @@ interface TopRow {
   offset: number
 }
 
-/** The Changes pane: the list of Changes, and the difference of the picked one beside or below it. */
 export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   const state = useReview((s) => s.state)
   const range = useReview((s) => s.range)
@@ -40,7 +37,7 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   const arrangement = useArrangement(api)
   const root = useRef<HTMLDivElement>(null)
   const pages = usePageChanges(api, root)
-  // Outlives the divider, so each part takes back its scroll position when the divider is rebuilt.
+  // Outlives the rebuilt divider, so each part can take back its scroll position.
   const scroll = useRef<Record<PartName, ScrollPosition>>({
     list: { top: 0, left: 0 },
     difference: { top: 0, left: 0 },
@@ -53,7 +50,6 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   useEffect(() => {
     window.blueprint.setReviewView({ range, visible, tabId: shownTab })
   }, [range, visible, shownTab])
-  // A pane that goes away is no longer visible, whatever it last reported.
   useEffect(
     () => () => {
       const last = useReview.getState()
@@ -64,13 +60,11 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
 
   return (
     <div ref={root} className="bp-changes" data-tab="changes" data-arrangement={arrangement}>
-      {/* Rebuilt for each arrangement, so it takes that arrangement's size, and each time the pane lands in
-          another window's page, so the divider listens to that page. */}
+      {/* Rebuilt per arrangement to take its size, and per page so the divider listens to that page. */}
       <ResizablePanelGroup
         key={`${arrangement}-${pages}`}
         orientation={arrangement === 'beside' ? 'horizontal' : 'vertical'}
         onLayoutChanged={(layout, meta) => {
-          // Only the Developer's drags and keys are saved, once each ends.
           const value = (meta.requestedLayout ?? layout)[LIST]
           if (!meta.isUserInteraction || value === undefined) return
           api.updateParameters({
@@ -127,11 +121,7 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   )
 }
 
-/**
- * One part of the pane. It scrolls on its own, and takes back its scroll position when the divider is rebuilt.
- * A part whose rows carry a `rowKey` attribute takes back the row that was at its top: in a narrower part its
- * rows wrap, so the same offset would show other rows.
- */
+/** Takes back the top row by `rowKey`, not the offset: rows wrap differently in a narrower part. */
 function Part({
   name,
   rowKey,
@@ -146,7 +136,7 @@ function Part({
   children: ReactNode
 }) {
   const el = useRef<HTMLDivElement>(null)
-  // Once, after the part's content is in place and before the rebuilt part is drawn.
+  // Layout effect: restore before the rebuilt part is drawn.
   useLayoutEffect(() => {
     const position = kept(name)
     if (!el.current) return
@@ -174,7 +164,6 @@ function Part({
   )
 }
 
-/** The first row in view in `part`, by its `rowKey` attribute, and how far below the part's top it starts. */
 function topRow(part: HTMLElement, rowKey: string): TopRow | undefined {
   const top = part.getBoundingClientRect().top
   for (const row of part.querySelectorAll(`[${rowKey}]`)) {
@@ -184,7 +173,6 @@ function topRow(part: HTMLElement, rowKey: string): TopRow | undefined {
   return undefined
 }
 
-/** The scroll offset that puts `row` back where it was in `part`, or undefined when that row is gone. */
 function scrollToRow(part: HTMLElement, rowKey: string, row: TopRow | undefined): number | undefined {
   if (!row) return undefined
   const match = [...part.querySelectorAll(`[${rowKey}]`)].find((r) => r.getAttribute(rowKey) === row.key)
@@ -193,9 +181,8 @@ function scrollToRow(part: HTMLElement, rowKey: string, row: TopRow | undefined)
 }
 
 /**
- * Counts the times the pane lands in another window's page. dockview moves a pane between the main window and
- * pop-outs, and keeps a hidden tab out of any page until it shows, so the page is checked once the pane shows
- * or moves, and only a pane that is in its page counts.
+ * dockview moves a pane between windows' pages and keeps a hidden tab out of any page until it shows, so the
+ * page is checked once the pane shows or moves, and only a connected pane counts.
  */
 function usePageChanges(api: IDockviewPanelProps['api'], root: RefObject<HTMLDivElement | null>): number {
   const [pages, setPages] = useState(0)
@@ -226,7 +213,6 @@ function usePageChanges(api: IDockviewPanelProps['api'], root: RefObject<HTMLDiv
   return pages
 }
 
-/** Beside or above, by the width dockview gives the pane; a pane with no size keeps what it has. */
 function useArrangement(api: IDockviewPanelProps['api']): Arrangement {
   const [arrangement, setArrangement] = useState<Arrangement>(() =>
     arrangementFor(api.width, api.height, 'above'),
@@ -271,7 +257,6 @@ function ChangeRow({ change: c, onPick }: { change: Change; onPick: () => void }
   )
 }
 
-/** True while the pane is shown and the window is in view. */
 function useVisible(api: IDockviewPanelProps['api']): boolean {
   const [visible, setVisible] = useState(() => api.isVisible && document.visibilityState === 'visible')
   useEffect(() => {

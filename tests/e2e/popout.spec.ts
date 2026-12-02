@@ -19,7 +19,7 @@ import {
 
 keepKeyTrails()
 
-/** Puts the keyboard in a tab's terminal in `win`; a window that has just opened may take a moment to accept it. */
+/** A window that has just opened may take a moment to accept the keyboard. */
 async function focusTerminal(win: Page, tabId: string): Promise<void> {
   const textarea = win.locator(`[data-tab="${tabId}"] .xterm-helper-textarea`)
   await expect(async () => {
@@ -28,7 +28,6 @@ async function focusTerminal(win: Page, tabId: string): Promise<void> {
   }).toPass()
 }
 
-/** Closes the pop-out windows from main, as the Developer closing them would. */
 async function closePopouts(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => {
     for (const w of BrowserWindow.getAllWindows())
@@ -375,7 +374,6 @@ test('the line between the list and the difference drags in a popped-out Changes
   await app.close()
 })
 
-/** Drags the line between the list and the difference 60 px along its axis in `win`; gives how far the list grew. */
 async function dragLine(win: Page): Promise<number> {
   const pane = win.locator('[data-tab="changes"]')
   const list = pane.locator('[data-part="list"]')
@@ -398,7 +396,6 @@ async function dragLine(win: Page): Promise<number> {
   return (await size()) - before
 }
 
-/** Moves Claude into the Changes pane, so Changes is that pane's background tab. */
 async function claudeIntoChanges(page: Page): Promise<void> {
   await focusTerminal(page, 'claude-1')
   await page.keyboard.press('Control+Shift+Alt+KeyL')

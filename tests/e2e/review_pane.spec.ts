@@ -17,7 +17,6 @@ async function box(page: Page, part: 'list' | 'difference') {
   return b
 }
 
-/** Opens a Folder where Claude has edited notes.txt, and picks it. */
 async function pickedNotes(): Promise<Awaited<ReturnType<typeof launch>>> {
   const launched = await launch({ folder: gitFolder() })
   const { page } = launched
@@ -30,7 +29,6 @@ async function pickedNotes(): Promise<Awaited<ReturnType<typeof launch>>> {
 
 const separator = (win: Page) => win.locator('[data-tab="changes"] [role="separator"]')
 
-/** Drags the line between the list and the difference by (dx, dy). */
 async function dragLine(win: Page, dx: number, dy: number): Promise<void> {
   const b = await separator(win).boundingBox()
   if (!b) throw new Error('no line between the list and the difference')
@@ -142,8 +140,8 @@ test('a Changes pane in a column keeps its arrangement and its difference behind
   await dropTab(page, 'Changes', ...(await middle('Claude', 0.95)))
   await expect(page.locator('.dv-groupview')).toHaveCount(3)
   await expect(pane(page)).toHaveAttribute('data-arrangement', 'above')
-  // dockview hides a pane in a column behind a zoom by giving it no height. Record any flip, and mark the
-  // difference part, which a flip would rebuild.
+  // dockview hides a pane behind a zoom by giving it no height. Record any flip, and mark the difference part,
+  // which a flip would rebuild.
   await page.evaluate(() => {
     const root = document.querySelector('[data-tab="changes"]')!
     new MutationObserver(() => {
@@ -163,7 +161,6 @@ test('a Changes pane in a column keeps its arrangement and its difference behind
 
 const scrollTop = (part: ReturnType<typeof listPart>) => part.evaluate((el) => el.scrollTop)
 
-/** The path of the first list row in view: the rows a Developer was looking at. */
 const topRow = (part: ReturnType<typeof listPart>) =>
   part.evaluate((el) => {
     const top = el.getBoundingClientRect().top
@@ -174,9 +171,8 @@ const topRow = (part: ReturnType<typeof listPart>) =>
 test('a rebuilt Changes pane shows the same difference at once, at the same scroll positions', async () => {
   const folder = gitFolder()
   const { app, page, log } = await launch({ folder })
-  // The same size on every runner: it fits macOS CI's 1024 × 768 screen, zooming the pane still makes it wide
-  // enough to put the list beside the difference, and the list is then narrow enough that its rows wrap. So the
-  // rebuilt list must keep its rows in view, not just its offset.
+  // Fits macOS CI's 1024 × 768 screen, is wide enough when zoomed to put the list beside the difference, and
+  // narrow enough that list rows wrap, so the rebuilt list must keep its rows in view, not just its offset.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1024, 640))
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await typeInto(page, 'claude-1', 'p')
@@ -228,7 +224,6 @@ test('the line between the list and the difference has a name, and shows when it
   await expect(line).toBeVisible()
   const band = () => line.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)
   expect(await band()).toBe('rgba(0, 0, 0, 0)')
-  // Tab from the range switch reaches the line next, as a keyboard user would.
   await page.getByRole('button', { name: 'This session' }).focus()
   await page.keyboard.press('Tab')
   await expect(line).toBeFocused()

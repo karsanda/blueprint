@@ -45,22 +45,19 @@ function alive(pid: number): boolean {
   }
 }
 
-/** The pid of each start a fake program logged in `file`. */
 function pidsIn(log: string, file: string): number[] {
   return lines(readLog(log, file)).map((l): number => JSON.parse(l).pid)
 }
 
-/** The light in a Folder's row, which shows the most urgent status of its Claude sessions. */
 function light(shell: Page, folder: string): Locator {
   return row(shell, folder).locator('.bp-light')
 }
 
-/** A tab by its exact title: `Shell` is also part of `Shell 2`. */
+/** Exact title: `Shell` is also part of `Shell 2`. */
 function tab(page: Page, title: string): Locator {
   return page.locator('.dv-tab', { hasText: new RegExp(`^\\s*${title}\\s*$`) })
 }
 
-/** Renames a shell tab as the Developer does: double-click its title, type the name, Enter. */
 async function rename(page: Page, from: string, to: string): Promise<void> {
   await tab(page, from).locator('.dv-default-tab-content, .bp-tab-name').first().dblclick()
   const field = page.getByRole('textbox', { name: 'Shell name' })
@@ -77,12 +74,11 @@ function paths(state: ReviewState | undefined): [string, boolean][] | undefined 
     : undefined
 }
 
-/** The highest `tick<n>` a terminal shows, or 0. */
 function highestTick(text: string): number {
   return Math.max(0, ...[...text.matchAll(/tick(\d+)/g)].map((m) => Number(m[1])))
 }
 
-/** A Claude tab's status as its pane shows it; read by evaluate, so it works on a hidden Folder's page. */
+/** Read by evaluate, so it works on a hidden Folder's page. */
 function statusOf(page: Page, tabId: string): Promise<string | null> {
   return page.evaluate(
     (id) => document.querySelector(`[data-tab="${id}"]`)?.getAttribute('data-status') ?? null,
@@ -90,7 +86,6 @@ function statusOf(page: Page, tabId: string): Promise<string | null> {
   )
 }
 
-/** Two open Folders, the second one shown; the first one's Claude has started. */
 async function hiddenFirst(): Promise<{ run: Launched; b: string }> {
   const run = await launch()
   await ready(run.page)
@@ -143,7 +138,7 @@ test('given two open Folders, when the Developer shows the first again, then its
   const run = await launch()
   const pageA = run.page
   await expect.poll(() => probeText(pageA, 'claude-1')).toContain('claude ready')
-  // Any fit after the start has reached the program.
+  // Let any fit after the start reach the program.
   await pageA.waitForTimeout(300)
   const now = async () => ({
     tabs: await pageA.evaluate(() =>
@@ -177,7 +172,7 @@ test('given a shell runs a program in one Folder, when the Developer shows anoth
   await run.app.close()
 })
 
-/** Whether the pop-out window is visible, asked of main: a hidden Folder's page still reports `visible`. */
+/** Asked of main: a hidden Folder's page still reports `visible`. */
 function popoutVisible(app: ElectronApplication): Promise<boolean[]> {
   return app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
@@ -229,7 +224,6 @@ test('given a pop-out is minimized, when the window lays out its Folder again, t
   await run.app.close()
 })
 
-/** Whether the pop-out window is minimized, asked of main. */
 function popoutMinimized(app: ElectronApplication): Promise<boolean[]> {
   return app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
@@ -245,8 +239,7 @@ test('given a pop-out is minimized, when the Developer shows another Folder and 
   await run.app.evaluate(({ BrowserWindow }) => {
     const pop = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('popout.html'))
     if (!pop) throw new Error('No pop-out window')
-    // A desktop cannot bring back minimized a window that was hidden: GNOME and macOS leave it hidden, with no
-    // Dock or taskbar entry. So a minimized pop-out is never hidden.
+    // GNOME and macOS cannot bring back minimized a window that was hidden, so a minimized pop-out is never hidden.
     const hide = pop.hide.bind(pop)
     pop.hide = () => {
       globalThis.popoutHidden = true
@@ -439,7 +432,7 @@ test('a Folder another Blueprint holds starts new conversations there and says w
   await expect.poll(() => probeText(first.page, 'claude-1')).toContain('claude ready')
   await typeInto(first.page, 'claude-1', 'p')
   await expect.poll(() => readLog(first.log, 'claude.hooks')).toContain('UserPromptSubmit 204')
-  // The first Blueprint saves the conversation with its layout.
+  // Let the first Blueprint save the conversation with its layout.
   await first.page.waitForTimeout(1000)
   const second = await launch({ home: first.home, ownInstance: true })
   try {
@@ -459,7 +452,7 @@ test('closing a Folder lets another Blueprint resume its conversation there', as
   await showFolder(first, first.folder)
   await typeInto(first.page, 'claude-1', 'p')
   await expect.poll(() => readLog(first.log, 'claude.hooks')).toContain('UserPromptSubmit 204')
-  // The first Blueprint saves the conversation with the Folder's layout.
+  // Let the first Blueprint save the conversation with the Folder's layout.
   await first.page.waitForTimeout(1000)
   await closeFolderRow(first.shell, first.folder)
   await first.page
@@ -487,7 +480,6 @@ test('closing a Folder lets another Blueprint resume its conversation there', as
   }
 })
 
-/** Closes a Folder from its sidebar row, as the Developer does: hover the row, click its close button. */
 async function closeFolderRow(shell: Page, folder: string): Promise<void> {
   await row(shell, folder).hover()
   await row(shell, folder)
@@ -495,12 +487,10 @@ async function closeFolderRow(shell: Page, folder: string): Promise<void> {
     .click()
 }
 
-/** The pids of the first Folder's Claude and shell. */
 function aPids(run: Launched): number[] {
   return [...pidsIn(run.log, 'claude.start'), ...pidsIn(run.log, 'fake-shell.start')]
 }
 
-/** Two Folders where A shows and its Claude works, so closing A asks first. */
 async function workingFolderA(): Promise<{ run: Launched; b: string; dialog: Locator; pids: number[] }> {
   const run = await launch()
   await ready(run.page)

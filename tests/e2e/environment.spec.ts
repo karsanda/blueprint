@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { launch, probeText, readLog } from './launch'
 
-/** A home whose login profile marks the environment and puts its own folder first on PATH. */
 function homeWithProfile(): string {
   const home = mkdtempSync(join(process.env.BLUEPRINT_E2E_ROOT ?? tmpdir(), 'blueprint-e2e-home-'))
   mkdirSync(join(home, 'extra'))

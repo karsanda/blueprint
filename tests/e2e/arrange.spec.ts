@@ -32,7 +32,6 @@ test('given two panes, when the Developer drags the gap, then both panes resize 
   const [claudeBefore, changesBefore] = [await box(claude), await box(changes)]
   const claudeCols = (await probeSize(page, 'claude-1'))!.cols
 
-  // The gap between Claude and Changes is the vertical sash that sits between their edges.
   const sashes = await page.locator('.dv-sash').evaluateAll((els) =>
     els.map((e) => {
       const { x, y, width, height } = e.getBoundingClientRect()

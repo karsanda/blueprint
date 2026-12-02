@@ -2,41 +2,28 @@ import type { BlueprintApi } from './api'
 import { isFolderStatus } from './status'
 import { isThemeChoice } from './theme'
 
-/**
- * Every call between Blueprint's pages and main, in one table. Preload builds `window.blueprint` from it,
- * and main answers each call only from the page it is for, with arguments its check accepts.
- *
- * `appearance:now` is not here: preload asks it synchronously before the page draws, and main answers it
- * apart.
- */
+/** `appearance:now` is not in this table: preload asks it synchronously before the page draws. */
 
-/** Who may make a call: the window's shell page, a Folder's page, or either. */
 export type Audience = 'shell' | 'folder' | 'any'
 
-/** A page-to-main call: `invoke` waits for main's answer, `send` does not. */
 export interface CallSpec {
   readonly channel: string
   readonly kind: 'invoke' | 'send'
   readonly audience: Audience
-  /** Whether the arguments a page sent are ones main can act on. */
   readonly args: (args: readonly unknown[]) => boolean
 }
 
-/** A main-to-page push. `byTab` pushes start with a tab id, and each subscription hears one tab's. */
 export interface PushSpec {
   readonly channel: string
   readonly byTab: boolean
 }
 
-/** Fields of `window.blueprint` that preload fills in itself, not through a channel. */
 type Fields = 'e2e' | 'platform' | 'appearance'
 
-/** The `window.blueprint` methods that subscribe to pushes from main. */
 export type PushName = Extract<keyof BlueprintApi, `on${string}`>
 
-/** Every page-to-main call: `window.blueprint`'s, and the one preload makes itself. */
 export interface PageCalls extends Omit<BlueprintApi, Fields | PushName> {
-  /** A Folder page answers close requests from now on: sent once it subscribes to them. */
+  /** Sent once a Folder page subscribes to close requests. */
   readonly listensForClose: () => void
 }
 
@@ -51,7 +38,6 @@ const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
 const isSize = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0
 const anything = (): boolean => true
 
-/** Whether a page sent a usable area: four finite numbers, none below 0. */
 export function isArea(value: unknown): boolean {
   if (!isRecord(value)) return false
   return ['x', 'y', 'width', 'height'].every((k) => {
@@ -60,7 +46,6 @@ export function isArea(value: unknown): boolean {
   })
 }
 
-/** Whether a page sent a Folder key's action: a kind it knows, and for a Folder's number, 0 to 8. */
 export function isFolderKeyAction(value: unknown): boolean {
   if (!isRecord(value)) return false
   if (value.kind === 'add-folder' || value.kind === 'toggle-sidebar') return true
@@ -74,7 +59,6 @@ export function isFolderKeyAction(value: unknown): boolean {
   )
 }
 
-/** Whether a page asked for a start main can make: a tab, a kind, a size and maybe a conversation. */
 export function isStartRequest(value: unknown): boolean {
   if (!isRecord(value)) return false
   const { tabId, kind, cols, rows, resume } = value
@@ -87,7 +71,6 @@ export function isStartRequest(value: unknown): boolean {
   )
 }
 
-/** Whether a page sent what its Changes pane shows. */
 export function isReviewView(value: unknown): boolean {
   if (!isRecord(value)) return false
   const { range, visible, tabId } = value
@@ -96,12 +79,10 @@ export function isReviewView(value: unknown): boolean {
   )
 }
 
-/** A check that takes exactly these arguments, each passing its own check. */
 function args(...checks: ((value: unknown) => boolean)[]): CallSpec['args'] {
   return (sent) => sent.length === checks.length && checks.every((check, i) => check(sent[i]))
 }
 
-/** One call's entry, with its kind and audience as literals, so main's handlers know their caller. */
 interface Spec<K extends CallSpec['kind'], A extends Audience> extends CallSpec {
   readonly kind: K
   readonly audience: A
@@ -129,7 +110,7 @@ export const CALLS = {
   setSidebar: send('folders:sidebar', 'shell', args(isBoolean)),
   openRecent: send('folders:open-recent', 'shell', args(isString)),
   forgetRecent: send('folders:forget-recent', 'shell', args(isString)),
-  // The keys act from whichever Blueprint page has the keyboard: the shell page or a Folder page.
+  // 'any': the keys act from whichever page has the keyboard.
   runFolderKey: send('folders:key', 'any', args(isFolderKeyAction)),
   setSettingsOpen: send('folders:settings', 'shell', args(isBoolean)),
   getAppearance: invoke('appearance:get', 'any'),
@@ -146,7 +127,7 @@ export const CALLS = {
   clearOverlap: send('review:clear-overlap', 'folder', args(isString)),
   reviewDiff: invoke('review:diff', 'folder', args(isString)),
   getLayout: invoke('layout:get', 'folder'),
-  // The layout is dockview's own JSON, which main only stores.
+  // Dockview's own JSON, which main only stores.
   saveLayout: send('layout:save', 'folder', args(anything)),
 } satisfies Record<CallName, CallSpec>
 
@@ -163,24 +144,19 @@ export const PUSHES = {
   onConversation: { channel: 'claude:conversation', byTab: false },
 } as const satisfies Record<PushName, PushSpec>
 
-/** The callback a push's subscription takes: its last parameter. */
 type Callback<K extends PushName> =
   Parameters<BlueprintApi[K]> extends [...unknown[], infer C extends (...args: never[]) => void] ? C : never
 
-/** What main sends with a push: the tab first for a `byTab` one, then what the callback hears. */
 export type PushArgs<K extends PushName> = (typeof PUSHES)[K]['byTab'] extends true
   ? [tabId: string, ...Parameters<Callback<K>>]
   : Parameters<Callback<K>>
 
-/** Every call's name, in the table's order. */
 export function callNames(): CallName[] {
   return Object.keys(CALLS).filter((name): name is CallName => name in CALLS)
 }
 
-/** Every push's name, in the table's order. */
 export function pushNames(): PushName[] {
   return Object.keys(PUSHES).filter((name): name is PushName => name in PUSHES)
 }
 
-/** Sends one push to a page. */
 export type Push = <K extends PushName>(push: K, ...args: PushArgs<K>) => void

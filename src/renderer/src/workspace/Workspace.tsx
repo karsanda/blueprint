@@ -39,7 +39,6 @@ const components = {
   changes: ChangesPanel,
 }
 
-/** How many terminal tabs of `kind` are open (none for another tab), kept current as tabs come and go. */
 function useTabCount(api: DockviewApi, kind: TerminalKind | undefined): number {
   const count = () => (kind ? api.panels.filter((p) => tabKind(p.id) === kind).length : 0)
   const [n, setN] = useState(count)
@@ -53,10 +52,6 @@ function useTabCount(api: DockviewApi, kind: TerminalKind | undefined): number {
   return n
 }
 
-/**
- * The mark on a tab whose session changed files that another open session changed too. Its menu clears it
- * on both tabs, until the two change a file both changed again. The menu opens in the tab's own window.
- */
 function OverlapMark({ tabId, container }: { tabId: string; container: HTMLElement }) {
   const overlap = useReview((s) => s.overlaps.find((o) => o.tabId === tabId))
   const names = useReview(useShallow((s) => (overlap?.others ?? []).map((id) => s.names[id] ?? id))).join(
@@ -86,7 +81,6 @@ function OverlapMark({ tabId, container }: { tabId: string; container: HTMLEleme
   )
 }
 
-/** The name field a double-click opens in place of a terminal tab's title. */
 function NameField({
   name,
   label,
@@ -123,11 +117,6 @@ function NameField({
   )
 }
 
-/**
- * A Claude or shell tab has a close action (button and middle-click) while another tab of its kind is
- * open; no other tab has one, and the last of each kind stays. Double-clicking a Claude or shell tab's
- * title renames it.
- */
 function BlueprintTab(props: IDockviewPanelHeaderProps) {
   const kind = tabKind(props.api.id)
   const isClaude = kind === 'claude'
@@ -142,9 +131,8 @@ function BlueprintTab(props: IDockviewPanelHeaderProps) {
     <div
       className="bp-tab"
       onMouseDown={(e) => {
-        // The press moves the browser's focus onto the tab; a tab that is already active fires no
-        // activation event, so put the keyboard back in its terminal once that has happened. A press on the
-        // close action, or on the overlap mark, whose menu takes the keyboard, is left alone.
+        // An already active tab fires no activation event, so put the keyboard back in its terminal. The close
+        // action and the overlap mark, whose menu takes the keyboard, are left alone.
         if (
           editing ||
           (e.target instanceof Element && e.target.closest('.dv-default-tab-action, .bp-overlap'))

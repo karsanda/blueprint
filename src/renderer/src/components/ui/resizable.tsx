@@ -12,10 +12,6 @@ function ResizablePanel(props: ComponentProps<typeof Panel>) {
   return <Panel data-slot="resizable-panel" {...props} />
 }
 
-/**
- * A 1px rule between two panels, with a wider hit area. It brightens while hovered, focused or dragged, and
- * with the keyboard on it, its hit area shows as a band.
- */
 function ResizableHandle({ className, ...props }: ComponentProps<typeof Separator>) {
   return (
     <Separator

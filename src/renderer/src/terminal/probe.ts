@@ -3,18 +3,15 @@ import { findSession } from './session'
 
 const term = (tabId: string) => findSession(tabId)?.term
 
-/** Frames each terminal drew, counted from the first time a test asked. */
 const drawn = new WeakMap<object, { count: number }>()
 
-/** Lets e2e tests read terminals, which WebGL draws on a canvas. Installed only when BLUEPRINT_E2E=1. */
 export function installProbe(): void {
   if (!window.blueprint.e2e) return
   const probe: TerminalProbe = {
     text(tabId) {
       const buffer = term(tabId)?.buffer.active
       if (!buffer) return ''
-      // A line the terminal wrapped joins the one before it, so text reads the same at any width.
-      // Untrimmed until the whole line is read: a line may wrap at a space.
+      // Wrapped lines are joined and trimmed only after: a line may wrap at a space.
       const lines: string[] = []
       for (let i = 0; i < buffer.length; i++) {
         const line = buffer.getLine(i)

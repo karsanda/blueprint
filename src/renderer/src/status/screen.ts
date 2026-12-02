@@ -1,8 +1,6 @@
 /**
- * Questions Claude Code asks before any hook can fire, as its screen shows them: whether to trust the
- * Folder, and, signed out, the first-run style choice and the login method. Checked on Claude Code
- * 2.1.332. Compared without whitespace and in lower case, so line wrapping and the cursor moves Claude Code
- * draws spaces with do not matter.
+ * Asked before any hook can fire, as of Claude Code 2.1.332. Compared squashed, since Claude Code wraps lines
+ * and draws some spaces as cursor moves.
  */
 const QUESTIONS = [
   'Is this a project you created or one you trust?',
@@ -14,7 +12,6 @@ function squash(text: string): string {
   return text.replace(/\s+/g, '').toLowerCase()
 }
 
-/** Whether these screen lines show one of those questions. */
 export function asksBeforeHooks(lines: readonly string[]): boolean {
   const screen = squash(lines.join(''))
   return QUESTIONS.some((question) => screen.includes(question))

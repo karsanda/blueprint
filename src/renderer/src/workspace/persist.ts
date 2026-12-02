@@ -8,10 +8,6 @@ function isSerialized(value: unknown): value is SerializedDockview {
   return typeof value === 'object' && value !== null && 'grid' in value && 'panels' in value
 }
 
-/**
- * Whether a restored panel is one Blueprint makes: the Changes panel, or the terminal its id names
- * (`claude-<n>`, `shell-<n>`).
- */
 function isExpected(api: DockviewApi, id: string): boolean {
   const panel = api.getPanel(id)
   if (!panel) return false
@@ -20,11 +16,6 @@ function isExpected(api: DockviewApi, id: string): boolean {
   return id === 'changes' && component === 'changes'
 }
 
-/**
- * Loads a saved layout. A layout saved with Changes and Difference apart loads with one Changes pane in
- * Difference's place. Gives `false`, with the dock cleared, when the JSON doesn't load, lacks a Claude tab,
- * or holds a panel that isn't Changes, a Claude session or a shell; the caller then adds the default panes.
- */
 export function restoreLayout(api: DockviewApi, saved: unknown): boolean {
   try {
     if (!isSerialized(saved)) throw new Error('not a dockview layout')
@@ -42,11 +33,7 @@ export function restoreLayout(api: DockviewApi, saved: unknown): boolean {
   return true
 }
 
-/**
- * Saves the layout 500 ms after the last change. dockview leaves a zoom before it serialises, so
- * the sizes saved are the unzoomed ones. A save still waiting when the window unloads or the
- * saving is disposed is sent at once.
- */
+/** dockview leaves a zoom before it serialises, so the sizes saved are the unzoomed ones. */
 export function installLayoutSaving(api: DockviewApi): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
   const flush = (): void => {

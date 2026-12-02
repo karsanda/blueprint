@@ -7,7 +7,6 @@ import { openTab } from './sessions'
 import { PaneMenu } from './PaneMenu'
 import { ZoomAction } from './ZoomAction'
 
-/** Whether this group holds a terminal tab of `kind`, kept current as tabs come and go. */
 function useHolds({ group, containerApi }: IDockviewHeaderActionsProps, kind: TerminalKind): boolean {
   const holds = () => group.panels.some((p) => tabKind(p.id) === kind)
   const [held, setHeld] = useState(holds)
@@ -47,10 +46,6 @@ function NewTabAction({
   )
 }
 
-/**
- * The actions at the right of a group's tabs: a new shell where the group holds a shell, a new Claude
- * session where it holds one, the pane menu, then zoom.
- */
 export function GroupActions(props: IDockviewHeaderActionsProps) {
   const holdsShell = useHolds(props, 'shell')
   const holdsClaude = useHolds(props, 'claude')

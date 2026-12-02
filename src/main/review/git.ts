@@ -19,10 +19,6 @@ export type GitProblem = 'no-git' | 'not-a-repo'
 
 const KINDS: Record<string, GitChange['kind']> = { A: 'added', D: 'deleted', M: 'modified', T: 'modified' }
 
-/**
- * Reads the `-z` outputs of `git diff --raw --no-abbrev` and `git diff --numstat`, in raw order. A Change's id
- * is the blob of its new content, or of its removed content for a deleted file.
- */
 export function parseChanges(raw: string, numstat: string): GitChange[] {
   const counts = new Map<string, { added: number; removed: number; binary: boolean }>()
   for (const record of numstat.split('\0')) {
@@ -50,10 +46,7 @@ function errorCode(error: unknown): unknown {
   return error instanceof Error && 'code' in error ? error.code : undefined
 }
 
-/**
- * Config on top of the Developer's that keeps git from writing into the repository or running their hooks,
- * and that shows Git LFS files as binary: the store keeps their pointers, not their content.
- */
+/** Keeps git from writing into the Developer's repository or running its hooks; LFS files diff as binary. */
 const ISOLATING_CONFIG: [string, string][] = [
   ['core.fsmonitor', 'false'],
   ['core.splitIndex', 'false'],
@@ -64,13 +57,9 @@ const ISOLATING_CONFIG: [string, string][] = [
   ['diff.lfs.binary', 'true'],
 ]
 
-/**
- * Leaves the files Git LFS stores out of `git add`. Its filter would write each one into `.git/lfs`, and
- * without it their whole content would go into the store, on every launch. syncLfs records their pointers.
- */
+/** Git LFS's filter would write each file into `.git/lfs`; syncLfs records their pointers instead. */
 const NOT_LFS = ':(exclude,attr:filter=lfs)'
 const LFS = ':(attr:filter=lfs)'
-/** Keeps Git LFS's filter from running in a command that may read an LFS file's content. */
 const NO_LFS_FILTER = [
   '-c',
   'filter.lfs.process=',
@@ -82,7 +71,6 @@ const NO_LFS_FILTER = [
   'filter.lfs.required=false',
 ]
 
-/** The pointer git-lfs writes for content with this SHA-256 and size. */
 function lfsPointer(sha256: string, size: number): string {
   return `version https://git-lfs.github.com/spec/v1\noid sha256:${sha256}\nsize ${size}\n`
 }
@@ -102,7 +90,6 @@ interface IndexEntry {
   blob: string
 }
 
-/** Reads `git ls-files -s -z`: each path's mode and blob, at stage 0. */
 function parseStaged(raw: string): Map<string, IndexEntry> {
   const entries = new Map<string, IndexEntry>()
   for (const record of raw.split('\0')) {
@@ -114,11 +101,8 @@ function parseStaged(raw: string): Map<string, IndexEntry> {
 }
 
 /**
- * The environment of every git command Blueprint runs. Whatever the repository's config says, git starts no
- * daemon, writes no split index, runs no hook and collects no garbage. The repository's attributes apply,
- * so its eol rules and clean filters run as in the Developer's own `git add`. Pathspec settings inherited
- * from Blueprint's own environment are off: the add needs pathspec magic, and the one-file diff turns on
- * `--literal-pathspecs` itself.
+ * Pathspec settings inherited from Blueprint's environment are off: the add needs pathspec magic, and the
+ * one-file diff turns on `--literal-pathspecs` itself.
  */
 function gitEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
@@ -137,15 +121,11 @@ function gitEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   return env
 }
 
-/**
- * How long a store command may run before it is killed. Only a hung git takes this long: how long Claude and
- * the hooks wait for a snapshot is bounded on its own, in ReviewService, and a slow snapshot may finish.
- */
+/** Only a hung git takes this long: ReviewService bounds its own wait, and a slow snapshot may finish. */
 const TIMEOUT_MS = 300_000
-/** How long `rev-parse` may take when a store opens. It reads no working files, and the window waits for it. */
+/** `rev-parse` reads no working files, and the window waits for it. */
 const OPEN_TIMEOUT_MS = 8000
 
-/** A git command that gave no answer in time, and was killed. */
 export class GitTimeout extends Error {
   override name = 'GitTimeout'
 }
@@ -175,20 +155,17 @@ function run(
 }
 
 /**
- * Records the Folder as git trees in Blueprint's own index and object store, so the Developer's repository
- * is never written. The repository's objects are only read, through GIT_ALTERNATE_OBJECT_DIRECTORIES.
+ * Uses its own index and object store, so the Developer's repository is never written, only read through
+ * GIT_ALTERNATE_OBJECT_DIRECTORIES.
  */
 export class SnapshotStore {
   private chain: Promise<unknown> = Promise.resolve()
   private running = 0
-  /** The pointer blob computed for each LFS file, by path from the repository's top, with its stat then. */
   private readonly lfsPointers = new Map<
     string,
     { size: number; mtimeMs: number; ino: number; blob: string }
   >()
-  /** The environment of commands that read the repository's own index. */
   private readonly repoEnv = gitEnv()
-  /** Blobs keepBlobs copied into the store's packs, which a check for loose objects cannot see. */
   private readonly copied = new Set<string>()
 
   private constructor(
@@ -196,17 +173,9 @@ export class SnapshotStore {
     private readonly git: string,
     private readonly env: NodeJS.ProcessEnv,
     private readonly timeoutMs: number,
-    /** The repository's working tree, which LFS paths are relative to. */
     private readonly top: string,
   ) {}
 
-  /**
-   * `git` is the git program. `timeoutMs` is how long a store command may run before it is killed, and
-   * `openTimeoutMs` the same for `rev-parse`. A `rev-parse` that gives no answer rejects with GitTimeout: it
-   * says nothing about the Folder. With `keep`, the store's objects stay from an earlier run, so the trees
-   * kept there can still be compared. Each run then gets an index of its own, named for the run: a git that
-   * an earlier run left running may write its index late, over objects the store has since dropped.
-   */
   static async open(
     folder: string,
     storeDir: string,
@@ -234,7 +203,8 @@ export class SnapshotStore {
     mkdirSync(join(storeDir, 'objects'), { recursive: true })
     let index = join(storeDir, 'index')
     if (keep) {
-      // The indexes of earlier runs, and their locks, go: none of them is this run's.
+      // Each run gets its own index: a git an earlier run left running may write its index late, over objects
+      // the store has since dropped.
       for (const name of readdirSync(storeDir)) {
         if (name.startsWith('index')) rmSync(join(storeDir, name), { force: true })
       }
@@ -252,12 +222,10 @@ export class SnapshotStore {
     return this.running > 0
   }
 
-  /** Settles once every snapshot started so far has finished, whether it worked or failed. */
   idle(): Promise<void> {
     return this.chain.then(() => undefined)
   }
 
-  /** Records the Folder as it is now and returns the tree id. Snapshots run one at a time, in call order. */
   snapshot(): Promise<string> {
     this.running++
     const result = this.chain.then(async () => {
@@ -280,7 +248,6 @@ export class SnapshotStore {
     })
   }
 
-  /** Whether the store, or the repository behind it, still has this tree. */
   async has(tree: string): Promise<boolean> {
     try {
       await this.exec(['cat-file', '-e', `${tree}^{tree}`])
@@ -315,12 +282,6 @@ export class SnapshotStore {
     ])
   }
 
-  /**
-   * Puts each Git LFS file under the Folder into the store's index as the pointer git-lfs would write, without
-   * running its filter or copying its content. A tracked file whose stat git finds unchanged keeps the
-   * repository's pointer. Any other is hashed, once for each size, time and inode it has. Files that are
-   * gone leave the index.
-   */
   private async syncLfs(): Promise<void> {
     const repo = this.repoEnv
     const [trackedRaw, untrackedRaw, storedRaw] = await Promise.all([
@@ -364,7 +325,6 @@ export class SnapshotStore {
     if (lines.length > 0) await this.exec(['update-index', '--index-info'], this.env, `${lines.join('\n')}\n`)
   }
 
-  /** The index entry of the LFS file at this path from the repository's top, or undefined once it is gone. */
   private async lfsEntry(path: string): Promise<IndexEntry | undefined> {
     const file = join(this.top, path)
     let stat: Stats
@@ -385,12 +345,7 @@ export class SnapshotStore {
     return { mode, blob }
   }
 
-  /**
-   * Copies into the store the blobs of `tree` that it reads only from the repository, unless HEAD names
-   * them. The repository may hold such a blob as unreachable, staged once and then unstaged for example,
-   * and a git gc would then prune it from under the store's trees. Usually one git command: `git add` writes
-   * new content into the store as loose objects, and blobs copied once are remembered.
-   */
+  /** Copies blobs of `tree` only the repository has and HEAD lacks: a gc there may prune them. */
   private async keepBlobs(tree: string): Promise<void> {
     const listing = ['diff-tree', '-r', '-z', '--no-renames', '--no-abbrev', '--diff-filter=AMT']
     const raw = await this.exec([...listing, 'HEAD', tree]).catch(async () =>
@@ -401,7 +356,7 @@ export class SnapshotStore {
     const missing = new Set<string>()
     const tokens = raw.split('\0')
     for (let i = 0; i + 1 < tokens.length; i += 2) {
-      // `:<old mode> <new mode> <old blob> <new blob> <status>`; a submodule's commit is not the store's.
+      // A submodule's entry (mode 160000) is a commit, not a blob.
       const [, newMode, , blob] = tokens[i].split(' ')
       if (!blob || newMode === '160000' || this.copied.has(blob)) continue
       if (!existsSync(join(objects, blob.slice(0, 2), blob.slice(2)))) missing.add(blob)
@@ -430,7 +385,6 @@ function isGone(pid: number): boolean {
   }
 }
 
-/** Makes this run's private dir `<base>/review-<pid>-XXXXXX`, after clearing the dirs of runs that are gone. */
 export function createReviewDir(base: string): { dir: string; remove(): void } {
   mkdirSync(base, { recursive: true })
   for (const name of readdirSync(base)) {

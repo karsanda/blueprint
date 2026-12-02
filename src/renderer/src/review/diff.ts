@@ -3,13 +3,11 @@ export interface DiffRow {
   oldLine: number | null
   newLine: number | null
   text: string
-  /** The change block this row belongs to (numbered from 0), or null outside a block. */
   block: number | null
 }
 
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
 
-/** Reads one file's unified patch into rows. Each unbroken run of added and removed rows is one block. */
 export function parsePatch(patch: string): DiffRow[] {
   const rows: DiffRow[] = []
   let oldLine = 0

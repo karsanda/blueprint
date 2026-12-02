@@ -2,26 +2,17 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 
-/** Runs a program and gives its standard output; it rejects on failure or once the time is up. */
 export type Runner = (file: string, args: string[]) => Promise<string>
 
 const LIMIT_MS = 5000
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
-/** A shell's own bookkeeping, which says nothing about the Developer's setup. */
 const SKIP = new Set(['PWD', 'OLDPWD', 'SHLVL', '_', 'TERM', 'COLUMNS', 'LINES'])
 
-/**
- * Whether Blueprint was started by the desktop (Finder, the Dock, a desktop-menu entry), whose
- * environment is shorter than a terminal's. A terminal always sets TERM; the desktop does not.
- */
+/** Started from the desktop, whose environment is shorter than a terminal's: a terminal always sets TERM. */
 export function needsLoginEnvironment(env: NodeJS.ProcessEnv): boolean {
   return !env['TERM']
 }
 
-/**
- * The variables `env` printed between two lines holding `marker`, or null without both markers. Lines
- * that are not `NAME=value`, such as the rest of a value that spans lines, are skipped.
- */
 export function parseMarkedEnv(output: string, marker: string): Record<string, string> | null {
   const lines = output.split('\n')
   const start = lines.indexOf(marker)
@@ -36,7 +27,6 @@ export function parseMarkedEnv(output: string, marker: string): Record<string, s
   return env
 }
 
-/** Blueprint's environment with the login shell's PATH, and every variable it lacked. */
 export function mergeEnvironment(
   current: NodeJS.ProcessEnv,
   login: Record<string, string>,
@@ -50,11 +40,8 @@ export function mergeEnvironment(
 }
 
 /**
- * Runs the login shell so that nothing in the Developer's rc files can hold Blueprint back:
- * - it reads no input (an rc that asks gets end of file at once);
- * - it runs in a process group of its own, which is killed outright at the limit (an interactive shell
- *   ignores SIGTERM, and a slow command in an rc file would otherwise run on);
- * - the answer is the output so far, once the shell exits or the limit passes, whichever comes first.
+ * Keeps the Developer's rc files from holding Blueprint back: no input, and a process group of its own,
+ * killed with SIGKILL at the limit because an interactive shell ignores SIGTERM.
  */
 export function shellRunner({
   limitMs = LIMIT_MS,
@@ -98,11 +85,7 @@ export function shellRunner({
 
 const run: Runner = shellRunner()
 
-/**
- * The Developer's login shell's environment: the shell runs once, interactive and as a login shell, so
- * its profile and rc files run as in a terminal, and prints `env` between two markers. Null when it fails,
- * prints no markers, or takes longer than 5 seconds.
- */
+/** `-i -l` so the profile and rc files run as in a terminal. */
 export async function loginEnvironment(
   shell: string,
   runner: Runner = run,

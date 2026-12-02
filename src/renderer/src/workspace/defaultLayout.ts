@@ -1,21 +1,14 @@
 import type { DockviewApi } from 'dockview-react'
 import { isClaudeTab, isShellTab, terminalPanel } from '../terminal/tab'
 
-/**
- * Adds each default pane that is missing, where the default layout puts it: Claude top left, a shell below
- * it, and Changes on the right at full height, half the window wide. A restored layout keeps the panes it
- * has; it gets a shell only when it has none.
- */
 export function addDefaultPanels(api: DockviewApi): void {
   const firstClaude = api.panels.find((p) => isClaudeTab(p.id))
   const fresh = !firstClaude
-  // Panes filled into a restored layout don't take the active tab or group from it.
   const inactive = !fresh
-  // Missing panes go beside the first Claude tab, whichever number it has.
   const claude = terminalPanel('claude', 1)
   const claudeId = firstClaude?.id ?? claude.id
   if (fresh) api.addPanel(claude)
-  // Changes goes in first, so the shell then splits only Claude's pane. A split gives each side half.
+  // Changes first, so the shell then splits only Claude's pane.
   if (!api.getPanel('changes')) {
     api.addPanel({
       id: 'changes',
@@ -25,7 +18,7 @@ export function addDefaultPanels(api: DockviewApi): void {
       position: { referencePanel: claudeId, direction: 'right' },
     })
   }
-  // A layout keeps its shells under any number: the first may have closed.
+  // Any shell counts: shell-1 may have closed.
   if (!api.panels.some((p) => isShellTab(p.id))) {
     api.addPanel({
       ...terminalPanel('shell', 1),

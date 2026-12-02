@@ -2,9 +2,7 @@ import { closeSync, openSync, readSync, statSync, unwatchFile, watchFile, type S
 
 const INTERRUPT_PREFIX = '[Request interrupted by user'
 
-/** True for the transcript line Claude Code appends when the Developer refuses a tool or presses Esc. */
 export function isInterruptLine(line: string): boolean {
-  // Most lines are large tool results: skip them without parsing.
   if (!line.includes(INTERRUPT_PREFIX)) return false
   let row: unknown
   try {
@@ -30,7 +28,6 @@ export function isInterruptLine(line: string): boolean {
 interface Followed {
   file: string
   offset: number
-  /** Bytes after the last newline, kept for the next read. */
   partial: Buffer
   /** One catch-up read for growth that lands before watchFile takes its baseline. */
   catchUp?: NodeJS.Timeout
@@ -44,7 +41,6 @@ function sizeOf(file: string): number {
   }
 }
 
-/** Follows session transcript files and reports each interrupt line appended to them. */
 export class TranscriptFollower {
   private readonly followed = new Map<string, Followed>()
 

@@ -12,7 +12,6 @@ describe('TabNumbers', () => {
   it('never reissues the number of a closed session', () => {
     const numbers = new TabNumbers()
     expect(numbers.next('claude', ['claude-1']).id).toBe('claude-2')
-    // claude-2 closed: only claude-1 is open.
     expect(numbers.next('claude', ['claude-1']).id).toBe('claude-3')
     numbers.used('claude-7')
     expect(numbers.next('claude', ['claude-1']).id).toBe('claude-8')

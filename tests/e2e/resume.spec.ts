@@ -6,7 +6,6 @@ import { launch, type Launched, probeText, readLog, typeInto } from './launch'
 
 const NOTICE = 'The last conversation could not be found, so a new one started.'
 
-/** The args of the first start of one fake instance, once it has written them. */
 async function startArgs(log: string, stem: string): Promise<string[]> {
   await expect.poll(() => readLog(log, `${stem}.start`)).not.toBe('')
   const line = readLog(log, `${stem}.start`).trim().split('\n')[0] ?? '{}'
@@ -14,12 +13,10 @@ async function startArgs(log: string, stem: string): Promise<string[]> {
   return parsed.args ?? []
 }
 
-/** A tab's session id: the last one its fake took. */
 function sessionOf(log: string, stem: string): string {
   return readLog(log, `${stem}.sessions`).trim().split('\n').at(-1) ?? ''
 }
 
-/** The Developer sends a prompt in a tab, and Blueprint hears it. */
 async function prompt(page: Page, log: string, tabId: string, stem: string, keys = 'p'): Promise<void> {
   // Keys typed before the program is up are lost.
   await expect.poll(() => probeText(page, tabId)).toContain('claude ready')
@@ -39,7 +36,7 @@ async function openSecondSession(page: Page, expectedId: string): Promise<void> 
   await expect.poll(() => probeText(page, expectedId)).toContain('claude')
 }
 
-/** Waits for the layout save and closes Blueprint. Returns the Folder's layout file. */
+/** Waits for the layout save, then closes Blueprint. */
 async function close(first: Launched): Promise<{ layout: string }> {
   await first.page.waitForTimeout(1000)
   const userData = await first.app.evaluate(({ app }) => app.getPath('userData'))
@@ -47,12 +44,10 @@ async function close(first: Launched): Promise<{ layout: string }> {
   return { layout: layoutFile(userData, first.folder) }
 }
 
-/** Starts Blueprint again on the first launch's Folder and user data. */
 async function relaunch(first: Launched): Promise<Launched> {
   return launch({ folder: first.folder, home: first.home })
 }
 
-/** A second Blueprint on the Folder while the first still runs: it skips the one-Blueprint lock. */
 async function secondWindow(first: Launched): Promise<Launched> {
   return launch({ folder: first.folder, home: first.home, ownInstance: true })
 }
@@ -216,7 +211,7 @@ const ELSEWHERE = 'This Folder is open in another Blueprint window, so a new con
 test('given a Folder open in one window, when the Developer opens it in another, then that window starts new conversations and says why', async () => {
   const first = await launch()
   await prompt(first.page, first.log, 'claude-1', 'claude')
-  // The first window saves the conversation with its layout.
+  // Let the first window save the conversation with its layout.
   await first.page.waitForTimeout(1000)
   const second = await secondWindow(first)
   try {

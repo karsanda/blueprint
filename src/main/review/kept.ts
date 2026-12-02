@@ -3,26 +3,18 @@ import { join } from 'node:path'
 import { folderKey } from '../layout/store'
 import { isSessionId } from '../terminal/resume'
 
-/** What Blueprint keeps of one conversation's review across a reopen. */
 export interface KeptSession {
-  /** The tree of the session base, in the kept store's objects. */
   base: string
-  /** Every path the session touched since its start. */
   touched: string[]
 }
 
-/** A kept session nobody resumed or touched for this long is dropped. */
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 
-/**
- * The dir that keeps a Folder's review across runs: `<userData>/review-kept/<folderKey>`. It holds the
- * snapshot store and `sessions/<conversation id>.json`. Only the Blueprint that holds the Folder uses it.
- */
 export function keptReviewDir(userData: string, folder: string): string {
   return join(userData, 'review-kept', folderKey(folder))
 }
 
-/** The record of a conversation, or null for an id that is not a session id and so never names a file. */
+/** Null for an id that is not a session id, so no id names a file outside `sessions`. */
 function recordFile(dir: string, id: string): string | null {
   return isSessionId(id) ? join(dir, 'sessions', `${id}.json`) : null
 }
@@ -57,12 +49,7 @@ export function forgetKept(dir: string, id: string): void {
   if (file) rmSync(file, { force: true })
 }
 
-/**
- * Drops kept sessions untouched for 30 days: a conversation whose tab is gone is never resumed. When no
- * session is left, the whole dir goes, so its snapshot store starts afresh instead of growing. What cannot
- * go stays, such as objects a git of an earlier run still writes: no kept session needs them, and each run
- * starts a fresh index of its own.
- */
+/** With no session left, the whole dir goes, so its snapshot store starts afresh instead of growing. */
 export function pruneKept(dir: string, now: number): void {
   const sessions = join(dir, 'sessions')
   let names: string[] = []

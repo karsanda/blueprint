@@ -20,7 +20,6 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
-/** Runs git for the test's own setup, away from the Developer's global and system config. */
 function git(repo: string, ...args: string[]): void {
   execFileSync(
     'git',
@@ -38,7 +37,6 @@ function alive(pid: number): boolean {
   }
 }
 
-/** A Claude start of a tab, as the renderer asks for one. */
 function claude(tabId = 'claude-1', extra: Partial<StartRequest> = {}): StartRequest {
   return { tabId, kind: 'claude', cols: 80, rows: 24, ...extra }
 }
@@ -47,7 +45,6 @@ const SESSION = '0f8fad5b-d9cb-469f-a165-70867728950e'
 
 interface RigOptions {
   holdsFolder?: boolean
-  /** Leaves `claude` off the PATH. */
   noClaude?: boolean
 }
 
@@ -115,7 +112,6 @@ async function rig({ holdsFolder = true, noClaude = false }: RigOptions = {}) {
       return []
     }
   }
-  /** The key of the `i`th Claude start. */
   const key = (i: number): string => {
     const found = keys[i]
     if (found === undefined) throw new Error(`No Claude start ${i}`)
