@@ -69,7 +69,6 @@ function core(): Promise<HighlighterCore> {
     // The JavaScript engine: the renderer's CSP allows no WebAssembly.
     const made = createHighlighterCore({ themes: [theme], langs: [], engine: createJavaScriptRegexEngine() })
     highlighter = made
-    // A failed start is dropped, so a later call can try again.
     made.catch(() => {
       if (highlighter === made) highlighter = undefined
     })
@@ -77,7 +76,6 @@ function core(): Promise<HighlighterCore> {
   return highlighter
 }
 
-/** Loads a language once, however many calls ask for it at the same time. A failure can be retried. */
 function loadOnce(h: HighlighterCore, lang: string, load: () => Promise<LanguageInput>): Promise<void> {
   let p = loading.get(lang)
   if (p === undefined) {
@@ -90,10 +88,6 @@ function loadOnce(h: HighlighterCore, lang: string, load: () => Promise<Language
   return p
 }
 
-/**
- * Colours each line by the file's language, or gives null when the extension is unknown or the
- * highlighter or language cannot load. Lines run as one block.
- */
 export async function highlightLines(path: string, lines: string[]): Promise<Token[][] | null> {
   const lang = BY_EXTENSION[path.split('.').pop()?.toLowerCase() ?? '']
   const load = lang === undefined ? undefined : LANGS[lang]

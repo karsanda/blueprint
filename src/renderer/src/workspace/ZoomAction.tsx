@@ -2,7 +2,6 @@ import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { Maximize2, Minimize2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-/** Zooms a pane to fill the dock, and back to the layout it came from. */
 export function ZoomAction({ api, containerApi }: IDockviewHeaderActionsProps) {
   const [zoomed, setZoomed] = useState(() => api.isMaximized())
   useEffect(() => {

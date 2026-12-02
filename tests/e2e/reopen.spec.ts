@@ -21,17 +21,14 @@ import {
 
 keepKeyTrails()
 
-/** A recent Folder's row in the sidebar. */
 function recentRow(shell: Page, folder: string): Locator {
   return shell.locator(`[data-recent="${folder}"]`)
 }
 
-/** The Folders the sidebar lists as recent, in order. */
 function recentFolders(shell: Page): Promise<(string | null)[]> {
   return shell.locator('[data-recent]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-recent')))
 }
 
-/** Closes a Folder from its sidebar row, as the Developer does, confirming when its page asks. */
 async function closeFolder(run: Launched, page: Page, folder: string): Promise<void> {
   await row(run.shell, folder).hover()
   await row(run.shell, folder)
@@ -40,7 +37,6 @@ async function closeFolder(run: Launched, page: Page, folder: string): Promise<v
   const dialog = page.getByRole('dialog', { name: `Close ${basename(folder)}?` })
   const gone = async (): Promise<boolean> => (await row(run.shell, folder).count()) === 0
   // A Folder where nothing works closes without asking.
-  // The closed Folder's page goes with it.
   const asks = (): Promise<boolean> => dialog.isVisible().catch(() => false)
   await expect.poll(async () => (await gone()) || (await asks())).toBe(true)
   if (!(await gone())) await dialog.getByRole('button', { name: 'Close Folder' }).click()
@@ -55,7 +51,7 @@ test('given the Developer closed a Folder, when they pick it from the recent Fol
   await showFolder(run, run.folder)
   await typeInto(run.page, 'claude-1', 'p')
   await expect.poll(() => readLog(run.log, 'claude.hooks')).toContain('UserPromptSubmit 204')
-  // The page saves the conversation with the Folder's layout.
+  // Let the page save the conversation with the Folder's layout.
   await run.page.waitForTimeout(1000)
   await closeFolder(run, run.page, run.folder)
   await recentRow(run.shell, run.folder)
@@ -66,7 +62,6 @@ test('given the Developer closed a Folder, when they pick it from the recent Fol
   await expect.poll(() => probeText(again, 'claude-1')).toContain('resumed')
   const start: { args: string[] } = JSON.parse(readLog(run.log, 'claude3.start').split('\n')[0] ?? '{}')
   expect(start.args).toContain('--resume')
-  // An open Folder is not recent.
   await expect(recentRow(run.shell, run.folder)).toHaveCount(0)
   await run.app.close()
 })
@@ -95,7 +90,7 @@ test('given a recent Folder was deleted, when the sidebar lists the recent Folde
   }
 })
 
-test('the Developer takes a Folder out of the recent Folders', async () => {
+test('given a recent Folder, when the Developer takes it out of the list, then the list no longer shows it', async () => {
   const run = await launch()
   await ready(run.page)
   const b = newFolder()
@@ -150,7 +145,6 @@ test('given Blueprint runs, when the Developer opens a Folder from the command l
   expect(await startAgain(run, b)).toBe(0)
   await folderPage(run.app, b)
   await expect.poll(() => shownFolders(run.app)).toEqual([folderKey(b)])
-  // With no Folder named, the running Blueprint only comes to the front.
   expect(await startAgain(run, null)).toBe(0)
   expect(await shownFolders(run.app)).toEqual([folderKey(b)])
   expect(run.app.windows().filter((p) => p.url().includes('index.html?folder='))).toHaveLength(2)

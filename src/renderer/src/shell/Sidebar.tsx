@@ -7,10 +7,6 @@ const heading = 'px-3.5 pt-3 pb-1.5 text-[11px] font-semibold tracking-[0.13em] 
 const iconButton =
   'px-1.5 text-bp-muted outline-none hover:text-bp-ink focus-visible:bg-bp-sel focus-visible:text-bp-ink'
 
-/**
- * The open Folders in the order they were added, the shown one marked, the recent Folders, and Add Folder…
- * at the bottom. Hidden, it is a thin strip that marks the most urgent status of the Folders not shown.
- */
 export function Sidebar({ state, onAdd }: { state: FoldersState | null; onAdd: () => void }) {
   const open = state?.open ?? []
   const recent = state?.recent ?? []
@@ -60,7 +56,6 @@ export function Sidebar({ state, onAdd }: { state: FoldersState | null; onAdd: (
   )
 }
 
-/** The hidden sidebar: ☰ shows it again, and a light marks the most urgent Folder the window does not show. */
 function Strip({ state }: { state: FoldersState }) {
   const others = mostUrgent(state.open.filter((f) => f.id !== state.shown).map((f) => f.status ?? undefined))
   return (
@@ -87,7 +82,6 @@ function Strip({ state }: { state: FoldersState }) {
   )
 }
 
-/** One open Folder: its name, and below it the folder it sits in, so two Folders with one name differ. */
 function FolderRow({ entry, shown, number }: { entry: FolderEntry; shown: boolean; number: number }) {
   const parentId = useId()
   const lightId = useId()
@@ -126,7 +120,6 @@ function FolderRow({ entry, shown, number }: { entry: FolderEntry; shown: boolea
   )
 }
 
-/** A recent Folder: a click opens it again; × takes it out of the list. */
 export function RecentRow({ entry }: { entry: RecentFolder }) {
   const parentId = useId()
   return (

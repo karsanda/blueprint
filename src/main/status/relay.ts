@@ -4,12 +4,8 @@ import { TranscriptFollower } from './transcript'
 
 type Follower = Pick<TranscriptFollower, 'follow' | 'unfollow' | 'unfollowAll'>
 
-/**
- * Turns what Blueprint hears from Claude Code's hooks and transcripts into status signals for the right tab.
- * Its caller routes each hook to the tab by start key, and tells it when a tab's start ends.
- */
 export class StatusRelay {
-  /** The session whose transcript each tab follows. `/clear` changes it. */
+  /** `/clear` changes a tab's session. */
   private readonly sessionByTab = new Map<string, string | undefined>()
   private readonly follower: Follower
 
@@ -27,7 +23,6 @@ export class StatusRelay {
     })
   }
 
-  /** Forgets a tab's start: its transcript is no longer followed. */
   forget(tabId: string): void {
     const sessionId = this.sessionByTab.get(tabId)
     if (sessionId !== undefined) this.follower.unfollow(sessionId)

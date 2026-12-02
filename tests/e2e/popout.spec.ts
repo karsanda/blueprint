@@ -19,7 +19,7 @@ import {
 
 keepKeyTrails()
 
-/** Puts the keyboard in a tab's terminal in `win`; a window that has just opened may take a moment to accept it. */
+/** A window that has just opened may take a moment to accept the keyboard. */
 async function focusTerminal(win: Page, tabId: string): Promise<void> {
   const textarea = win.locator(`[data-tab="${tabId}"] .xterm-helper-textarea`)
   await expect(async () => {
@@ -28,7 +28,6 @@ async function focusTerminal(win: Page, tabId: string): Promise<void> {
   }).toPass()
 }
 
-/** Closes the pop-out windows from main, as the Developer closing them would. */
 async function closePopouts(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => {
     for (const w of BrowserWindow.getAllWindows())
@@ -36,7 +35,7 @@ async function closePopouts(app: ElectronApplication): Promise<void> {
   })
 }
 
-test('Pop out moves a pane into its own window, and closing it brings it back', async () => {
+test('given a popped-out pane, when the Developer closes its window, then the pane returns to the layout', async () => {
   const { app, page, log } = await launch()
   await ready(page)
   const pop = await popOut(app, page, 'Shell')
@@ -55,7 +54,7 @@ test('Pop out moves a pane into its own window, and closing it brings it back', 
   await app.close()
 })
 
-test('Dock brings a popped-out pane back', async () => {
+test('given a popped-out pane, when the Developer picks Dock from its pane menu, then the pane returns to the layout', async () => {
   const { app, page } = await launch()
   await ready(page)
   const pop = await popOut(app, page, 'Shell')
@@ -66,7 +65,7 @@ test('Dock brings a popped-out pane back', async () => {
   await app.close()
 })
 
-test('keys work in a pop-out window', async () => {
+test('given a pop-out window has the keyboard, when the Developer presses the key for a new shell, then the shell opens there', async () => {
   const { app, page } = await launch()
   await ready(page)
   const pop = await popOut(app, page, 'Shell')
@@ -77,7 +76,7 @@ test('keys work in a pop-out window', async () => {
   await app.close()
 })
 
-test('a pop-out window shows the same title', async () => {
+test("given a session in a pop-out window, when it needs the Developer, then the pop-out's title shows Needs you", async () => {
   const { app, page } = await launch()
   await ready(page)
   const pop = await popOut(app, page, 'Claude')
@@ -88,7 +87,7 @@ test('a pop-out window shows the same title', async () => {
   await app.close()
 })
 
-test('a notification click raises the pop-out window holding the session', async () => {
+test('given a session in a pop-out window, when the Developer clicks its notification, then that pop-out window comes forward', async () => {
   const { app, page } = await launch()
   await ready(page)
   const pop = await popOut(app, page, 'Claude')
@@ -108,7 +107,7 @@ test('a notification click raises the pop-out window holding the session', async
   await app.close()
 })
 
-test('no notification while a pop-out window is in front', async () => {
+test('given a pop-out window is in front, when a session needs the Developer, then no desktop notification appears', async () => {
   const { app, page } = await launch()
   await ready(page)
   await popOut(app, page, 'Shell')
@@ -171,7 +170,7 @@ test('focusing a pop-out window refreshes the review', async () => {
   await app.close()
 })
 
-test('closing a busy shell in a pop-out asks in that window', async () => {
+test('given a busy shell in a pop-out window, when the Developer closes its tab, then the close question shows in that window', async () => {
   const { app, page } = await launch({ shell: '/bin/sh' })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await groupWith(page, 'Shell').getByRole('button', { name: 'New shell' }).click()
@@ -190,7 +189,7 @@ test('closing a busy shell in a pop-out asks in that window', async () => {
   await app.close()
 })
 
-test('a pop-out window comes back after reopening', async () => {
+test('given a pop-out window, when the Developer reopens the Folder, then the window comes back', async () => {
   const first = await launch()
   await ready(first.page)
   await popOut(first.app, first.page, 'Shell')
@@ -334,7 +333,7 @@ test('a terminal opened in a pop-out still draws after the pop-out closes', asyn
   await app.close()
 })
 
-test("direction keys skip a popped-out pane's empty place", async () => {
+test('given a popped-out pane, when the Developer moves the keyboard by direction, then it skips the place the pane left', async () => {
   const { app, page } = await launch()
   await ready(page)
   await popOut(app, page, 'Claude')
@@ -375,7 +374,6 @@ test('the line between the list and the difference drags in a popped-out Changes
   await app.close()
 })
 
-/** Drags the line between the list and the difference 60 px along its axis in `win`; gives how far the list grew. */
 async function dragLine(win: Page): Promise<number> {
   const pane = win.locator('[data-tab="changes"]')
   const list = pane.locator('[data-part="list"]')
@@ -398,7 +396,6 @@ async function dragLine(win: Page): Promise<number> {
   return (await size()) - before
 }
 
-/** Moves Claude into the Changes pane, so Changes is that pane's background tab. */
 async function claudeIntoChanges(page: Page): Promise<void> {
   await focusTerminal(page, 'claude-1')
   await page.keyboard.press('Control+Shift+Alt+KeyL')
@@ -433,7 +430,7 @@ test('the line drags in the main window after a pop-out closes with Changes behi
   await app.close()
 })
 
-test('a tab in a pop-out can be renamed', async () => {
+test('given a tab in a pop-out window, when the Developer renames it, then the tab shows the new name', async () => {
   const { app, page } = await launch()
   await ready(page)
   await groupWith(page, 'Shell').getByRole('button', { name: 'New shell' }).click()

@@ -2,11 +2,9 @@ import type { MenuItemConstructorOptions } from 'electron'
 import { expect, test } from 'vitest'
 import { macMenuTemplate } from './menu'
 
-/** A menu's items as their roles, `-` for a separator. */
 const roles = (submenu: MenuItemConstructorOptions['submenu']) =>
   (Array.isArray(submenu) ? submenu : []).map((i) => i.role ?? (i.type === 'separator' ? '-' : i.label))
 
-/** What File › Open Folder… does. */
 const openFolder = (): void => undefined
 
 test('the macOS menu is Blueprint, File, Edit and Window, all by role but Open Folder…', () => {

@@ -24,7 +24,7 @@ async function ready(page: Page): Promise<void> {
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
 }
 
-test('dragging the gap resizes both panes and their content', async () => {
+test('given two panes, when the Developer drags the gap, then both panes resize and their content fits', async () => {
   const { app, page, log } = await launch()
   await ready(page)
   const claude = groupWith(page, 'Claude')
@@ -32,7 +32,6 @@ test('dragging the gap resizes both panes and their content', async () => {
   const [claudeBefore, changesBefore] = [await box(claude), await box(changes)]
   const claudeCols = (await probeSize(page, 'claude-1'))!.cols
 
-  // The gap between Claude and Changes is the vertical sash that sits between their edges.
   const sashes = await page.locator('.dv-sash').evaluateAll((els) =>
     els.map((e) => {
       const { x, y, width, height } = e.getBoundingClientRect()
@@ -63,7 +62,7 @@ test('dragging the gap resizes both panes and their content', async () => {
   await app.close()
 })
 
-test('Claude Code fills the pane after the window resizes', async () => {
+test('given a running session, when the Developer resizes the pane, then Claude Code fills the new size', async () => {
   const { app, page, log } = await launch()
   await ready(page)
   const before = (await probeSize(page, 'claude-1'))!
@@ -78,7 +77,7 @@ test('Claude Code fills the pane after the window resizes', async () => {
   await app.close()
 })
 
-test("dropping a tab on a pane's middle joins its tabs", async () => {
+test("given a tab, when the Developer drops it on the middle of another pane, then it joins that pane's tabs", async () => {
   const { app, page } = await launch()
   await ready(page)
   const target = await box(groupWith(page, 'Claude').locator('.dv-content-container'))
@@ -88,7 +87,7 @@ test("dropping a tab on a pane's middle joins its tabs", async () => {
   await app.close()
 })
 
-test("dropping a tab on a pane's edge splits that pane", async () => {
+test("given a tab, when the Developer drops it on a pane's edge, then that pane splits on that side", async () => {
   const { app, page } = await launch()
   await ready(page)
   const content = () => groupWith(page, 'Claude').locator('.dv-content-container')
@@ -103,7 +102,7 @@ test("dropping a tab on a pane's edge splits that pane", async () => {
   await app.close()
 })
 
-test('zooming out returns the previous layout', async () => {
+test('given a zoomed pane, when the Developer zooms out, then the previous layout returns', async () => {
   const { app, page, log } = await launch()
   await ready(page)
   const claude = groupWith(page, 'Claude')

@@ -37,7 +37,7 @@ function layout(root: Node, ids: string[], extra: Partial<SerializedDockview> = 
   }
 }
 
-/** The default layout before #35: Changes on the left, Claude and Difference over the shell. */
+/** The default layout before #35. */
 function oldDefault(): SerializedDockview {
   return layout(
     branch(800, [

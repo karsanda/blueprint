@@ -1,7 +1,6 @@
 import type { ITheme } from '@xterm/xterm'
 import type { Theme } from '../../../shared/api'
 
-/** The ANSI colours on a dark sheet: Blueprint's and Dark's. */
 const ANSI_DARK = {
   black: '#0b1a33',
   red: '#ff8a7a',
@@ -21,7 +20,6 @@ const ANSI_DARK = {
   brightWhite: '#ffffff',
 }
 
-/** The ANSI colours on Light's paper, dark enough to read there. */
 const ANSI_LIGHT = {
   black: '#12305e',
   red: '#b3262e',
@@ -41,7 +39,6 @@ const ANSI_LIGHT = {
   brightWhite: '#0b1f40',
 }
 
-/** Each theme's terminal colours: its sheet, its ink, its agent colour for the cursor, and its ANSI colours. */
 export const XTERM_THEMES: Record<Theme, ITheme> = {
   blueprint: {
     background: '#0f2c52',

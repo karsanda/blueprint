@@ -2,21 +2,16 @@ import { create } from 'zustand'
 import type { Overlap, ReviewRange, ReviewState } from '../../../shared/api'
 
 interface ReviewStore {
-  /** What the review last reported. */
   state: ReviewState
   range: ReviewRange
-  /** The path of the Change the Developer picked, while it is still listed. */
   picked: string | null
-  /** The Claude tab focused last: the session the Changes pane shows. */
   shownTab: string | null
-  /** Open Claude tabs, the one focused last at the end. */
   focusOrder: string[]
   overlaps: Overlap[]
-  /** Each Claude tab's current title, kept after the tab closes. */
+  /** Kept after the tab closes. */
   names: Record<string, string>
   setRange(range: ReviewRange): void
   focusTab(tabId: string): void
-  /** A Claude tab closed. `open` lists the Claude tabs still open. */
   closeTab(tabId: string, open: string[]): void
   setNames(names: Record<string, string>): void
   setOverlaps(overlaps: Overlap[]): void
@@ -24,7 +19,6 @@ interface ReviewStore {
   receive(state: ReviewState): void
 }
 
-/** The Changes pane's state: the review from main, the range shown and the picked Change. */
 export const useReview = create<ReviewStore>((set) => ({
   state: { kind: 'waiting', message: 'Changes show here once Claude starts.' },
   range: 'turn',

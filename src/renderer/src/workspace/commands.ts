@@ -6,10 +6,8 @@ import { tabKind } from '../terminal/tab'
 import { openTab } from './sessions'
 
 /**
- * The nearest docked pane in a direction from `group`, as dockview's `adjacentGroupInDirection` finds it
- * (centre points; the pane must lie more that way than across), skipping panes with no size. dockview
- * keeps a popped-out pane's place in the grid as a hidden pane, which must never take a tab or the
- * keyboard. A floating or popped-out `group` has no neighbours.
+ * As dockview's `adjacentGroupInDirection`, but skipping panes with no size: dockview keeps a popped-out
+ * pane's place in the grid as a hidden pane, which must never take a tab or the keyboard.
  */
 export function neighbourInDirection(
   api: DockviewApi,
@@ -40,7 +38,7 @@ export function neighbourInDirection(
   return best
 }
 
-/** Makes a tab the active one and gives it the keyboard; a pane without a terminal takes it from the old one. */
+/** A pane without a terminal blurs the old one, which would keep the keyboard. */
 function giveKeyboard(api: DockviewApi, tabId: string): void {
   focusTab(api, tabId)
   if (findSession(tabId)) return
@@ -49,10 +47,6 @@ function giveKeyboard(api: DockviewApi, tabId: string): void {
   if (active && 'blur' in active && typeof active.blur === 'function') active.blur()
 }
 
-/**
- * Carries out a workspace key on the dock, from the pane `from` (the one whose terminal has the
- * keyboard), or else from dockview's active pane.
- */
 export function runWorkspaceAction(
   api: DockviewApi,
   action: WorkspaceAction,
@@ -96,27 +90,18 @@ export function runWorkspaceAction(
   }
 }
 
-/** The pane whose terminal has the keyboard in `win`; dockview may not have made it active yet. */
+/** dockview may not have made the focused pane active yet. */
 function groupWithKeyboard(api: DockviewApi, win: Window): DockviewGroupPanel | undefined {
   const focused = win.document.activeElement
   return api.panels.find((p) => focused && findSession(p.id)?.term.textarea === focused)?.group
 }
 
-/**
- * Whether Blueprint's close question or a menu is open in any of its windows. Both are mounted only
- * while open, so a key acting behind them would change the layout under the Developer's eyes.
- */
 function overlayOpen(api: DockviewApi): boolean {
   const windows = [window, ...api.getPopouts().map((p) => p.window)]
   return windows.some((w) => w?.document.querySelector('[role="dialog"], [role="menu"]'))
 }
 
-/**
- * Listens for workspace keys and Folder keys on the main window and on every pop-out window, whichever
- * element has the keyboard, terminals included. The window carries out a Folder key. A handled key stops there, in the capture phase, so it never reaches the
- * terminal or its program. Keys typed in a tab's rename field stay in it, and no key acts while the close
- * question or a menu is open. Returns the uninstall.
- */
+/** Capture phase, so a handled key never reaches the terminal or its program. */
 export function installKeys(api: DockviewApi): () => void {
   const listen = (win: Window): (() => void) => {
     const onKey = (e: KeyboardEvent): void => {
@@ -138,8 +123,7 @@ export function installKeys(api: DockviewApi): () => void {
     win.addEventListener('keydown', onKey, true)
     return () => win.removeEventListener('keydown', onKey, true)
   }
-  // A closed pop-out window's listener goes with it, so the window is not kept alive. dockview names the
-  // window by its pop-out group: by the time it reports the removal, the window itself is already gone.
+  // dockview reports a pop-out's removal after its window is gone, so listeners are kept by group id.
   const offMain = listen(window)
   const offs = new Map<string, () => void>()
   const add = (id: string, win: Window | null): void => {

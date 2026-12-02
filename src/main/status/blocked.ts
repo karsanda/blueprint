@@ -1,24 +1,18 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** The settings files Claude Code reads for a session in the Folder, by scope. */
 export interface SettingsFiles {
-  /** `managed-settings.json`, then each drop-in of `managed-settings.d` in name order: a later one wins. */
+  /** In name order: a later one wins. */
   managed: string[]
   local: string
   project: string
   user: string
 }
 
-/** Where Claude Code keeps managed settings on this platform. */
 export function managedSettingsDir(platform: NodeJS.Platform): string {
   return platform === 'darwin' ? '/Library/Application Support/ClaudeCode' : '/etc/claude-code'
 }
 
-/**
- * The settings files of a Claude session in `folder`. `managedDir` holds `managed-settings.json` and its
- * `managed-settings.d` drop-ins: every `*.json` there that is not hidden, in name order.
- */
 export function claudeSettingsFiles(
   folder: string,
   env: NodeJS.ProcessEnv,
@@ -53,7 +47,6 @@ function readSettings(file: string): Record<string, unknown> | undefined {
   }
 }
 
-/** A URL pattern of `allowedHttpHookUrls`, where `*` stands for any text. */
 function matches(pattern: string, url: string): boolean {
   const source = pattern
     .split('*')
@@ -63,12 +56,11 @@ function matches(pattern: string, url: string): boolean {
 }
 
 /**
- * Why Claude Code will not run Blueprint's hooks at `hookUrl`, as the files say, or null when nothing in
- * them blocks the hooks. Settings that MDM profiles or a server deliver cannot be read, so they are not
- * checked. Follows Claude Code's settings reference:
- * - `allowManagedHooksOnly`, set in managed settings only: any true blocks every hook not managed;
- * - `disableAllHooks`: the value of the strongest scope that sets it (managed, local, project, user);
- * - `allowedHttpHookUrls`: when any file sets it, the lists merge, and only a URL matching one runs.
+ * Follows Claude Code's settings reference. Settings from MDM profiles or a server cannot be read, so they
+ * are not checked.
+ * - `allowManagedHooksOnly`: managed settings only; any true blocks every hook not managed;
+ * - `disableAllHooks`: the strongest scope that sets it wins (managed, local, project, user);
+ * - `allowedHttpHookUrls`: the lists of every file merge.
  */
 export function hooksBlockedBy(files: SettingsFiles, hookUrl: string): string | null {
   const managed = files.managed.map((file) => ({ file, settings: readSettings(file) }))

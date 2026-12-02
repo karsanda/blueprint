@@ -20,7 +20,7 @@ function alive(pid: number): boolean {
   }
 }
 
-test('explains how to install Claude Code when it is missing', async () => {
+test('given Claude Code is not installed, when the Developer opens a Folder, then System explains how to install it', async () => {
   const { app, page } = await launch({ path: 'no-claude' })
   const pane = page.locator('[data-tab="claude-1"]')
   await expect(pane).toContainText('Claude Code is not installed, or Blueprint cannot find it on your PATH.')
@@ -31,7 +31,7 @@ test('explains how to install Claude Code when it is missing', async () => {
   await app.close()
 })
 
-test('keeps the output and offers a restart when Claude Code exits', async () => {
+test('given a running session, when Claude Code exits, then System keeps its output and offers a restart', async () => {
   const { app, page, log } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await typeInto(page, 'claude-1', '~')
@@ -48,7 +48,7 @@ test('keeps the output and offers a restart when Claude Code exits', async () =>
   await app.close()
 })
 
-test('offers a new shell in the same tab when the shell exits', async () => {
+test('given a shell, when it exits, then System offers a new shell in the same tab', async () => {
   const { app, page, log } = await launch()
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
   await typeInto(page, 'shell-1', '~')

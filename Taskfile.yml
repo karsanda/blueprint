@@ -2,6 +2,7 @@ version: '3'
 
 tasks:
   check:
-    desc: Check that every relative link resolves (prints only check-done)
+    desc: Check that every relative link resolves and every test case has its e2e test (prints only check-done)
     cmds:
+      - sh scripts/check_test_cases.sh
       - sh scripts/check_links_integrity.sh

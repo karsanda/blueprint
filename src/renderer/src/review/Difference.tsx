@@ -20,10 +20,7 @@ interface Highlighted {
   lines: Token[][]
 }
 
-/**
- * The last difference shown, and its highlighting. The Changes pane rebuilds this part when its arrangement or
- * window changes; it then shows them at once, instead of the empty note and plain rows until they come again.
- */
+/** Module-level, so a part the Changes pane rebuilds shows the last difference at once. */
 let lastShown: Shown = { kind: 'empty' }
 let lastHighlighted: Highlighted | null = null
 
@@ -32,7 +29,6 @@ function show(shown: Shown): Shown {
   return shown
 }
 
-/** The picked Change's difference, with a revision cloud around each block Claude changed. */
 export function Difference() {
   const picked = useReview((s) => s.picked)
   const state = useReview((s) => s.state)
@@ -42,7 +38,6 @@ export function Difference() {
       : { kind: 'empty' },
   )
 
-  // Asked again on every review update, so the difference follows a file that changes again.
   useEffect(() => {
     let current = true
     if (picked === null) return () => undefined
@@ -108,10 +103,6 @@ function TextDiff({ path, patch, byClaude }: { path: string; patch: string; byCl
   )
 }
 
-/**
- * Highlighted tokens per row, once the language is loaded. Rows stay plain until then, unless this difference
- * was highlighted last. The lines follow the code rows in order, so they fit rows parsed again from the patch.
- */
 function useHighlight(path: string, patch: string, rows: DiffRow[]): Map<DiffRow, Token[]> | null {
   const [result, setResult] = useState<Highlighted | null>(() => lastHighlighted)
   useEffect(() => {
@@ -163,7 +154,6 @@ function Row({ row, tokens }: { row: DiffRow; tokens: Token[] | undefined }) {
   )
 }
 
-/** One change block. When Claude made it, a scalloped cloud is drawn round it and redrawn on resize. */
 function Block({ byClaude, children }: { byClaude: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)

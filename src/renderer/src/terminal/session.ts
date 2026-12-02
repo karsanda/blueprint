@@ -21,11 +21,7 @@ const NAVIGATION_KEYS = new Set([
   'End',
 ])
 
-/**
- * One tab's terminal view: xterm.js, fitted to its pane, drawn with WebGL while it shows. Its program's
- * lifecycle is the tab's `TabLifecycle`, which the view tells about keys and screen output. A view lives
- * outside React, so remounting a panel (or React StrictMode) keeps the same terminal.
- */
+/** Lives outside React, so remounting a panel (or StrictMode) keeps the same terminal. */
 export class TerminalSession implements TabView {
   readonly tabId: string
   readonly kind: TerminalKind
@@ -38,7 +34,6 @@ export class TerminalSession implements TabView {
   private frame = 0
   private readonly offs: (() => void)[] = []
   private webgl: WebglAddon | undefined
-  /** Set once WebGL2 turned out to be missing, so showing the tab again does not try it once more. */
   private noWebgl = false
   private visible = true
   private screenTimer: ReturnType<typeof setTimeout> | undefined
@@ -54,7 +49,7 @@ export class TerminalSession implements TabView {
       scrollback: 10_000,
       allowProposedApi: true,
       theme: XTERM_THEMES[useAppearance.getState().theme],
-      // On macOS Option acts as Alt, so the shell's Alt bindings (fzf's Alt+C) work as on Ubuntu.
+      // On macOS Option acts as Alt, so the shell's Alt bindings (fzf's Alt+C) work.
       macOptionIsMeta: window.blueprint.platform === 'darwin',
     })
     this.term.loadAddon(this.fitAddon)
@@ -64,9 +59,8 @@ export class TerminalSession implements TabView {
         const selection = this.term.getSelection()
         if (selection) window.blueprint.writeClipboard(selection)
       }
-      // On Linux, paste is Chromium's own Ctrl+Shift+V and Shift+Insert: its paste event reaches xterm,
-      // which adds bracketed-paste marks when the program asks. Handling it here would paste twice there.
-      // Chromium does not paste on them on macOS, so Blueprint pastes there itself, through xterm.
+      // On Linux, Chromium's own paste on these keys reaches xterm, which adds bracketed-paste marks: handling
+      // it here would paste twice. Chromium does not paste on them on macOS, so Blueprint does there.
       if (action === 'paste' && window.blueprint.platform === 'darwin') {
         void window.blueprint.readClipboard().then((text) => this.term.paste(text))
       }
@@ -84,14 +78,12 @@ export class TerminalSession implements TabView {
     this.term.onResize(({ cols, rows }) => window.blueprint.resize(tabId, cols, rows))
     this.offs.push(
       window.blueprint.onData(tabId, (data) => this.term.write(data)),
-      // A new colour theme recolours the terminal at once; its program draws nothing again.
       useAppearance.subscribe((a, before) => {
         if (a.theme !== before.theme) this.term.options.theme = XTERM_THEMES[a.theme]
       }),
     )
   }
 
-  /** Shows the terminal in `el`; the lifecycle starts its program the first time. */
   attach(el: HTMLElement): void {
     this.host = el
     if (!this.opened) {
@@ -112,7 +104,6 @@ export class TerminalSession implements TabView {
     this.observer = null
   }
 
-  /** Ends the view for good: the tab's lifecycle closes it. */
   dispose(): void {
     this.disposed = true
     cancelAnimationFrame(this.frame)
@@ -136,7 +127,6 @@ export class TerminalSession implements TabView {
     this.term.write('\r\n')
   }
 
-  /** The rows the screen shows, as text. */
   screen(): string[] {
     const buffer = this.term.buffer.active
     const lines: string[] = []
@@ -151,10 +141,8 @@ export class TerminalSession implements TabView {
   }
 
   /**
-   * Opens the terminal against the main window, wherever `el` is. xterm draws and parses with the window
-   * it was opened in, and draws a frame only when none is waiting: a frame asked of a pop-out window that
-   * then closes never comes, and the terminal would never draw again. The main window lasts as long as
-   * Blueprint, and the terminal's element can live in any window.
+   * xterm draws with the window it was opened in, and asks a frame only when none is waiting: a frame asked of
+   * a pop-out that then closes never comes, and the terminal never draws again. So open in the main window.
    */
   private openInMainWindow(el: HTMLElement): void {
     if (el.ownerDocument === document) {
@@ -169,9 +157,8 @@ export class TerminalSession implements TabView {
   }
 
   /**
-   * Keeps a WebGL renderer only while the tab shows. Chromium allows about 16 WebGL contexts per renderer
-   * process, which pop-out windows share; past that, the oldest lose theirs. A hidden terminal draws with
-   * xterm's DOM renderer, which costs little while it is out of sight.
+   * WebGL only while shown: Chromium allows about 16 WebGL contexts per renderer process, pop-outs included;
+   * past that, the oldest lose theirs.
    */
   setVisible(visible: boolean): void {
     this.visible = visible
@@ -180,7 +167,7 @@ export class TerminalSession implements TabView {
     else this.dropWebgl()
   }
 
-  /** Ligatures first, so they reach WebGL's glyph cache. Without WebGL, xterm keeps its DOM renderer. */
+  /** Ligatures first, so they reach WebGL's glyph cache. */
   private loadRenderers(): void {
     this.term.loadAddon(new LigaturesAddon())
     if (this.visible) this.loadWebgl()
@@ -190,7 +177,6 @@ export class TerminalSession implements TabView {
     if (this.webgl || this.noWebgl) return
     try {
       const webgl = new WebglAddon()
-      // A lost context goes back to the DOM renderer; the next time the tab shows tries WebGL again.
       webgl.onContextLoss(() => {
         webgl.dispose()
         if (this.webgl === webgl) this.webgl = undefined
@@ -198,12 +184,11 @@ export class TerminalSession implements TabView {
       this.term.loadAddon(webgl)
       this.webgl = webgl
     } catch {
-      // No WebGL2 here: the DOM renderer draws the terminal instead.
+      // No WebGL2: xterm keeps its DOM renderer.
       this.noWebgl = true
     }
   }
 
-  /** Has the lifecycle look at the screen once its output settles, at most every 100 ms. */
   private scheduleScreenCheck(): void {
     if (this.screenTimer !== undefined) return
     this.screenTimer = setTimeout(() => {
@@ -222,10 +207,7 @@ export class TerminalSession implements TabView {
     this.frame = requestAnimationFrame(() => this.fitToHost())
   }
 
-  /**
-   * Fits the terminal to its pane. A pane with no size (hidden behind a zoomed pane) is skipped:
-   * fitting it would squeeze the program to 2 columns and make it redraw everything.
-   */
+  /** A pane with no size (behind a zoomed pane) is skipped: fitting would squeeze the program to 2 columns. */
   private fitToHost(): void {
     if (!this.host || this.host.clientWidth === 0 || this.host.clientHeight === 0) return
     this.fitAddon.fit()
@@ -234,7 +216,6 @@ export class TerminalSession implements TabView {
 
 const sessions = new Map<string, TerminalSession>()
 
-/** The view of the tab whose lifecycle this is, made the first time. */
 export function getSession(life: TabLifecycle): TerminalSession {
   let session = sessions.get(life.tabId)
   if (!session) {

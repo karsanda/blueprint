@@ -12,7 +12,6 @@ import {
   writeThemeChoice,
 } from './appearance'
 
-/** A desktop whose look the test turns light or dark, as `nativeTheme` does. */
 function fakeDesktop(dark: boolean): Desktop & { turn(dark: boolean): void } {
   const listeners: (() => void)[] = []
   let desktopDark = dark
@@ -70,7 +69,6 @@ describe('settings.json', () => {
   })
 })
 
-/** A service on a fake desktop, with what it saved and every change it reported. */
 function service(choice: ThemeChoice, dark: boolean) {
   const desktop = fakeDesktop(dark)
   const saved: ThemeChoice[] = []
@@ -91,7 +89,6 @@ describe('AppearanceService', () => {
     svc.set('light')
     expect(saved).toEqual(['light'])
     expect(changes).toEqual([{ choice: 'light', theme: 'light' }])
-    // Native parts, such as the folder picker, look light too.
     expect(desktop.themeSource).toBe('light')
     svc.set('light')
     expect(saved).toEqual(['light'])

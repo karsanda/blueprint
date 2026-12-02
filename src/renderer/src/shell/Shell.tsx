@@ -6,15 +6,10 @@ import { OpenFolder } from './OpenFolder'
 import { Settings } from './Settings'
 import { Sidebar } from './Sidebar'
 
-/** The folder picker, then the picked Folder opens and shows. */
 const addFolder = (): void => void window.blueprint.addFolder()
 
 const closeSettings = (): void => window.blueprint.setSettingsOpen(false)
 
-/**
- * The window's own page: the header, and below it the sidebar and the Folder area, where main lays the shown
- * Folder's page. With no Folder open, the area holds the start screen.
- */
 export function Shell() {
   const [state, setState] = useState<FoldersState | null>(null)
   const area = useRef<HTMLElement>(null)
@@ -26,8 +21,6 @@ export function Shell() {
   }, [])
 
   const settingsOpen = state?.settings ?? false
-  // The Folder keys act here too, as on the start screen, unless a dialog or a menu is open. Escape closes
-  // Settings.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (settingsOpen && e.key === 'Escape' && !e.isComposing) {
@@ -45,7 +38,6 @@ export function Shell() {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [settingsOpen])
 
-  // Main sizes every Folder view to the area, so it follows every layout change.
   useEffect(() => {
     const el = area.current
     if (!el) return undefined

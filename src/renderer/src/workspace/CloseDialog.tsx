@@ -18,7 +18,6 @@ interface Request {
   tabId: string
   name: string
   reason: BusyReason
-  /** The body of the window that holds the tab, so a pop-out asks in its own window. */
   container: HTMLElement
 }
 
@@ -31,11 +30,6 @@ function ask(api: DockviewApi, tabId: string, reason: BusyReason): void {
   useRequest.setState({ request: { api, tabId, name, reason, container } })
 }
 
-/**
- * Closes a Claude or shell tab. An Idle session closes at once; a Working or Needs-you one first asks,
- * in Blueprint's own dialog. A shell closes at once when it ended or sits at its prompt, and asks first
- * while a program runs in it.
- */
 export function requestClose(api: DockviewApi, tabId: string): void {
   if (!tabKind(tabId)) return
   void (findLifecycle(tabId)?.busy() ?? Promise.resolve(null)).then((reason) => {
@@ -51,7 +45,6 @@ function description(reason: BusyReason): string {
 
 const dismiss = () => useRequest.setState({ request: null })
 
-/** The dialog behind `requestClose`. Mounted once, beside the dock. */
 export function CloseDialog() {
   const request = useRequest((s) => s.request)
   return (

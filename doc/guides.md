@@ -6,7 +6,7 @@ Blueprint uses the same Use-Case 3.0 approach as the team's `vidio-usecase` repo
 
 - A unit of feature: **one goal** for **one primary actor**, and the steps to reach it.
 - A Basic Flow: the simple happy path to the goal.
-- Alternative Flows: other ways to reach, or fail to reach, the same goal. Exceptions and edge cases go here.
+- Alternative Flows: other ways to reach, or fail to reach, the same goal. Exceptions and edge cases go here. Each has a short id, A1, A2 and so on, that slices use in their Covers line.
 - A hub for everything about the goal: slices, work items, test cases, designs and decisions.
 
 Epics and stories fade once delivered. A use case stays live: it is the single source of truth for what Blueprint does, kept current as features change.
@@ -21,7 +21,7 @@ Epics and stories fade once delivered. A use case stays live: it is the single s
 
 - **Primary Actor**: the person who wants the goal. In Blueprint this is the Developer.
 - **Supporting Actor**: an outside party the use case relies on, like Claude Code, Git or the Operating system.
-- **System**: the scope of the use case. Blueprint is [one System](../entries/system/blueprint.md); everything outside it is an actor.
+- **System**: the scope of the use case. Blueprint is [one System](entries/system/blueprint.md); everything outside it is an actor.
 
 ## Include and extend
 
@@ -35,7 +35,7 @@ A use case written in enough detail is a ready context bundle for a coding sessi
 - [Context Anchoring](https://martinfowler.com/articles/reduce-friction-ai/context-anchoring.html#ExternalMemory)
 - [Feedback Flywheel](https://martinfowler.com/articles/reduce-friction-ai/feedback-flywheel.html)
 
-Claude Code runs this loop by itself: mention the use case file with `@` in the prompt, and Claude Code reads it. Blueprint has no feature for it; [Give Claude a use case as context](../entries/usecase/blueprint/give_claude_a_use_case.md) is retired.
+Claude Code runs this loop by itself: mention the use case file with `@` in the prompt, and Claude Code reads it. Blueprint has no feature for it; [Give Claude a use case as context](entries/usecase/blueprint/give_claude_a_use_case.md) is retired.
 
 ## Miscellaneous
 

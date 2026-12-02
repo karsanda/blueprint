@@ -9,7 +9,6 @@ import {
 } from '@/components/ui/dialog'
 import { dismissFolderClose, useFolderClose } from './closeFolder'
 
-/** The question that closing a Folder asks while something in it works. Mounted once, in the Folder's page. */
 export function FolderCloseDialog() {
   const request = useFolderClose((s) => s.request)
   return (

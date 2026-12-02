@@ -5,7 +5,7 @@ import { layoutFile } from '../../src/main/layout/store'
 import { dropTab, folderPage, launch, probeText } from './launch'
 
 // 800 × 600 at (100, 80) fits every test screen, the macOS runner's 1024 × 768 included.
-test('the window comes back at the same size and place', async () => {
+test('given a moved and resized window, when the Developer starts Blueprint again, then the window has the same size and place', async () => {
   const first = await launch()
   await first.app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0]?.setBounds({ x: 100, y: 80, width: 800, height: 600 }),
@@ -45,7 +45,6 @@ async function width(locator: Locator): Promise<number> {
   return b.width
 }
 
-/** Opens the app once to learn where it keeps its user data, then closes it. Returns the layout file of the Folder. */
 async function layoutFileOf(): Promise<{ folder: string; home: string; file: string }> {
   const first = await launch()
   const userData = await first.app.evaluate(({ app }) => app.getPath('userData'))
@@ -65,7 +64,6 @@ function panel(id: string, title: string, kind: string) {
   return { id, contentComponent: 'terminal', title, params: { kind }, renderer: 'always' }
 }
 
-/** A hand-built dockview layout: one group holding Claude and Shell, plus any extra panels. */
 function claudeAndShell(extra: string[] = []): object {
   const ids = ['claude-1', 'shell-1', ...extra]
   return {
@@ -98,7 +96,7 @@ async function expectDefault(page: Page): Promise<void> {
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
 }
 
-test('the layout is the same when the Developer reopens the Folder', async () => {
+test('given a changed layout, when the Developer reopens the Folder, then the layout is the same', async () => {
   const first = await launch()
   await expect.poll(() => probeText(first.page, 'shell-1')).toContain('fake-shell ready')
   const claude = groupWith(first.page, 'Claude')
@@ -139,7 +137,6 @@ test('the layout is the same when the Developer reopens the Folder', async () =>
 test('a Folder opened for the first time gets the default layout', async () => {
   const first = await launch()
   await expect.poll(() => probeText(first.page, 'shell-1')).toContain('fake-shell ready')
-  // The middle of the Claude pane, wherever the window's size puts it.
   const claude = (await groupWith(first.page, 'Claude').boundingBox())!
   await dropTab(first.page, 'Shell', claude.x + claude.width / 2, claude.y + claude.height / 2)
   await expect(first.page.locator('.dv-groupview')).toHaveCount(2)
@@ -161,7 +158,7 @@ test('a Folder opened for the first time gets the default layout', async () => {
   }
 })
 
-test('a broken saved layout gives the default layout', async () => {
+test('given a broken saved layout, when the Developer opens the Folder, then it shows the default layout', async () => {
   const { folder, home, file } = await layoutFileOf()
   for (const content of ['{', claudeAndShell(['nope'])]) {
     writeLayoutFile(file, folder, content)
@@ -174,7 +171,7 @@ test('a broken saved layout gives the default layout', async () => {
   }
 })
 
-test('a layout saved without the Changes pane gets it back', async () => {
+test('given a layout saved without the Changes pane, when the Developer opens the Folder, then the Changes pane is back', async () => {
   const { folder, home, file } = await layoutFileOf()
   writeLayoutFile(file, folder, claudeAndShell())
   const run = await launch({ folder, home })
@@ -187,11 +184,10 @@ test('a layout saved without the Changes pane gets it back', async () => {
       ['Changes', 'Claude'].map((t) => groupWith(run.page, t).boundingBox()),
     )
     expect(changes!.x).toBeGreaterThanOrEqual(claude!.x + claude!.width)
-    // The saved active tab stays active, and the filled-in pane did not take the focus.
     await expect(groupWith(run.page, 'Claude').locator('.dv-tab.dv-active-tab')).toHaveText('Claude')
     await expect(groupWith(run.page, 'Claude')).toHaveClass(/dv-active-group/)
     await expect.poll(() => probeText(run.page, 'claude-1')).toContain('claude ready')
-    // Terminals stay mounted (renderer: 'always') while Shell is the hidden tab of its group.
+    // Terminals stay mounted (renderer: 'always') in a hidden tab.
     await expect(run.page.locator('[data-tab="shell-1"]')).toBeAttached()
     await expect.poll(() => probeText(run.page, 'shell-1')).toContain('fake-shell ready')
   } finally {
@@ -232,7 +228,7 @@ function twoReviewPanes(): object {
   }
 }
 
-test('a layout saved with Changes and Difference apart opens as one Changes pane', async () => {
+test('given a layout saved with Changes and Difference apart, when the Developer reopens the Folder, then one pane holds both', async () => {
   const { folder, home, file } = await layoutFileOf()
   writeLayoutFile(file, folder, twoReviewPanes())
   const run = await launch({ folder, home })
@@ -317,7 +313,7 @@ test('a layout change made just before closing is saved', async () => {
   }
 })
 
-test('a Folder closed while zoomed reopens unzoomed', async () => {
+test('given a zoomed pane, when the Developer closes and reopens the Folder, then nothing is zoomed', async () => {
   const first = await launch()
   await expect(first.page.locator('.dv-groupview')).toHaveCount(3)
   const cb = (await groupWith(first.page, 'Claude').boundingBox())!

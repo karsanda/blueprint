@@ -16,7 +16,6 @@ afterEach(() => {
 
 const URL = 'http://127.0.0.1:41234/hook/0b8c'
 
-/** Settings files under one temp dir, written only when a test gives them content. */
 function files(
   content: Partial<Record<'managed' | 'dropIn' | 'local' | 'project' | 'user', object | string>>,
 ): SettingsFiles {

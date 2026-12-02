@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createReviewDir, GitTimeout, parseChanges, SnapshotStore } from './git'
 
 const dirs: string[] = []
-/** Stores the test opened. A snapshot returns before its copy into the store ends, so cleanup waits for that. */
+/** A snapshot returns before its copy into the store ends, so cleanup waits for that. */
 const stores: SnapshotStore[] = []
 function temp(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix))
@@ -28,7 +28,6 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
-/** Runs git for the test's own setup, away from the Developer's global and system config. */
 function git(repo: string, ...args: string[]): string {
   return execFileSync(
     'git',
@@ -51,7 +50,6 @@ function makeRepo(): string {
   return repo
 }
 
-/** Git's id for a file with this content. */
 function blob(content: string | Buffer): string {
   const bytes = Buffer.from(content)
   return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
@@ -64,7 +62,6 @@ async function open(folder: string): Promise<SnapshotStore> {
   return store
 }
 
-/** A `git` whose `command` hangs until `release` is called, and that runs the real git otherwise. */
 function hangingGit(command = 'add'): { git: string; release(): void } {
   const dir = temp('bp-fake-git-')
   const hang = join(dir, 'hang')
@@ -78,18 +75,15 @@ function hangingGit(command = 'add'): { git: string; release(): void } {
   return { git: program, release: () => rmSync(hang) }
 }
 
-/** The Git LFS pointer of a file with this content, as the repository stores it. */
 function lfsPointer(content: Buffer): string {
   const oid = createHash('sha256').update(content).digest('hex')
   return `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${content.length}\n`
 }
 
-/** Every path under the repository's `.git`, recursively. */
 function gitListing(repo: string): string[] {
   return readdirSync(join(repo, '.git'), { recursive: true }).map(String).toSorted()
 }
 
-/** The bytes of every file under `dir`. */
 function bytesUnder(dir: string): number {
   let total = 0
   for (const e of readdirSync(dir, { withFileTypes: true, recursive: true })) {
@@ -490,7 +484,7 @@ describe('createReviewDir', () => {
     const exited = new Promise((resolve) => writer.once('exit', resolve))
     await new Promise((resolve) => writer.stdout.once('data', resolve))
     try {
-      // A dir the git leaves is cleared at the next start, as the test above shows.
+      // A dir the git leaves is cleared at the next start (test above).
       expect(() => review.remove()).not.toThrow()
     } finally {
       await exited

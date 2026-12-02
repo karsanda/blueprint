@@ -10,12 +10,12 @@ export function TerminalPanel({ api, params }: IDockviewPanelProps<TerminalParam
   const host = useRef<HTMLDivElement>(null)
   const status = useTabs((s) => s.tabs[api.id]?.terminal)
   const claude = useTabs((s) => s.tabs[api.id]?.claude)
-  // The first render creates the tab's lifecycle with its conversation, and its view, before it attaches.
+  // Made during render, so both exist before the effect attaches.
   const life = lifecycleOf(api.id, params.kind, params.conversation)
   const session = getSession(life)
   const cols = useCols(session)
   useEffect(() => {
-    // A tab that opens hidden takes no WebGL context until it shows.
+    // Before attach: a tab that opens hidden takes no WebGL context until it shows.
     session.setVisible(api.isVisible)
     const sub = api.onDidVisibilityChange((e) => session.setVisible(e.isVisible))
     if (host.current) session.attach(host.current)
@@ -27,15 +27,13 @@ export function TerminalPanel({ api, params }: IDockviewPanelProps<TerminalParam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api.id, params.kind])
 
-  // A tab the Developer clicks puts the keyboard in its terminal once its pane is visible, which is
-  // after dockview has laid out again; a hidden terminal cannot take focus.
+  // A hidden terminal cannot take focus, so focus waits until dockview has laid the pane out.
   useEffect(() => {
     let waiting = false
     const focus = () => {
       waiting = false
       const term = findSession(api.id)?.term
-      // The browser may still hold focus on the clicked tab for a frame or two, so keep asking until
-      // the terminal has it.
+      // The browser may hold focus on the clicked tab for a frame or two, so keep asking.
       let frames = 0
       // The terminal's own window: a pop-out has its own document, focus and frames.
       const doc = term?.textarea?.ownerDocument ?? document
@@ -88,7 +86,6 @@ export function TerminalPanel({ api, params }: IDockviewPanelProps<TerminalParam
   )
 }
 
-/** The terminal's width in columns, kept current as the pane resizes. */
 function useCols(session: TerminalSession): number {
   const subscribe = useCallback(
     (onChange: () => void) => {

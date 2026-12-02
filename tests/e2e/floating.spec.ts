@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { dropTab, launch, probeText } from './launch'
 
-/** A tab by its exact title: `Claude` is also part of `Claude 2`. */
+/** Exact title: `Claude` is also part of `Claude 2`. */
 function tab(page: Page, title: string): Locator {
   return page.locator('.dv-tab', { hasText: new RegExp(`^\\s*${title}\\s*$`) })
 }
@@ -10,7 +10,6 @@ function groupWith(page: Page, title: string): Locator {
   return page.locator('.dv-groupview', { has: tab(page, title) })
 }
 
-/** dockview's floating panes. */
 const floating = (page: Page) => page.locator('.dv-resize-container')
 
 async function box(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
@@ -29,7 +28,7 @@ async function ready(page: Page): Promise<void> {
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
 }
 
-test('Float lifts a pane above the layout, and Dock puts it back beside its neighbour', async () => {
+test('given a floated pane, when the Developer docks it, then it returns beside the pane it left', async () => {
   const { app, page } = await launch()
   await ready(page)
   await paneMenu(page, 'Changes', 'Float')
@@ -55,7 +54,7 @@ test('Float lifts a pane above the layout, and Dock puts it back beside its neig
   await app.close()
 })
 
-test('Dock with the neighbour gone docks at the right edge', async () => {
+test('given a floating pane whose neighbour closed, when the Developer docks it, then it docks at the right edge', async () => {
   const { app, page } = await launch()
   await ready(page)
   // With Shell in the Claude pane, Claude 2 is the only pane left of Changes.
@@ -79,7 +78,7 @@ test('Dock with the neighbour gone docks at the right edge', async () => {
   await app.close()
 })
 
-test('a floating pane comes back after reopening', async () => {
+test('given a floating pane, when the Developer reopens the Folder, then it floats again', async () => {
   const first = await launch()
   await ready(first.page)
   await paneMenu(first.page, 'Changes', 'Float')

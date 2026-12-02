@@ -10,7 +10,7 @@ test('shows the Folder given on the command line', async () => {
   await app.close()
 })
 
-test('offers the folder picker when no Folder is given', async () => {
+test('given no Folder on the command line, when Blueprint starts, then the start screen offers Open Folder', async () => {
   const { app, shell } = await launch({ folder: null })
   const dir = mkdtempSync(join(tmpdir(), 'blueprint-picked-'))
   await app.evaluate(({ dialog }, picked) => {
@@ -22,7 +22,7 @@ test('offers the folder picker when no Folder is given', async () => {
   await app.close()
 })
 
-test('explains a bad Folder argument', async () => {
+test('given a path that is not a folder, when Blueprint starts with it, then the start screen names that path', async () => {
   const { app, shell } = await launch({ folder: '/nonexistent/x' })
   await expect(shell.getByText('Not a folder: /nonexistent/x')).toBeVisible()
   await expect(shell.getByRole('button', { name: 'Open Folder' })).toBeVisible()

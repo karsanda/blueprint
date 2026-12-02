@@ -15,10 +15,8 @@ import {
 
 keepKeyTrails()
 
-/** How wide the shown Folder's page is: the panes' width. */
 const paneWidth = (page: Page): Promise<number> => page.evaluate(() => window.innerWidth)
 
-/** Puts the keyboard in a terminal, as clicking into it would. */
 async function focusTerminal(page: Page, tabId: string): Promise<void> {
   await probeCall(page, 'focus', tabId)
   await expect(page.locator(`[data-tab="${tabId}"] .xterm-helper-textarea`)).toBeFocused()
@@ -32,7 +30,6 @@ test('given the sidebar shows, when the Developer hides it, then the panes take 
   await expect(run.shell.getByRole('button', { name: 'Show the sidebar' })).toBeVisible()
   await expect(run.shell.getByRole('button', { name: 'Add Folder…' })).toHaveCount(0)
   await expect.poll(() => paneWidth(run.page)).toBe(before + 180)
-  // The shown Folder has the keyboard again.
   await expect.poll(() => run.page.evaluate(() => document.hasFocus())).toBe(true)
   await run.shell.getByRole('button', { name: 'Show the sidebar' }).click()
   await expect(run.shell.getByRole('button', { name: 'Add Folder…' })).toBeVisible()

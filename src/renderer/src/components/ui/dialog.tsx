@@ -6,10 +6,7 @@ function Dialog(props: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 
-/**
- * The dialog's box over a dimmed page. `container` is the body of the window it shows in, so a pop-out asks
- * in its own window. Above dockview's floating panes (z-index 997).
- */
+/** z-[1000]: above dockview's floating panes (z-index 997). */
 function DialogContent({
   className,
   children,

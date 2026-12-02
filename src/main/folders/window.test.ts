@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FoldersPatch } from './state'
 
-/** A Folder page's contents, as far as FolderWindow uses them: the test destroys it when it likes. */
 const fakes = vi.hoisted(() => {
   type Handler = { f: (...args: unknown[]) => void; once: boolean }
   const contents = () => {
@@ -21,13 +20,11 @@ const fakes = vi.hoisted(() => {
       isCrashed: () => false,
       close: () => undefined,
       send: () => undefined,
-      /** As Chromium does: runs the handlers the code put on the event. */
       emit: (event: string, ...args: unknown[]) => {
         for (const h of handlers.get(event) ?? []) h.f(...args)
       },
       focus: () => undefined,
       loadURL: () => Promise.resolve(),
-      /** As Chromium does once the page has closed. */
       destroy: () => {
         destroyed = true
         const list = handlers.get('destroyed') ?? []
@@ -43,11 +40,8 @@ const fakes = vi.hoisted(() => {
   return {
     contents,
     views: [] as { webContents: ReturnType<typeof contents> }[],
-    /** Folders whose runtime fails to open. */
     failing: new Set<string>(),
-    /** The Folder and start key of each hook a runtime took. */
     hooks: [] as [string, string][],
-    /** The Folders whose review refreshed, in order. */
     refreshed: [] as string[],
   }
 })
@@ -90,7 +84,6 @@ vi.mock('./runtime', () => ({
       : Promise.resolve({
           folder,
           dispose: vi.fn<() => void>(),
-          // Each Folder's tabs own one start key: `key:<folder>`.
           owns: (startKey: string) => startKey === `key:${folder}`,
           hook: (startKey: string) => {
             fakes.hooks.push([folder, startKey])
@@ -123,7 +116,6 @@ function folderWindow(options?: FolderWindowOptions): InstanceType<typeof Folder
   return new FolderWindow(win, shared, (file) => `blueprint://app/${file}`, options)
 }
 
-/** A Folder window whose writes to `folders.json` the test reads back, merged as the file merges them. */
 function remembering(saved?: FolderWindowOptions['saved']): {
   folders: InstanceType<typeof FolderWindow>
   file: () => FoldersPatch
@@ -141,7 +133,6 @@ function remembering(saved?: FolderWindowOptions['saved']): {
   return { folders, file: () => file, writes }
 }
 
-/** Closes an open Folder, as its page does once it has saved its layout. */
 async function closeOpen(folders: InstanceType<typeof FolderWindow>, folder: string): Promise<void> {
   const host = folders.hosts.find(folderKey(folder))
   if (!host) throw new Error(`${folder} is not open`)
@@ -319,7 +310,7 @@ describe('FolderWindow', () => {
     const { folders, file, writes } = remembering()
     fakes.failing.add('/b')
     await folders.restore(['/a', '/b', '/c'], '/a')
-    // One write of the open Folders, at the end: one that failed, or a quit halfway, drops none still to come.
+    // One write, at the end: a failed open or a quit halfway must drop none still to come.
     expect(writes.filter((w) => w.open !== undefined)).toHaveLength(1)
     expect(file()).toMatchObject({ open: ['/a', '/c'], shown: '/a', recent: ['/b'] })
   })

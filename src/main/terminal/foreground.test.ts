@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { foregroundFromPs, foregroundProgram, foregroundProgramMac } from './foreground'
 
-/** A `read` that serves these files and fails for any other path, as a missing /proc entry does. */
 function files(map: Record<string, string>): (path: string) => string {
   return (path) => {
     const text = map[path]
@@ -61,7 +60,6 @@ describe('foregroundProgram', () => {
   })
 })
 
-/** A `ps -A -o pid=,pgid=,tpgid=,comm=` listing of these rows. */
 const ps = (...rows: [number, number, number, string][]) =>
   rows
     .map(

@@ -11,14 +11,13 @@ const CHOICES: { choice: ThemeChoice; label: string; note: string }[] = [
   { choice: 'system', label: 'Match the desktop', note: 'Light or Dark, as the desktop is.' },
 ]
 
-/** Each theme's paper, sheet and agent colours, for its swatch. */
+/** [paper, sheet, agent] */
 const SWATCH: Record<Theme, [string, string, string]> = {
   blueprint: ['#163b6a', '#0f2c52', '#ffd166'],
   light: ['#eef2f8', '#fbfcfe', '#b98200'],
   dark: ['#0d1b2e', '#081221', '#ffd166'],
 }
 
-/** Settings, in place of the shown Folder: the colour theme, which applies at once. */
 export function Settings({ onClose }: { onClose: () => void }) {
   const { choice } = useAppearance()
   const labelId = useId()
@@ -65,7 +64,6 @@ export function Settings({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** A theme's colours in small: paper, sheet and agent. Match the desktop shows Light beside Dark. */
 function Swatch({ choice }: { choice: ThemeChoice }) {
   const themes: Theme[] = choice === 'system' ? ['light', 'dark'] : [choice]
   return (

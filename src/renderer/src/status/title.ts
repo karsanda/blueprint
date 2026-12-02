@@ -2,10 +2,6 @@ import type { DockviewApi } from 'dockview-react'
 import { windowTitle } from '../../../shared/status'
 import { useTabs } from '../terminal/lifecycle'
 
-/**
- * Keeps every Blueprint window's title, pop-outs included, naming the sessions that need the Developer.
- * Returns the unsubscribe.
- */
 export function installTitle(api: DockviewApi): () => void {
   const update = () => {
     const { tabs } = useTabs.getState()

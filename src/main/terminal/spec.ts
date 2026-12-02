@@ -2,7 +2,6 @@ import { userInfo } from 'node:os'
 import type { StartFailure } from '../../shared/api'
 import { findExecutable } from './find'
 
-/** What to spawn in a pseudo-terminal. */
 export interface SpawnSpec {
   file: string
   args: string[]
@@ -11,10 +10,8 @@ export interface SpawnSpec {
 }
 
 /**
- * Markers a running Claude Code session puts in its children's environment. They are set only
- * when Blueprint itself starts inside a Claude Code session; passed on, they would make every
- * session and shell in Blueprint look like a child of that one. Claude Code's own settings,
- * such as CLAUDE_CODE_USE_BEDROCK, are kept.
+ * Set when Blueprint itself starts inside a Claude Code session; passed on, they would make every session
+ * and shell look like a child of that one. Settings such as CLAUDE_CODE_USE_BEDROCK must stay.
  */
 const NESTING = [
   'CLAUDECODE',
@@ -50,7 +47,6 @@ export function terminalEnv(
   return env
 }
 
-/** A UTF-8 locale for a BCP 47 tag: `pt-BR` gives `pt_BR.UTF-8`; a tag without a region gives `en_US.UTF-8`. */
 function utf8Locale(tag: string): string {
   const [language, region] = tag.split('-')
   return language && region && /^[A-Z]{2}$/.test(region) ? `${language}_${region}.UTF-8` : 'en_US.UTF-8'

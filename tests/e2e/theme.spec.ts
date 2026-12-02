@@ -16,7 +16,6 @@ import {
 
 keepKeyTrails()
 
-/** Each theme's terminal background. */
 const SHEET = {
   blueprint: '#0f2c52',
   light: '#fbfcfe',
@@ -26,10 +25,8 @@ const SHEET = {
 const themeOf = (page: Page): Promise<string | undefined> =>
   page.evaluate(() => document.documentElement.dataset.theme)
 
-/** A terminal's background, from its colour theme. */
 const terminalBackground = (page: Page, tabId: string): Promise<string | null> => probeBackground(page, tabId)
 
-/** Opens Settings from the header and picks a theme, as the Developer does. */
 async function pick(run: Launched, label: string): Promise<void> {
   const button = run.shell.getByRole('button', { name: 'Settings' })
   // The button says whether Settings show once the page has drawn them; a second click would close them.
@@ -45,7 +42,6 @@ test('given a Folder shows, when the Developer opens Settings and picks Light, t
   await ready(run.page)
   expect(await themeOf(run.page)).toBe('blueprint')
   await run.shell.getByRole('button', { name: 'Settings' }).click()
-  // Settings take the shown Folder's place.
   await expect(run.shell.getByRole('region', { name: 'Settings' })).toBeVisible()
   await expect.poll(() => shownFolders(run.app)).toEqual([])
   await pick(run, 'Light')

@@ -5,9 +5,8 @@ function cut(win: Window | null): void {
 }
 
 /**
- * Cuts each pop-out window's link back to the main window. The main window draws into a pop-out and never
- * needs the reverse; without the link, script in a pop-out's page cannot reach the main window's API.
- * Installed before the layout loads, so pop-out windows it restores are cut too.
+ * Without `opener`, script in a pop-out's page cannot reach the main window's API. Installed before the
+ * layout loads, so restored pop-outs are cut too.
  */
 export function installPopoutIsolation(api: DockviewApi): void {
   for (const p of api.getPopouts()) cut(p.window)

@@ -15,10 +15,6 @@ const alertVariants = cva(
   },
 )
 
-/**
- * A notice in a pane: a line of text and its action. `role` defaults to `status`, since it reports and does
- * not interrupt; one that must interrupt passes `alert`.
- */
 function Alert({
   className,
   variant,

@@ -28,13 +28,12 @@ function temp(prefix: string): string {
 afterEach(async () => {
   for (const s of services.splice(0)) {
     s.close()
-    // A snapshot returns before its copy into the store ends: the store's folder goes only after that.
+    // A snapshot returns before its copy into the store ends; the folder may go only after that.
     await s.idle()
   }
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
-/** Runs git for the test's own setup, away from the Developer's global and system config. */
 function git(repo: string, ...args: string[]): void {
   execFileSync(
     'git',
@@ -52,7 +51,7 @@ function makeRepo(): string {
   return repo
 }
 
-/** How long an `add` of the slow fake git sleeps after it ran. Longer than WAIT_MS, far under KILL_MS. */
+/** Sleep after each slow `add`: longer than WAIT_MS, far under KILL_MS. */
 const SLOW_MS = 800
 const SLOW_DIFF_MS = 300
 const WAIT_MS = 200
@@ -68,14 +67,12 @@ interface FakeGit {
   set(switches: {
     hangs?: number
     slow?: boolean
-    /** Each `git diff`, which builds the list, takes SLOW_DIFF_MS longer. */
     slowDiff?: boolean
     hangOpen?: boolean
     lateWrite?: { from: string; to: string }
   }): void
 }
 
-/** A `git` that runs the real git, slowed or hung by its switches. */
 function fakeGit(): FakeGit {
   const dir = temp('bp-fake-git-')
   const program = join(dir, 'git')
@@ -154,19 +151,15 @@ interface Rig {
   last(): ReviewState
   write(name: string, text?: string): void
   claudeWrites(name: string, text?: string): Promise<void>
-  /**
-   * Waits for the shown list to be these paths and marks, refreshing as it waits: 5 s unless `timeout` says
-   * otherwise. Each refresh runs Git, which a busy CI runner can make take most of Vitest's default 1 s.
-   */
+  /** Refreshes as it waits, 5 s by default: on a busy CI runner Git can take most of Vitest's 1 s. */
   listed(range: ReviewRange, expected: [string, string[]][], timeout?: number): Promise<[string, string[]][]>
 }
 
 interface RigOptions {
   start?: boolean
   repo?: string
-  /** The dir that keeps sessions across runs, as for the Blueprint that holds the Folder. */
+  /** The dir that keeps sessions across runs. */
   kept?: string
-  /** The conversation the first session resumes. */
   resume?: string
   git?: string
   waitMs?: number
@@ -383,7 +376,6 @@ describe('ReviewService', () => {
     await r.svc.startSession('claude-1', KEY)
     expect(Date.now() - started).toBeGreaterThanOrEqual(WAIT_MS - 5)
     expect(Date.now() - started).toBeLessThan(SLOW_MS)
-    // The session shows while its base is still read.
     await vi.waitFor(() => expect(r.last()).toEqual(NO_PROMPT), { timeout: 300 })
     started = Date.now()
     await r.svc.hook(KEY, prompt())
@@ -392,7 +384,6 @@ describe('ReviewService', () => {
     expect(r.last()).toEqual(READING)
     // The snapshots already started stay slow; the rest of the test need not be.
     fake.set({ slow: false })
-    // Claude went on before either base was read, so its first changes may be in them.
     await vi.waitFor(
       () => expect(r.last()).toEqual({ kind: 'changes', range: 'turn', changes: [], note: LATE_TURN }),
       { timeout: 10_000 },
@@ -419,9 +410,9 @@ describe('ReviewService', () => {
     const r = await rig({ start: false, git: fake.git, waitMs: WAIT_MS, timeoutMs: KILL_MS })
     await r.svc.startSession('claude-1', KEY)
     await r.svc.hook(KEY, prompt())
-    // A slow runner can take longer than the wait bound to read the turn base, so the list may carry the late note.
+    // A slow runner may outlast the wait bound, so the list may carry the late note.
     await vi.waitFor(() => expect(r.last()).toMatchObject({ kind: 'changes', range: 'turn', changes: [] }))
-    // Lets the last refresh's snapshot finish, so Git is idle before it turns slow.
+    // Git must be idle before it turns slow.
     await sleep(100)
     fake.set({ slow: true })
     const bash = { tool_name: 'Bash', tool_use_id: 't1', session_id: 's1' }
@@ -439,7 +430,7 @@ describe('ReviewService', () => {
   it('what Claude touches while the turn base is still read belongs to the new turn', async () => {
     const fake = fakeGit()
     const r = await rig({ git: fake.git, waitMs: WAIT_MS, timeoutMs: KILL_MS })
-    // Lets the session's own snapshots finish before git turns slow.
+    // The session's own snapshots must finish before git turns slow.
     await sleep(300)
     fake.set({ slow: true })
     await r.svc.hook(KEY, prompt())
@@ -453,7 +444,6 @@ describe('ReviewService', () => {
     const r = await rig({ git: fake.git, waitMs: WAIT_MS, timeoutMs: KILL_MS })
     await sleep(300)
     fake.set({ slow: true })
-    // The first prompt's base reads the Folder at once and lands late.
     await r.svc.hook(KEY, prompt())
     r.write('x.txt')
     // The second prompt's base reads the Folder once the first one lands, x.txt included.
@@ -477,7 +467,6 @@ describe('ReviewService', () => {
     // The base waits behind the first refresh's snapshot, which has already read the Folder.
     await r.svc.startSession('claude-1', KEY)
     r.write('f.txt')
-    // Once the base lands, a view change lists it against the latest tree while the next snapshot runs.
     await vi.waitFor(
       () => {
         r.svc.setView({ range: 'session', visible: false, tabId: null })
@@ -502,7 +491,6 @@ describe('ReviewService', () => {
       await vi.waitFor(() => expect(r.last()).toEqual(READING))
       await vi.waitFor(() => expect(r.last()).toEqual(GIT_FAILED), { timeout: 3000 })
       expect(warn).toHaveBeenCalledWith('Review could not take the session base:', expect.anything())
-      // The next snapshot that succeeds, here the next refresh's, becomes the failed base.
       await vi.waitFor(
         async () => {
           await r.svc.refresh()
@@ -512,8 +500,7 @@ describe('ReviewService', () => {
       )
       await r.svc.hook(KEY, prompt())
       await r.claudeWrites('c.txt')
-      // Every git call goes through the fake's shell, and a refresh asked for while one runs waits for it: a
-      // slow runner needs more than the default second.
+      // Every git call goes through the fake's shell and refreshes queue: a slow runner needs more than 1 s.
       expect(await r.listed('session', [['c.txt', ['claude-1']]], 10_000)).toEqual([['c.txt', ['claude-1']]])
       expect(await r.listed('turn', [['c.txt', ['claude-1']]], 10_000)).toEqual([['c.txt', ['claude-1']]])
     } finally {
@@ -779,7 +766,6 @@ describe('ReviewService across a reopen', () => {
   const ID1 = '674b2b9c-5835-491b-807f-a5479090089a'
   const ID2 = '0f1e2d3c-4b5a-4968-8776-655443322110'
 
-  /** One run of Blueprint that holds the Folder: its session talks in conversation ID1 and writes b.txt. */
   async function firstRun(kept: string): Promise<Rig> {
     const r = await rig({ kept })
     await r.svc.hook(KEY, prompt({ session_id: ID1 }))

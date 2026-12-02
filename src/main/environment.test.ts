@@ -97,7 +97,6 @@ describe('loginEnvironment', () => {
   })
 })
 
-/** A home whose login profile is `profile`, and a runner whose shell lives there, with a short limit. */
 function homeWith(profile: string) {
   const home = mkdtempSync(join(tmpdir(), 'blueprint-login-'))
   writeFileSync(join(home, '.profile'), profile)

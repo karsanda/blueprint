@@ -2,16 +2,12 @@ import { execFile } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 
-/** A /proc stat line's fields after the command name, which may hold spaces and brackets: state, ppid, pgrp, session, tty_nr, tpgid… */
+/** The fields after the command name, which may hold spaces and brackets. */
 function fields(stat: string): string[] {
   return stat.slice(stat.lastIndexOf(')') + 2).split(' ')
 }
 
-/**
- * The program that holds the foreground of a shell's terminal, or null when the shell itself does
- * (it sits at its prompt), when there is no foreground group, or when /proc cannot be read.
- * Linux only: the foreground process group is field 8 (`tpgid`) of `/proc/<pid>/stat`.
- */
+/** Linux only: `tpgid`, the foreground process group, is field 8 of `/proc/<pid>/stat`. */
 export function foregroundProgram(
   pid: number,
   read: (path: string) => string = (path) => readFileSync(path, 'utf8'),
@@ -37,7 +33,6 @@ export function foregroundProgram(
   try {
     entries = list()
   } catch {
-    // No /proc to list (as on macOS): nothing can be named.
     return null
   }
   const pids = entries
@@ -56,15 +51,9 @@ export function foregroundProgram(
   return null
 }
 
-/** Lists every process as `pid pgid tpgid comm` lines; it rejects on failure or once its time is up. */
 export type PsRunner = () => Promise<string>
 
-/**
- * The program holding the foreground of a shell's terminal, from a `ps -A -o pid=,pgid=,tpgid=,comm=`
- * listing, for macOS, which has no /proc. The shell's own row gives the foreground group; there is none
- * when that is the shell itself, or 0 or less. Otherwise the program is the lowest-numbered process in
- * that group, which also names a pipeline whose first command has ended.
- */
+/** For macOS. The lowest pid in the foreground group also names a pipeline whose first command ended. */
 export function foregroundFromPs(pid: number, output: string): string | null {
   const rows = output
     .split('\n')
@@ -87,7 +76,6 @@ const ps: PsRunner = () =>
     )
   })
 
-/** The macOS check: one `ps` listing, within 2 seconds; a listing that fails names nothing. */
 export async function foregroundProgramMac(pid: number, run: PsRunner = ps): Promise<string | null> {
   try {
     return foregroundFromPs(pid, await run())

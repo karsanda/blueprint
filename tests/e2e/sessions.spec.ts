@@ -29,7 +29,7 @@ function closeAction(page: Page, title: string): Locator {
   return tab(page, title).locator('.dv-default-tab-action')
 }
 
-/** Clicks a tab's close action as the Developer does: hovering the tab first, which shows it on an inactive tab. */
+/** Hovers first: an inactive tab shows its close action only on hover. */
 async function clickClose(page: Page, title: string): Promise<void> {
   await tab(page, title).hover()
   await closeAction(page, title).click()
@@ -63,7 +63,7 @@ function pidOf(log: string, file: string): number {
   return parsed.pid
 }
 
-test('a new session opens as Claude 2 in a new tab', async () => {
+test('given one session, when the Developer starts another, then it opens as Claude 2 in a new tab', async () => {
   const { app, page, log } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await openSession(page, 'Claude', 'claude-2')
@@ -75,7 +75,7 @@ test('a new session opens as Claude 2 in a new tab', async () => {
   await app.close()
 })
 
-test('closing a working session asks first', async () => {
+test('given a working session, when the Developer closes its tab, then System asks to confirm', async () => {
   const { app, page, log } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await openSession(page, 'Claude', 'claude-2')
@@ -99,7 +99,7 @@ test('closing a working session asks first', async () => {
   await app.close()
 })
 
-test('an idle session closes at once', async () => {
+test('given an idle session, when the Developer closes its tab, then it closes without a question', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await openSession(page, 'Claude', 'claude-2')
@@ -110,7 +110,7 @@ test('an idle session closes at once', async () => {
   await app.close()
 })
 
-test('the last Claude tab has no close action', async () => {
+test('given one Claude tab and no close action, when the Developer starts a second, then both tabs can close', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await expect(closeAction(page, 'Claude')).toHaveCount(0)
@@ -125,7 +125,7 @@ test('the last Claude tab has no close action', async () => {
   await app.close()
 })
 
-test('a closed session that needed the Developer leaves the window title', async () => {
+test('given a session needs the Developer, when the Developer closes it, then its Needs you leaves the window title', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await openSession(page, 'Claude', 'claude-2')
@@ -156,7 +156,7 @@ test('new sessions count on from the highest open number', async () => {
   await app.close()
 })
 
-test('a closed session number is not given to the next session', async () => {
+test('given Claude 2 closed, when the Developer starts another session, then it opens as Claude 3', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await openSession(page, 'Claude', 'claude-2')
@@ -215,7 +215,6 @@ async function focusClaude(page: Page, title: string): Promise<void> {
   await expect(target).toHaveClass(/dv-active-tab/)
 }
 
-/** Brings a session's tab forward, then types into it. */
 async function typeIn(page: Page, log: string, title: string, tabId: string, text: string): Promise<void> {
   const hooks = tabId === 'claude-1' ? 'claude.hooks' : `claude${tabId.slice(7)}.hooks`
   const stops = () =>
@@ -229,7 +228,7 @@ async function typeIn(page: Page, log: string, title: string, tabId: string, tex
   await expect.poll(stops).toBe(before + 1)
 }
 
-test('each file is tagged with its own session', async () => {
+test('given two sessions, when each edits a different file, then each file is tagged with its own session', async () => {
   const { app, page, log } = await twoSessions()
   await typeIn(page, log, 'Claude', 'claude-1', 'pws')
   await typeIn(page, log, 'Claude 2', 'claude-2', 'pws')
@@ -240,7 +239,7 @@ test('each file is tagged with its own session', async () => {
   await app.close()
 })
 
-test('both tabs warn when two sessions change the same file', async () => {
+test('given two sessions, when both edit the same file, then both tabs show an overlap warning', async () => {
   const { app, page, log } = await twoSessions()
   await typeIn(page, log, 'Claude', 'claude-1', 'pes')
   await typeIn(page, log, 'Claude 2', 'claude-2', 'pes')
@@ -251,7 +250,7 @@ test('both tabs warn when two sessions change the same file', async () => {
   await app.close()
 })
 
-test('clearing an overlap warning on one tab removes it from both, until they change the same file again', async () => {
+test('given two tabs show an overlap warning, when the Developer clears it on one, then it goes from both until they change the same file again', async () => {
   const { app, page, log } = await twoSessions()
   await typeIn(page, log, 'Claude', 'claude-1', 'pes')
   await typeIn(page, log, 'Claude 2', 'claude-2', 'pes')
@@ -269,7 +268,7 @@ test('clearing an overlap warning on one tab removes it from both, until they ch
   await app.close()
 })
 
-test('the Changes pane follows the session focused last', async () => {
+test('given two sessions, when the Developer focuses the other one, then the Changes pane follows it', async () => {
   const { app, page } = await twoSessions()
   await focusClaude(page, 'Claude')
   await expect(header(page)).toHaveText('Claude')
@@ -278,7 +277,7 @@ test('the Changes pane follows the session focused last', async () => {
   await app.close()
 })
 
-test('closing the shown session moves the Changes pane to another', async () => {
+test('given the Changes pane follows a session, when the Developer closes that session, then the pane follows another', async () => {
   const { app, page } = await twoSessions()
   await focusClaude(page, 'Claude 2')
   await expect(header(page)).toHaveText('Claude 2')
@@ -288,7 +287,7 @@ test('closing the shown session moves the Changes pane to another', async () => 
   await app.close()
 })
 
-test("a closed session's Changes keep its name", async () => {
+test('given a closed session made Changes, when the Developer chooses This session, then they keep its name', async () => {
   const { app, page, log } = await twoSessions()
   await typeIn(page, log, 'Claude 2', 'claude-2', 'pws')
   await typeIn(page, log, 'Claude', 'claude-1', 'pes')
@@ -313,7 +312,7 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
   await expect(field).toHaveCount(0)
 }
 
-test("a renamed session's Change shows the new name", async () => {
+test('given a renamed session, when it edits a file, then the Change shows the new name', async () => {
   const { app, page } = await launch({ folder: gitFolder() })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await rename(page, 'Claude', 'api retries')
@@ -324,7 +323,7 @@ test("a renamed session's Change shows the new name", async () => {
   await app.close()
 })
 
-test('the new name shows in the window title', async () => {
+test('given a renamed session, when it needs the Developer, then the window title shows the new name', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await stubUnfocused(app)
@@ -336,7 +335,7 @@ test('the new name shows in the window title', async () => {
   await app.close()
 })
 
-test('Escape and an empty name keep the old name', async () => {
+test("given the Developer edits a session's name, when they press Escape or leave it empty, then the old name stays", async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   const field = page.getByRole('textbox', { name: 'Session name' })
@@ -358,7 +357,7 @@ test('Escape and an empty name keep the old name', async () => {
   await app.close()
 })
 
-test('a renamed session keeps its name after reopening', async () => {
+test('given a renamed session, when the Developer reopens the Folder, then the session keeps its name', async () => {
   const first = await launch()
   await expect.poll(() => probeText(first.page, 'claude-1')).toContain('claude ready')
   await openSession(first.page, 'Claude', 'claude-2')
@@ -397,7 +396,6 @@ test('closing the first Claude tab keeps the saved layout', async () => {
   }
 })
 
-/** Waits until the keyboard is in the tab's terminal, as the Developer sees the cursor there. */
 async function expectKeyboardIn(page: Page, tabId: string): Promise<void> {
   await expect(page.locator(`[data-tab="${tabId}"] .xterm-helper-textarea`)).toBeFocused()
 }
@@ -408,7 +406,7 @@ function promptsOf(log: string, hooks: string): number {
     .filter((l) => l.startsWith('UserPromptSubmit')).length
 }
 
-test("clicking a session's tab puts the keyboard in its terminal", async () => {
+test('given two tabs in a pane, when the Developer clicks the other tab, then its terminal takes the keyboard', async () => {
   const { app, page, log } = await twoSessions()
   await clickTab(page, 'Claude')
   await page.keyboard.type('p')
@@ -420,7 +418,7 @@ test("clicking a session's tab puts the keyboard in its terminal", async () => {
   await app.close()
 })
 
-/** Clicks a session's tab as a Developer does, holding the button briefly, and returns at once to type. */
+/** Holds the button briefly, as a Developer does, and returns at once to type. */
 async function clickTab(page: Page, title: string): Promise<void> {
   await page.locator('.dv-tab', { hasText: new RegExp(`^\\s*⚠?\\s*${title}\\s*$`) }).click({ delay: 80 })
 }
@@ -486,7 +484,7 @@ test('Escape and Enter during IME composition leave the name field open', async 
   await app.close()
 })
 
-test('closing a session puts the keyboard in the tab that takes its place', async () => {
+test('given two tabs in a pane, when the Developer closes one, then the keyboard goes to the tab that takes its place', async () => {
   const { app, page, log } = await twoSessions()
   await clickClose(page, 'Claude 2')
   await expect(tab(page, 'Claude 2')).toHaveCount(0)

@@ -1,69 +1,78 @@
 ---
 type: Usecase
 title: Use case title
+labels: [label]
 System: Blueprint
 Primary Actor: Developer
-Supporting Actors: Actor that help use case fulfill the goal, external service for example. Or none
+Supporting Actors: Actor that helps the use case reach its goal, an outside program for example. Or none
 Includes: Other use case (omit if none)
 Extend: Other use case (omit if none)
 status: draft
 ---
 
-Description. Narration, overview of the use case in simple paragraph forms. Start with the goal: what the primary actor gets when this succeeds.
+# Use case title
 
-It can also be more detailed elaboration of goals, preconditions, trigger etc. Feel free to use bullet points or heading/section as needed.
+**Goal.** What the primary actor gets when this succeeds, in one or two sentences.
 
-Can also be empty and go straight to the flows below if things are already clear from title and context.
+Optional narration: an example, the trigger, or why the goal matters. Use `###` subsections such as Description or Precondition when they help.
 
 System, actors and included use cases are named in the frontmatter only; no need to repeat them in the body.
 
+---
+
 ## Basic Flow
 
-Can have short sentence or description if needed.
+The simple happy path, ending with the value delivered.
 
-1. Step 1
-2. Step 2
-3. Step N
+1. Developer does the first thing.
+2. System responds.
+3. Step N.
 
-## Alternative Flow 1: For example when network not available
+## Alternative Flows
 
-Format is like basic flow but for non-typical use, exception, edge cases etc.
+- **A1. For example, the network is not available:** At step 2, what happens instead, and where the flow resumes or ends.
+- **A2. Some other exceptional case:** At any step, one or two sentences. A flow can refer to another, as in "At A1, ...".
 
-1. Step 1
-2. Can just be informal and refer to basic flow e.g: same as basic flow but at step x this happens instead
+  A longer flow continues in an indented paragraph, or in its own numbered steps.
 
-## Alternative Flow 2: Some other exceptional case happen.
+---
 
-Some description if needed.
+## Slices
 
-## Slice 1: Basic Flow
+| Slice | Covers | Work items done | Test cases |
+| --- | --- | --- | --- |
+| 1. Basic Flow | Basic Flow, A2 | 1 of 2 | 1 |
+| 2. When the network is down | A1 | 0 of 0 | 0 |
 
-Can have description if needed.
+### Slice 1: Basic Flow
 
-Covers: Basic Flow, Alternative Flow 2.
+A short description, if needed.
 
-Work items:
+**Covers:** Basic Flow, A2.
 
-- [x] task 1
-- [ ] task 2
-- [ ] task 3
-- [ ] task 4
+**Work items:**
 
-Test cases:
+- [x] Task 1 ([#1](https://github.com/karsanda/blueprint/issues/1))
+- [ ] Task 2
 
-- Agreed-on test cases with all parties can be listed here, e.g. Given / when / then
+**Test cases:**
 
-## Slice 2: When network is down
+- Given a starting state, when the Developer acts, then System shows the result.
 
-Covers: Alternative Flow 1.
+### Slice 2: When the network is down
 
-## Other sections (optional)
+**Covers:** A1.
 
-Reference material that supports the flows, e.g. rules, tables, known gaps, terms. Placed after the slices.
+---
+
+## Known gaps
+
+- Reference sections go here, after the slices: rules, tables, decisions, known gaps.
+
+## Terms
+
+- Term: a meaning used by this use case only.
 
 ## Resources
 
-- Epic docs
-- Designs
-- Related use cases
-- etc..
+- Designs, decisions, related use cases and notes.

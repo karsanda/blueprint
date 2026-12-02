@@ -49,7 +49,7 @@ test('a Claude session starts idle', async () => {
   await app.close()
 })
 
-test('a session that needs the Developer shows as working when the Developer answers', async () => {
+test('given a session that needs the Developer, when the Developer answers, then it shows as working', async () => {
   const { app, page, log } = await launch()
   const pane = page.locator('[data-tab="claude-1"]')
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
@@ -63,7 +63,7 @@ test('a session that needs the Developer shows as working when the Developer ans
   await app.close()
 })
 
-test('a working session shows as idle when Claude Code finishes its turn', async () => {
+test('given a working session, when Claude Code finishes its turn, then it shows as idle', async () => {
   const { app, page } = await launch()
   const pane = page.locator('[data-tab="claude-1"]')
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
@@ -74,7 +74,7 @@ test('a working session shows as idle when Claude Code finishes its turn', async
   await app.close()
 })
 
-test('a session whose turn ends on a question shows Needs you', async () => {
+test('given a working session, when Claude Code ends its turn on a question, then it shows Needs you', async () => {
   const { app, page } = await launch()
   const pane = page.locator('[data-tab="claude-1"]')
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
@@ -86,7 +86,7 @@ test('a session whose turn ends on a question shows Needs you', async () => {
   await app.close()
 })
 
-test('a session mid-turn shows as idle when the Developer refuses or stops Claude Code', async () => {
+test('given a session mid-turn, when the Developer refuses or stops Claude Code, then it shows as idle', async () => {
   const { app, page } = await launch()
   const pane = page.locator('[data-tab="claude-1"]')
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
@@ -130,7 +130,7 @@ test('a restarted session starts idle', async () => {
   await app.close()
 })
 
-test('a working session shows Needs you on its tab, pane and title bar when Claude Code asks permission', async () => {
+test('given a working session, when Claude Code asks permission, then its tab, pane and title bar show Needs you', async () => {
   const { app, page } = await launch()
   const pane = page.locator('[data-tab="claude-1"]')
   const tab = page.locator('.dv-tab', { hasText: 'Claude' })
@@ -178,7 +178,7 @@ test("moving through a prompt's options keeps Needs you", async () => {
   await app.close()
 })
 
-test("a Claude session says when Claude Code's settings turn off its hooks", async () => {
+test('given settings that turn off hooks, when a Claude session starts, then its pane names the setting and its file', async () => {
   const home = mkdtempSync(join(process.env.BLUEPRINT_E2E_ROOT ?? tmpdir(), 'blueprint-e2e-home-'))
   mkdirSync(join(home, '.claude'))
   writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ disableAllHooks: true }))
@@ -190,7 +190,7 @@ test("a Claude session says when Claude Code's settings turn off its hooks", asy
   await app.close()
 })
 
-test('a session shows Needs you while Claude Code asks to trust the Folder, until the Developer answers', async () => {
+test('given a starting session, when Claude Code asks to trust the Folder, then it shows Needs you until the Developer answers', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   const pane = page.locator('[data-tab="claude-1"]')

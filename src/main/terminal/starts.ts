@@ -18,32 +18,19 @@ import { claudeSpec, type SpawnSpec, shellSpec } from './spec'
 
 export interface TabStartsOptions {
   folder: string
-  /**
-   * Whether this Blueprint holds the Folder. Another one that opened it first keeps its conversations, so
-   * this one resumes nothing.
-   */
+  /** False when another Blueprint opened the Folder first: it keeps the conversations, so this resumes none. */
   holdsFolder: boolean
   manager: TerminalManager
   review: ReviewService
   notifier: Pick<NeedsYouNotifier, 'forget'>
   sendSignal: (tabId: string, signal: StatusSignal) => void
-  /** Tells the renderer which conversation a Claude tab is in, or null for none yet. */
   sendConversation: (tabId: string, conversation: SavedConversation | null) => void
-  /** Writes the Claude Code settings that carry Blueprint's hooks for one start, and returns the file. */
   hookSettingsFor: (startKey: string) => string
-  /** The address Blueprint's hooks post to for one start. */
   hookUrlFor: (startKey: string) => string
-  /** The environment programs start in. Defaults to Blueprint's own. */
   env?: NodeJS.ProcessEnv
-  /** Where Claude Code's managed settings are. Defaults to this platform's place. */
   managedDir?: string
 }
 
-/**
- * The starts of one Folder's tabs: it spawns each tab's program, and for Claude gives each start a key, hook
- * settings and a review session. Hooks come back by that key, and go to the status and the review of the tab
- * whose current start made it. A tab's newer start, or its stop, retires the older key.
- */
 export class TabStarts {
   private readonly keyByTab = new Map<string, string>()
   private readonly tabByKey = new Map<string, string>()
@@ -57,7 +44,6 @@ export class TabStarts {
     this.managedDir = o.managedDir ?? managedSettingsDir(process.platform)
   }
 
-  /** Whether a start key belongs to one of these tabs' current starts. */
   owns(startKey: string): boolean {
     return this.tabByKey.has(startKey)
   }
@@ -65,8 +51,6 @@ export class TabStarts {
   async start(req: StartRequest): Promise<StartResult> {
     if (req.kind !== 'claude') return this.spawn(req, shellSpec(this.o.folder, this.env))
     const { folder, holdsFolder } = this.o
-    // Only a conversation whose transcript is still on disk can be resumed; anything else starts a new one.
-    // A Folder another Blueprint holds resumes nothing: that one already runs its conversations.
     const heldElsewhere = req.resume !== undefined && !holdsFolder
     const resume = !heldElsewhere && resumable(req.resume, existsSync) ? req.resume : undefined
     // The start key, not the session id, routes hooks to the tab: `/clear` changes the session id.
@@ -87,13 +71,13 @@ export class TabStarts {
     this.keyByTab.set(req.tabId, startKey)
     this.tabByKey.set(startKey, req.tabId)
     try {
-      // The session base comes before Claude's first edit, unless Git takes longer than the 8-second wait.
+      // The session base must come before Claude's first edit, unless Git outlasts the 8-second wait.
       await this.o.review.startSession(req.tabId, startKey, resume?.sessionId)
     } catch (err) {
       // Claude is worth more than its review: start it without one.
       console.warn('Review could not start a session:', err)
     }
-    // The tab may have closed (or started again) while the review was starting: spawn nothing for it.
+    // The tab may have closed or restarted while the review was starting.
     const current = this.keyByTab.get(req.tabId)
     if (current !== startKey) {
       if (current === undefined) this.o.review.endSession(req.tabId)
@@ -105,7 +89,6 @@ export class TabStarts {
       req.tabId,
       resume ? { sessionId: resume.sessionId, transcript: resume.transcript } : null,
     )
-    // Settings that stop the hooks leave the status and the review blind: the pane says why.
     const files = claudeSettingsFiles(folder, this.env, this.managedDir)
     const blocked = hooksBlockedBy(files, this.o.hookUrlFor(startKey))
     const hooks = blocked ? { hooksBlocked: blocked } : {}
@@ -115,7 +98,6 @@ export class TabStarts {
       : { ...started, resumed: resume !== undefined, ...hooks }
   }
 
-  /** Ends a closed tab's program, and forgets its start, its review session and its notification. */
   stop(tabId: string): void {
     this.o.manager.kill(tabId)
     this.retire(tabId)
@@ -123,10 +105,7 @@ export class TabStarts {
     this.o.notifier.forget(tabId)
   }
 
-  /**
-   * Gives a hook to the status and the review of the tab whose current start made `startKey`. The status
-   * goes first: the review may hold the reply while it takes a snapshot.
-   */
+  /** The status goes first: the review may hold the reply while it takes a snapshot. */
   async hook(startKey: string, e: HookInput): Promise<void> {
     const tabId = this.tabByKey.get(startKey)
     if (tabId === undefined) return
@@ -146,7 +125,6 @@ export class TabStarts {
     }
   }
 
-  /** Forgets the tab's current start key, and the transcript its start followed. */
   private retire(tabId: string): void {
     const key = this.keyByTab.get(tabId)
     if (key === undefined) return

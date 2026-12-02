@@ -3,19 +3,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { StatusSignal } from '../../shared/api'
 
-/** The fields of a Claude Code hook input that Blueprint reads. Other fields are ignored. */
 export interface HookInput {
   hook_event_name: string
   session_id: string
   transcript_path?: string
   notification_type?: string
-  /** On `SessionEnd`: why it ended, `clear` for `/clear`. */
+  /** On `SessionEnd`: `clear` for `/clear`. */
   reason?: string
   prompt?: string
   tool_name?: string
   tool_use_id?: string
   file_path?: string
-  /** On `Stop`: the text of Claude's final response. */
   last_assistant_message?: string
 }
 
@@ -31,13 +29,9 @@ export const HOOK_EVENTS = [
 ] as const
 export type HookEvent = (typeof HOOK_EVENTS)[number]
 
-/**
- * The tools whose changes Blueprint learns only by comparing snapshots before and after: shell commands, and
- * other programs' tools, which Claude Code names `mcp__<server>__<tool>`. A matcher for both.
- */
+/** Tools whose changes only show by comparing snapshots: shell commands and MCP tools. */
 export const COMMAND_TOOLS = 'Bash|mcp__.*'
 
-/** Whether a tool is one of COMMAND_TOOLS. */
 export function isCommandTool(toolName: string | undefined): boolean {
   return toolName === 'Bash' || (toolName?.startsWith('mcp__') ?? false)
 }
@@ -47,7 +41,6 @@ export interface HookMatcher {
   hooks: { type: 'http'; url: string; headers: { Authorization: string }; timeout: number }[]
 }
 
-/** Claude Code settings that send the eight hook events to the listener. */
 export function hookSettings(url: string, token: string): { hooks: Record<HookEvent, HookMatcher[]> } {
   const hook = (timeout: number) => ({
     type: 'http' as const,
@@ -84,10 +77,7 @@ export function hookSettings(url: string, token: string): { hooks: Record<HookEv
   }
 }
 
-/**
- * Makes the private (0700) dir that holds the settings files. It lives in $XDG_RUNTIME_DIR when that
- * is set and exists. `remove()` deletes the dir and is safe to call twice.
- */
+/** Private (0700, as mkdtemp makes it): the settings files carry the hook token. */
 export function createHookDir(): { dir: string; remove(): void } {
   const runtime = process.env['XDG_RUNTIME_DIR']
   const base = runtime && existsSync(runtime) ? runtime : tmpdir()
@@ -95,24 +85,19 @@ export function createHookDir(): { dir: string; remove(): void } {
   return { dir, remove: () => rmSync(dir, { recursive: true, force: true }) }
 }
 
-/** Writes the settings for one Claude start to `<dir>/<startKey>.json`, private to the Developer. */
 export function writeHookSettings(dir: string, startKey: string, settings: object): string {
   const file = join(dir, `${startKey}.json`)
   writeFileSync(file, JSON.stringify(settings), { mode: 0o600 })
   return file
 }
 
-/**
- * Whether Claude's final response ends on a question: its last line, past any closing marks of Markdown or
- * quotes, ends in a question mark. Claude Code then waits for the Developer's answer, but no hook says so.
- */
+/** Claude Code then waits for the Developer's answer, but no hook says so. */
 export function endsOnQuestion(message: string | undefined): boolean {
   if (!message) return false
   const last = message.trimEnd().split('\n').at(-1) ?? ''
   return /[?？][*_`)\]"'”’»]*$/.test(last.trimEnd())
 }
 
-/** What a hook event tells Blueprint about the session's status, or null when it tells nothing. */
 export function signalFromHook(e: HookInput): StatusSignal | null {
   switch (e.hook_event_name) {
     case 'UserPromptSubmit':

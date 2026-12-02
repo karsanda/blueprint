@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { dropTab, launch, probeText, readLog } from './launch'
 
-/** A tab by its exact title: `Shell` is also part of `Shell 2`. */
+/** Exact title: `Shell` is also part of `Shell 2`. */
 function tab(page: Page, title: string): Locator {
   return page.locator('.dv-tab', { hasText: new RegExp(`^\\s*${title}\\s*$`) })
 }
@@ -28,7 +28,7 @@ function closeAction(page: Page, title: string): Locator {
   return tab(page, title).locator('.dv-default-tab-action')
 }
 
-/** Clicks a tab's close action as the Developer does: hovering the tab first, which shows it on an inactive tab. */
+/** Hovers first: an inactive tab shows its close action only on hover. */
 async function clickClose(page: Page, title: string): Promise<void> {
   await tab(page, title).hover()
   await closeAction(page, title).click()
@@ -43,7 +43,6 @@ function alive(pid: number): boolean {
   }
 }
 
-/** Whether a process whose command line matches `pattern` runs anywhere. */
 function running(pattern: string): boolean {
   try {
     execFileSync('pgrep', ['-f', pattern], { stdio: 'ignore' })
@@ -63,7 +62,7 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
   await expect(field).toHaveCount(0)
 }
 
-test('opening another shell opens it in a new tab', async () => {
+test('given one shell is open, when the Developer opens another, then it opens in a new tab', async () => {
   const { app, page, log, folder } = await launch()
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
   const shellGroup = groupWith(page, 'Shell')
@@ -93,7 +92,7 @@ test('a shell dragged into the Claude pane gets both actions there', async () =>
   await app.close()
 })
 
-test('a renamed shell keeps its name after reopening', async () => {
+test('given a renamed shell, when the Developer reopens the Folder, then the shell keeps its name', async () => {
   const first = await launch()
   await expect.poll(() => probeText(first.page, 'shell-1')).toContain('fake-shell ready')
   await openShell(first.page, 'Shell', 'shell-2')
@@ -114,7 +113,7 @@ test('a renamed shell keeps its name after reopening', async () => {
   }
 })
 
-test('closing a shell that runs a program asks first', async () => {
+test('given a shell that runs a program, when the Developer closes its tab, then System asks to confirm', async () => {
   const { app, page } = await launch({ shell: '/bin/sh' })
   try {
     // A real shell prints its prompt, not the fake's `ready`.
@@ -143,7 +142,7 @@ test('closing a shell that runs a program asks first', async () => {
   }
 })
 
-test('a shell at its prompt closes at once', async () => {
+test('given a shell at its prompt, when the Developer closes its tab, then it closes without a question', async () => {
   const { app, page, log } = await launch()
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
   await openShell(page, 'Shell', 'shell-2')
@@ -168,7 +167,7 @@ test('a shell that exited closes at once', async () => {
   await app.close()
 })
 
-test('the last shell has no close action', async () => {
+test('given one shell and no close action, when the Developer opens a second, then both tabs can close', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
   await expect(closeAction(page, 'Shell')).toHaveCount(0)
@@ -182,7 +181,7 @@ test('the last shell has no close action', async () => {
   await app.close()
 })
 
-test('a closed shell number is not given to the next shell', async () => {
+test('given Shell 2 closed, when the Developer opens another shell, then it opens as Shell 3', async () => {
   const { app, page } = await launch()
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
   await openShell(page, 'Shell', 'shell-2')

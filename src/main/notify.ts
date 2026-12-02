@@ -1,6 +1,5 @@
 import { BrowserWindow, Notification } from 'electron'
 
-/** Tells the Developer, from the desktop, that a Claude session needs them, and takes them back to it. */
 export class NeedsYouNotifier {
   // A notification that gets garbage-collected loses its click handler, so the latest one per tab stays here.
   private readonly shown = new Map<string, Notification>()
@@ -11,7 +10,7 @@ export class NeedsYouNotifier {
     private readonly focusTab: (tabId: string) => void,
   ) {}
 
-  /** Shows nothing while any Blueprint window is in front: a pop-out window counts as much as the main one. */
+  /** Any Blueprint window in front counts, a pop-out as much as the main one. */
   notify(tabId: string, tabTitle: string): void {
     if (BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return
     const notification = new Notification({
@@ -29,13 +28,11 @@ export class NeedsYouNotifier {
     notification.show()
   }
 
-  /** Closes the tab's notification when its session closes. */
   forget(tabId: string): void {
     this.shown.get(tabId)?.close()
     this.shown.delete(tabId)
   }
 
-  /** Closes every notification when the Folder closes: clicking one could only raise the window. */
   forgetAll(): void {
     for (const notification of this.shown.values()) notification.close()
     this.shown.clear()

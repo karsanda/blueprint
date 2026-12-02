@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { launch, probeCall, probeText, readLog } from './launch'
 
-/** A tab by its exact title: `Shell` is also part of `Shell 2`. */
+/** Exact title: `Shell` is also part of `Shell 2`. */
 function tab(page: Page, title: string): Locator {
   return page.locator('.dv-tab', { hasText: new RegExp(`^\\s*${title}\\s*$`) })
 }
@@ -17,13 +17,12 @@ async function ready(page: Page): Promise<void> {
   await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
 }
 
-/** Puts the keyboard in a terminal, as clicking into it would. */
 async function focusTerminal(page: Page, tabId: string): Promise<void> {
   await probeCall(page, 'focus', tabId)
   await expect(textarea(page, tabId)).toBeFocused()
 }
 
-test('Ctrl+Shift+H, J, K and L move the keyboard between panes', async () => {
+test('given two panes, when the Developer presses the key for the right, then the right pane takes the keyboard', async () => {
   const { app, page } = await launch()
   await ready(page)
   await focusTerminal(page, 'claude-1')
@@ -105,8 +104,7 @@ test('keys the programs use still reach them', async () => {
   }
   await page.keyboard.type('.')
   await expect.poll(() => readLog(log, 'fake-shell.input')).toContain('.')
-  // Ctrl+Shift+H and L are Blueprint's and send nothing. The shell sits at the left edge, so H does nothing;
-  // L moves the keyboard to Changes.
+  // Ctrl+Shift+H and L send nothing. The shell sits at the left edge, so H does nothing; L moves to Changes.
   await page.keyboard.press('Control+Shift+KeyH')
   await expect(textarea(page, 'shell-1')).toBeFocused()
   await page.keyboard.press('Control+Shift+KeyL')
