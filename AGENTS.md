@@ -31,7 +31,7 @@ The format and both guides are adapted from the team's `vidio-usecase` repositor
 └── doc/
     ├── guides.md             use case concepts
     ├── template.md           entry template
-    ├── plans/                one implementation plan per build step
+    ├── plans/                implementation plans for a coding session; kept local, not committed
     ├── releases/             release notes, one per version
     └── entries/
         ├── system/blueprint.md   the System boundary
