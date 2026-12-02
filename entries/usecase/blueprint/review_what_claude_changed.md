@@ -8,9 +8,13 @@ Supporting Actors: Git
 status: draft
 ---
 
-The Developer sees which files Claude changed in a turn and how, without opening an editor.
+# Review what Claude changed
+
+**Goal.** The Developer sees which files Claude changed in a turn and how, without opening an editor.
 
 Changes count from the moment the Developer sent the prompt. Edits the Developer made earlier stay out of the way.
+
+---
 
 ## Basic Flow
 
@@ -22,39 +26,38 @@ Changes count from the moment the Developer sent the prompt. Edits the Developer
 6. System shows the difference in the same pane as the list, with Claude's changes marked as revisions.
 7. Developer reads the difference and continues the conversation.
 
-## Alternative Flow 1: This session
+## Alternative Flows
 
-At step 4, Developer chooses This session. System lists every Change since the session started, also after a reopen that resumes it.
+- **A1. This session:** At step 4, Developer chooses This session. System lists every Change since the session started, also after a reopen that resumes it.
 
-## Alternative Flow 2: Changed outside Claude
+- **A2. Changed outside Claude:** At step 4, a Change came from the Developer or a tool, such as a formatter. System marks it as changed outside Claude.
 
-At step 4, a Change came from the Developer or a tool, such as a formatter. System marks it as changed outside Claude.
+- **A3. The file changes again:** At step 6, the file changes again. System updates the list and the difference.
 
-## Alternative Flow 3: The file changes again
+- **A4. New, deleted or binary file:** At step 6, System shows the whole new file or the whole removed file. For a binary file, System says it is binary. A file stored with Git LFS counts as binary.
 
-At step 6, the file changes again. System updates the list and the difference.
+- **A5. The Folder is not under Git:** At step 2, Git cannot record the Folder. System explains that review needs Git.
 
-## Alternative Flow 4: New, deleted or binary file
+- **A6. Git reads the Folder slowly:** At step 2, Git takes longer than System waits, and Claude Code goes on. Claude's first changes may be in the record. System lists the Changes and says Claude's first changes may be missing.
 
-At step 6, System shows the whole new file or the whole removed file. For a binary file, System says it is binary. A file stored with Git LFS counts as binary.
+- **A7. Resize the list:** At step 6, Developer drags the line between the list and the difference. System resizes both. They keep their sizes when the Folder opens again.
 
-## Alternative Flow 5: The Folder is not under Git
+---
 
-At step 2, Git cannot record the Folder. System explains that review needs Git.
+## Slices
 
-## Alternative Flow 6: Git reads the Folder slowly
+| Slice | Covers | Work items done | Test cases |
+| --- | --- | --- | --- |
+| 1. This turn | Basic Flow, A2, A3, A4, A5 | 6 of 6 | 6 |
+| 2. This session | A1 | 2 of 2 | 2 |
+| 3. Slow Folders | A6 | 1 of 1 | 1 |
+| 4. One pane | Basic Flow steps 4 to 6, A7 | 3 of 3 | 6 |
 
-At step 2, Git takes longer than System waits, and Claude Code goes on. Claude's first changes may be in the record. System lists the Changes and says Claude's first changes may be missing.
+### Slice 1: This turn
 
-## Alternative Flow 7: Resize the list
+**Covers:** Basic Flow, A2, A3, A4, A5.
 
-At step 6, Developer drags the line between the list and the difference. System resizes both. They keep their sizes when the Folder opens again.
-
-## Slice 1: This turn
-
-Covers: Basic Flow, Alternative Flow 2, Alternative Flow 3, Alternative Flow 4, Alternative Flow 5.
-
-Work items:
+**Work items:**
 
 - [x] Record the Folder's state on each prompt
 - [x] List each Change since the prompt, with who made it
@@ -63,7 +66,7 @@ Work items:
 - [x] Count Changes made through another program's tool as Claude's ([#21](https://github.com/karsanda/blueprint/issues/21))
 - [x] List files stored with Git LFS, as binary ([#22](https://github.com/karsanda/blueprint/issues/22))
 
-Test cases:
+**Test cases:**
 
 - Given the Developer sent a prompt, when Claude edits two files, then the list shows exactly those two files.
 - Given the Developer edited a file before the prompt, when Claude edits another file, then only Claude's file is listed.
@@ -72,45 +75,45 @@ Test cases:
 - Given the Folder is not under Git, when the Developer opens the review, then System explains that review needs Git.
 - Given Claude Code changes a file through another program's tool, when the Developer views the list, then it shows as Claude's.
 
-## Slice 2: This session
+### Slice 2: This session
 
-Covers: Alternative Flow 1.
+**Covers:** A1.
 
-Work items:
+**Work items:**
 
 - [x] Switch the list between This turn and This session
 - [x] Keep This session's Changes when a reopen resumes the session ([#27](https://github.com/karsanda/blueprint/issues/27))
 
-Test cases:
+**Test cases:**
 
 - Given two prompts in one session, when the Developer chooses This session, then Changes from both turns are listed.
 - Given a session's Changes, when the Developer reopens the Folder, then This session still lists them as Claude's.
 
-## Slice 3: Slow Folders
+### Slice 3: Slow Folders
 
-Covers: Alternative Flow 6.
+**Covers:** A6.
 
-Work items:
+**Work items:**
 
 - [x] Say when Claude's first changes may be missing ([#23](https://github.com/karsanda/blueprint/issues/23))
 
-Test cases:
+**Test cases:**
 
 - Given Git reads the Folder slowly, when the Developer sends a prompt, then Changes says Claude's first changes may be missing.
 
-## Slice 4: One pane
+### Slice 4: One pane
 
 The list and the difference share one pane. The list sits beside the difference when the pane is wide, and above it when the pane is narrow.
 
-Covers: Basic Flow steps 4 to 6, Alternative Flow 7.
+**Covers:** Basic Flow steps 4 to 6, A7.
 
-Work items:
+**Work items:**
 
 - [x] Show the list and the difference in one pane, beside or above by the pane's width ([#35](https://github.com/karsanda/blueprint/issues/35))
 - [x] Resize the list against the difference, and keep the sizes per Folder ([#35](https://github.com/karsanda/blueprint/issues/35))
 - [x] Turn a layout saved with Changes and Difference apart into one pane ([#35](https://github.com/karsanda/blueprint/issues/35))
 
-Test cases:
+**Test cases:**
 
 - Given a listed file, when the Developer picks it, then its difference shows and the list stays in view.
 - Given a wide pane, when the Developer narrows it, then the list moves above the difference.
@@ -118,6 +121,8 @@ Test cases:
 - Given the Developer resized them while narrow, when the pane widens and narrows again, then the narrow sizes return.
 - Given resized list and difference, when the Developer reopens the Folder, then both keep their sizes.
 - Given a layout saved with Changes and Difference apart, when the Developer reopens the Folder, then one pane holds both.
+
+---
 
 ## Known gaps
 

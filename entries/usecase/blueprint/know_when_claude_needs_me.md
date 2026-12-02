@@ -8,7 +8,11 @@ Supporting Actors: Claude Code, Operating system
 status: draft
 ---
 
-The Developer learns at once when a Claude session waits for them, even while looking elsewhere.
+# Know when Claude needs me
+
+**Goal.** The Developer learns at once when a Claude session waits for them, even while looking elsewhere.
+
+---
 
 ## Basic Flow
 
@@ -21,43 +25,39 @@ The Developer learns at once when a Claude session waits for them, even while lo
 7. System marks the session as working.
 8. Claude Code finishes its turn, and System marks the session as idle.
 
-## Alternative Flow 1: The window is in front
+## Alternative Flows
 
-At step 3, a Blueprint window is in front. System skips the notification; the marks from step 2 are enough. For a Folder that is hidden, the mark on its sidebar row is the cue.
+- **A1. The window is in front:** At step 3, a Blueprint window is in front. System skips the notification; the marks from step 2 are enough. For a Folder that is hidden, the mark on its sidebar row is the cue.
 
-## Alternative Flow 2: Notifications are turned off
+- **A2. Notifications are turned off:** At step 3, the Operating system blocks notifications. The marks from step 2 still show.
 
-At step 3, the Operating system blocks notifications. The marks from step 2 still show.
+- **A3. Several sessions need the Developer:** At step 2, more than one session waits. The title bar lists each one, and each tab shows its own mark.
 
-## Alternative Flow 3: Several sessions need the Developer
+- **A4. The Developer refuses or stops Claude Code:** At step 6 or step 8, the Developer refuses the request or stops Claude Code. Claude Code ends its turn early. System marks the session as idle.
 
-At step 2, more than one session waits. The title bar lists each one, and each tab shows its own mark.
+- **A5. Claude asks in plain text:** At step 1, Claude Code ends its turn on a question in plain text. System marks the session as Needs you, as at step 2.
 
-## Alternative Flow 4: The Developer refuses or stops Claude Code
+- **A6. Claude Code's settings turn off its hooks:** At step 1, Claude Code's settings keep it from telling System about the session. System says so in the session's pane, naming the setting and its file.
 
-At step 6 or step 8, the Developer refuses the request or stops Claude Code. Claude Code ends its turn early. System marks the session as idle.
+- **A7. Claude Code asks to trust the Folder or to sign in:** At step 1, Claude Code asks the Developer to trust the Folder or to sign in. System marks the session as Needs you, as at step 2. Once the Developer answers, System marks it Idle.
 
-## Alternative Flow 5: Claude asks in plain text
+- **A8. The session is in a pop-out window:** At step 2, the pop-out window's title bar shows Needs you too. At step 3, a pop-out window in front counts as the window in front. At step 5, System raises the pop-out window that holds the session.
 
-At step 1, Claude Code ends its turn on a question in plain text. System marks the session as Needs you, as at step 2.
+---
 
-## Alternative Flow 6: Claude Code's settings turn off its hooks
+## Slices
 
-At step 1, Claude Code's settings keep it from telling System about the session. System says so in the session's pane, naming the setting and its file.
+| Slice | Covers | Work items done | Test cases |
+| --- | --- | --- | --- |
+| 1. Status and notification | Basic Flow, A1, A2, A3, A4 | 5 of 5 | 6 |
+| 2. Questions and blocked hooks | A5, A6, A7 | 3 of 3 | 3 |
+| 3. Sessions in pop-out windows | A8 | 3 of 4 | 3 |
 
-## Alternative Flow 7: Claude Code asks to trust the Folder or to sign in
+### Slice 1: Status and notification
 
-At step 1, Claude Code asks the Developer to trust the Folder or to sign in. System marks the session as Needs you, as at step 2. Once the Developer answers, System marks it Idle.
+**Covers:** Basic Flow, A1, A2, A3, A4.
 
-## Alternative Flow 8: The session is in a pop-out window
-
-At step 2, the pop-out window's title bar shows Needs you too. At step 3, a pop-out window in front counts as the window in front. At step 5, System raises the pop-out window that holds the session.
-
-## Slice 1: Status and notification
-
-Covers: Basic Flow, Alternative Flow 1, Alternative Flow 2, Alternative Flow 3, Alternative Flow 4.
-
-Work items:
+**Work items:**
 
 - [x] Learn each session's status from Claude Code
 - [x] Mark the tab, the pane and the title bar
@@ -65,7 +65,7 @@ Work items:
 - [x] Focus the session when the Developer clicks the notification
 - [x] Mark the session idle when the Developer refuses or stops Claude Code
 
-Test cases:
+**Test cases:**
 
 - Given a working session, when Claude Code asks permission, then its tab, pane and title bar show Needs you.
 - Given the window is not in front, when a session needs the Developer, then a desktop notification appears.
@@ -74,38 +74,40 @@ Test cases:
 - Given a working session, when Claude Code finishes its turn, then it shows as idle.
 - Given a session mid-turn, when the Developer refuses or stops Claude Code, then it shows as idle.
 
-## Slice 2: Questions and blocked hooks
+### Slice 2: Questions and blocked hooks
 
-Covers: Alternative Flow 5, Alternative Flow 6, Alternative Flow 7.
+**Covers:** A5, A6, A7.
 
-Work items:
+**Work items:**
 
 - [x] Mark Needs you when Claude Code ends its turn on a question ([#16](https://github.com/karsanda/blueprint/issues/16))
 - [x] Say in the pane when Claude Code's settings turn off its hooks ([#15](https://github.com/karsanda/blueprint/issues/15))
 - [x] Mark Needs you while Claude Code asks to trust the Folder or to sign in ([#16](https://github.com/karsanda/blueprint/issues/16))
 
-Test cases:
+**Test cases:**
 
 - Given a working session, when Claude Code ends its turn on a question, then it shows Needs you.
 - Given settings that turn off hooks, when a Claude session starts, then its pane names the setting and its file.
 - Given a starting session, when Claude Code asks to trust the Folder, then it shows Needs you until the Developer answers.
 
-## Slice 3: Sessions in pop-out windows
+### Slice 3: Sessions in pop-out windows
 
-Covers: Alternative Flow 8.
+**Covers:** A8.
 
-Work items:
+**Work items:**
 
 - [x] Show the same title, Needs you included, on every Blueprint window ([#14](https://github.com/karsanda/blueprint/issues/14))
 - [x] Skip the notification while a pop-out window is in front ([#50](https://github.com/karsanda/blueprint/pull/50))
 - [x] Raise the pop-out window that holds the session on a notification click ([#14](https://github.com/karsanda/blueprint/issues/14))
 - [ ] Check the notification click with a real desktop notification ([#44](https://github.com/karsanda/blueprint/issues/44))
 
-Test cases:
+**Test cases:**
 
 - Given a session in a pop-out window, when it needs the Developer, then the pop-out's title shows Needs you.
 - Given a pop-out window is in front, when a session needs the Developer, then no desktop notification appears.
 - Given a session in a pop-out window, when the Developer clicks its notification, then that pop-out window comes forward.
+
+---
 
 ## Known gaps
 

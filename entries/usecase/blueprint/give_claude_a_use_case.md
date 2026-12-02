@@ -8,13 +8,15 @@ Supporting Actors: Claude Code
 status: retired
 ---
 
-The Developer grounds a Claude session in a use case from the Folder, so Claude works from the agreed spec.
+# Give Claude a use case as context
+
+**Goal.** The Developer grounds a Claude session in a use case from the Folder, so Claude works from the agreed spec.
 
 A Folder can hold use cases in the Use-Case 3.0 format used by this repository and the team's `vidio-usecase` repository.
 
-### Retired
+> **Retired.** Claude Code already does this. The Developer names the use case file in the prompt, and Claude Code reads it. Blueprint adds nothing of its own.
 
-Claude Code already does this. The Developer names the use case file in the prompt, and Claude Code reads it. Blueprint adds nothing of its own.
+---
 
 ## Basic Flow
 
@@ -26,42 +28,49 @@ Claude Code already does this. The Developer names the use case file in the prom
 6. Developer finishes the prompt and sends it.
 7. Claude Code reads the use case and works from it.
 
-## Alternative Flow 1: No use cases in the Folder
+## Alternative Flows
 
-At step 2, System finds none. System says where it looks for use cases.
+- **A1. No use cases in the Folder:** At step 2, System finds none. System says where it looks for use cases.
 
-## Alternative Flow 2: Narrow the list
+- **A2. Narrow the list:** At step 3, Developer types part of a title. System shows only the matching use cases.
 
-At step 3, Developer types part of a title. System shows only the matching use cases.
+- **A3. Pick one slice:** At step 4, Developer also picks one slice. System adds the slice name next to the reference.
 
-## Alternative Flow 3: Pick one slice
+---
 
-At step 4, Developer also picks one slice. System adds the slice name next to the reference.
+## Slices
 
-## Slice 1: Attach a use case
+| Slice | Covers | Work items done | Test cases |
+| --- | --- | --- | --- |
+| 1. Attach a use case | Basic Flow, A1, A2 | 0 of 3 | 4 |
+| 2. Attach one slice | A3 | 0 of 0 | 1 |
 
-Covers: Basic Flow, Alternative Flow 1, Alternative Flow 2.
+### Slice 1: Attach a use case
 
-Work items:
+**Covers:** Basic Flow, A1, A2.
+
+**Work items:**
 
 - [ ] Find the use cases in the Folder
 - [ ] List them by title and label, with a filter
 - [ ] Add a reference to the chosen session's prompt
 
-Test cases:
+**Test cases:**
 
 - Given a Folder with use cases, when the Developer opens the list, then each shows its title and labels.
 - Given a picked use case, when the Developer chooses a session, then that session's prompt holds a reference to it.
 - Given a Folder with no use cases, when the Developer opens the list, then System says where it looks.
 - Given a long list, when the Developer types part of a title, then only matching use cases remain.
 
-## Slice 2: Attach one slice
+### Slice 2: Attach one slice
 
-Covers: Alternative Flow 3.
+**Covers:** A3.
 
-Test cases:
+**Test cases:**
 
 - Given a picked use case and slice, when the Developer chooses a session, then the prompt names that slice.
+
+---
 
 ## Known gaps
 

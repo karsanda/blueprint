@@ -8,7 +8,11 @@ Supporting Actors: none
 status: draft
 ---
 
-The Developer shapes the window to the task at hand and finds it the same way next time.
+# Arrange my panes
+
+**Goal.** The Developer shapes the window to the task at hand and finds it the same way next time.
+
+---
 
 ## Basic Flow
 
@@ -20,38 +24,43 @@ The Developer shapes the window to the task at hand and finds it the same way ne
 6. Developer closes Blueprint.
 7. System restores the same layout when the Developer reopens the Folder.
 
-## Alternative Flow 1: Zoom one pane
+## Alternative Flows
 
-At any step, Developer zooms a pane. It fills the window until the Developer zooms out again.
+- **A1. Zoom one pane:** At any step, Developer zooms a pane. It fills the window until the Developer zooms out again.
 
-## Alternative Flow 2: Use the keyboard
+- **A2. Use the keyboard:** At steps 2 to 5, Developer uses keys instead of the mouse to move focus, move tabs and switch tabs.
 
-At steps 2 to 5, Developer uses keys instead of the mouse to move focus, move tabs and switch tabs.
+- **A3. Float or pop out a pane:** At step 4, Developer floats a pane above the layout, or pops it out into its own window. The pane menu offers Float, Pop out and Dock.
 
-## Alternative Flow 3: Float or pop out a pane
+  Developer docks the pane again, or closes its pop-out window. System puts the pane back beside the pane it left. If that pane is gone, System puts it at the right edge.
 
-At step 4, Developer floats a pane above the layout, or pops it out into its own window. The pane menu offers Float, Pop out and Dock.
+  System brings back floating panes and pop-out windows when the Folder reopens.
 
-Developer docks the pane again, or closes its pop-out window. System puts the pane back beside the pane it left. If that pane is gone, System puts it at the right edge.
+- **A4. Work in a pop-out window:** At A3, Developer works in the pop-out window as in the main window. System takes keys, renaming and closing there too. System asks its close questions in the window where the Developer closed the tab. In the main window, direction keys skip the place a popped-out pane left.
 
-System brings back floating panes and pop-out windows when the Folder reopens.
+---
 
-## Alternative Flow 4: Work in a pop-out window
+## Slices
 
-At Alternative Flow 3, Developer works in the pop-out window as in the main window. System takes keys, renaming and closing there too. System asks its close questions in the window where the Developer closed the tab. In the main window, direction keys skip the place a popped-out pane left.
+| Slice | Covers | Work items done | Test cases |
+| --- | --- | --- | --- |
+| 1. Tabs, splits and resizing | Basic Flow steps 1 to 5, A1 | 4 of 4 | 5 |
+| 2. Remember the layout | Basic Flow steps 6 and 7 | 2 of 2 | 1 |
+| 3. Keys and floating | A2, A3 | 2 of 2 | 6 |
+| 4. Work in a pop-out window | A4 | 2 of 2 | 4 |
 
-## Slice 1: Tabs, splits and resizing
+### Slice 1: Tabs, splits and resizing
 
-Covers: Basic Flow steps 1 to 5, Alternative Flow 1.
+**Covers:** Basic Flow steps 1 to 5, A1.
 
-Work items:
+**Work items:**
 
 - [x] Tiled panes with tabs, in the Blueprint look ([#1](https://github.com/karsanda/blueprint/issues/1))
 - [x] Resize by dragging the gap between panes ([#1](https://github.com/karsanda/blueprint/issues/1))
 - [x] Drag a tab to stack it or to split a pane ([#1](https://github.com/karsanda/blueprint/issues/1))
 - [x] Zoom a pane in and out ([#1](https://github.com/karsanda/blueprint/issues/1))
 
-Test cases:
+**Test cases:**
 
 - Given two panes, when the Developer drags the gap, then both panes resize and their content fits.
 - Given a tab, when the Developer drops it on the middle of another pane, then it joins that pane's tabs.
@@ -59,29 +68,29 @@ Test cases:
 - Given a zoomed pane, when the Developer zooms out, then the previous layout returns.
 - Given two tabs in a pane, when the Developer clicks the other tab, then its terminal takes the keyboard.
 
-## Slice 2: Remember the layout
+### Slice 2: Remember the layout
 
-Covers: Basic Flow steps 6 and 7.
+**Covers:** Basic Flow steps 6 and 7.
 
-Work items:
+**Work items:**
 
 - [x] Save the layout of each Folder as it changes ([#7](https://github.com/karsanda/blueprint/issues/7))
 - [x] Restore the layout when the Folder opens again, and the window's size and place when Blueprint opens ([#7](https://github.com/karsanda/blueprint/issues/7))
 
-Test cases:
+**Test cases:**
 
 - Given a changed layout, when the Developer reopens the Folder, then the layout is the same.
 
-## Slice 3: Keys and floating
+### Slice 3: Keys and floating
 
-Covers: Alternative Flow 2, Alternative Flow 3.
+**Covers:** A2, A3.
 
-Work items:
+**Work items:**
 
 - [x] Move focus, move and switch tabs, open tabs and zoom with keys ([#14](https://github.com/karsanda/blueprint/issues/14))
 - [x] Float a pane, or pop it out into its own window ([#14](https://github.com/karsanda/blueprint/issues/14))
 
-Test cases:
+**Test cases:**
 
 - Given two panes, when the Developer presses the key for the right, then the right pane takes the keyboard.
 - Given a floated pane, when the Developer docks it, then it returns beside the pane it left.
@@ -90,21 +99,23 @@ Test cases:
 - Given a floating pane whose neighbour closed, when the Developer docks it, then it docks at the right edge.
 - Given a floating pane and a pop-out window, when the Developer reopens the Folder, then both come back.
 
-## Slice 4: Work in a pop-out window
+### Slice 4: Work in a pop-out window
 
-Covers: Alternative Flow 4.
+**Covers:** A4.
 
-Work items:
+**Work items:**
 
 - [x] Take keys in a pop-out window, and rename and close its tabs there ([#14](https://github.com/karsanda/blueprint/issues/14))
 - [x] Skip a popped-out pane's place when moving the keyboard by direction ([#14](https://github.com/karsanda/blueprint/issues/14))
 
-Test cases:
+**Test cases:**
 
 - Given a pop-out window has the keyboard, when the Developer presses the key for a new shell, then the shell opens there.
 - Given a busy shell in a pop-out window, when the Developer closes its tab, then the close question shows in that window.
 - Given a tab in a pop-out window, when the Developer renames it, then the tab shows the new name.
 - Given a popped-out pane, when the Developer moves the keyboard by direction, then it skips the place the pane left.
+
+---
 
 ## Known gaps
 

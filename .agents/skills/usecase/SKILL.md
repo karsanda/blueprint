@@ -13,11 +13,11 @@ Update every file marked in the row, in the same change.
 
 | Change | Use case file | `entries/usecase/index.md` | `entries/domain/glossary.md` | `entries/diagram/blueprint.puml` |
 | --- | --- | --- | --- | --- |
-| Add a use case | create | add a line | if a shared term is new | add it and its actor lines |
-| Rename a use case | `git mv`, update `title` and every link to it | update the line | no | update its label and link |
-| Change its labels | edit `labels` | move the line | no | no |
+| Add a use case | create | add a row | if a shared term is new | add it and its actor lines |
+| Rename a use case | `git mv`, update `title`, the `#` heading and every link to it | update the row | no | update its label and link |
+| Change its labels | edit `labels` | move the row | no | no |
 | Change its actors, `Includes` or `Extend` | edit the frontmatter | no | no | update its lines |
-| Retire a use case | set `status: retired` | keep the line, add "(retired)" | no | remove it |
+| Retire a use case | set `status: retired`, add the `> **Retired.**` note | keep the row, set its status to retired | no | remove it |
 | Add or change a shared term | link to the glossary | no | yes | no |
 
 If the primary actor has no file in `entries/actors/`, use the `actor` skill to add it first. If the change moves something across the System boundary, use the `actor` skill for `entries/system/blueprint.md`.
@@ -28,14 +28,15 @@ If the primary actor has no file in `entries/actors/`, use the `actor` skill to 
 2. Pick the primary actor: the person who wants the goal. Pick the labels.
 3. Copy `doc/template.md` to `entries/usecase/blueprint/<slug>.md`. The slug is a verb phrase from the actor's side, e.g. `review_what_claude_changed`.
 4. Frontmatter, in this order: `type: Usecase`, `title`, `labels`, `System: Blueprint`, `Primary Actor`, `Supporting Actors` (or `none`), `Includes` and `Extend` only when used, `status: draft`. Use plain names; do not repeat them as links in the body.
-5. Body, in this order:
-   - The goal sentence: what the primary actor gets when this succeeds. Optional description, trigger or preconditions as `###` subsections.
+5. Body, in this order, with a `---` rule before `## Basic Flow`, before `## Slices` and before the reference sections:
+   - `# <title>`, the same as the frontmatter `title`.
+   - `**Goal.**` and the goal sentence: what the primary actor gets when this succeeds. Optional description, trigger or preconditions as `###` subsections. A retired use case adds `> **Retired.** <why>`.
    - `## Basic Flow`: numbered steps ending with the value delivered.
-   - `## Alternative Flow n: <condition>`: one per alternative. Say which basic step it branches from. It can be one line that refers back to the Basic Flow.
-   - `## Slice n: <name>`: a delivery unit with real value to the actor. Contains `Covers:` (which flows), `Work items:` (checkbox list, linked to tracker issues when known) and `Test cases:` (Given / when / then lines). Leave a blank line after each label.
-   - Optional reference sections: rules, tables, known gaps.
+   - `## Alternative Flows`: one bullet per alternative, `- **A<n>. <condition>:** At step <n>, ...`. Say which basic step it branches from. A longer flow continues in an indented paragraph or numbered steps. Refer to a flow by its id, such as A3.
+   - `## Slices`: first a table with one row per slice: `| Slice | Covers | Work items done | Test cases |`, counts kept current. Then one `### Slice <n>: <name>` per slice: a delivery unit with real value to the actor. It holds `**Covers:**` (which flows), `**Work items:**` (checkbox list, linked to tracker issues when known) and `**Test cases:**` (Given / when / then lines). Leave a blank line after each label.
+   - Optional reference sections: rules, tables, decisions, known gaps.
    - `## Terms`, then `## Resources` (designs, decisions, related use cases, notes).
-6. Add the line `- [<Title>](blueprint/<slug>.md)` under the label heading in `entries/usecase/index.md`. Add the use case and its actor lines to `entries/diagram/blueprint.puml`.
+6. Add a row to the label's table in `entries/usecase/index.md`: the linked title, the goal in one short sentence, slices, work items done and status. Keep those counts current when slices change. Add the use case and its actor lines to `entries/diagram/blueprint.puml`.
 7. Check terms with the glossary rules below.
 8. Run `task check`.
 
@@ -69,5 +70,6 @@ If the primary actor has no file in `entries/actors/`, use the `actor` skill to 
 - [ ] Every file in the table row is updated.
 - [ ] No term is defined in two places.
 - [ ] No `[[wikilinks]]`, no code names.
+- [ ] Each changed use case's slice table matches its slices: covers, work items done and test case counts.
 - [ ] `task check` prints only `check-done`.
 - [ ] The report lists each changed file.

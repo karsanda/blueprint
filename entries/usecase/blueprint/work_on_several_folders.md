@@ -8,13 +8,17 @@ Supporting Actors: Claude Code, Operating system
 status: draft
 ---
 
-The Developer keeps several Folders open in one window and switches between them, while Claude keeps working in each.
+# Work on several Folders
+
+**Goal.** The Developer keeps several Folders open in one window and switches between them, while Claude keeps working in each.
 
 For example, the Developer works on two repositories in parallel. While Claude Code works in one, the Developer switches to the other to check on its Claude session. When the first one needs them, they switch back.
 
 ### Description
 
 The sidebar sits at the window's left edge. It lists the open Folders, each with its Claude sessions' status, and the recent Folders below them. The window shows one open Folder at a time. The others keep running out of sight.
+
+---
 
 ## Basic Flow
 
@@ -29,50 +33,47 @@ The sidebar sits at the window's left edge. It lists the open Folders, each with
 9. Developer picks that Folder in the sidebar.
 10. System shows it, and Developer answers Claude Code there.
 
-## Alternative Flow 1: The Folder is already open
+## Alternative Flows
 
-At step 3, Developer picks a Folder that is already open. System shows that Folder instead of opening it again.
+- **A1. The Folder is already open:** At step 3, Developer picks a Folder that is already open. System shows that Folder instead of opening it again.
 
-## Alternative Flow 2: Close a Folder
+- **A2. Close a Folder:** At any step, Developer closes an open Folder in the sidebar. System ends its Claude sessions and shells, and asks first while a Claude session works or a shell runs a program. System shows another open Folder, or the start screen when none is left. The closed Folder joins the recent Folders.
 
-At any step, Developer closes an open Folder in the sidebar. System ends its Claude sessions and shells, and asks first while a Claude session works or a shell runs a program. System shows another open Folder, or the start screen when none is left. The closed Folder joins the recent Folders.
+- **A3. The notification comes from another Folder:** At step 9, Developer clicks the desktop notification instead. System shows that Folder and gives its Claude session the keyboard. See [Know when Claude needs me](know_when_claude_needs_me.md).
 
-## Alternative Flow 3: The notification comes from another Folder
+- **A4. Hide the sidebar:** At any step, Developer hides the sidebar. The panes take its width, and a thin strip stays. The strip still marks a Folder that needs the Developer. Developer shows the sidebar again from the strip. System remembers whether the sidebar was shown.
 
-At step 9, Developer clicks the desktop notification instead. System shows that Folder and gives its Claude session the keyboard. See [Know when Claude needs me](know_when_claude_needs_me.md).
+- **A5. Use the keyboard:** At steps 2, 6 and 9, Developer uses keys instead of the mouse: to add a Folder, to show another open Folder, and to hide or show the sidebar.
 
-## Alternative Flow 4: Hide the sidebar
+- **A6. Reopen a recent Folder:** At step 2, Developer picks a Folder from the recent Folders. System opens it as at step 4, without the folder picker. A recent Folder that no longer exists leaves the list.
 
-At any step, Developer hides the sidebar. The panes take its width, and a thin strip stays. The strip still marks a Folder that needs the Developer. Developer shows the sidebar again from the strip. System remembers whether the sidebar was shown.
+- **A7. Open a Folder from the command line:** At step 2, Developer opens a Folder from a terminal while Blueprint runs. System adds it to the running Blueprint and shows it. No second Blueprint starts.
 
-## Alternative Flow 5: Use the keyboard
+- **A8. Reopen Blueprint:** Developer quits Blueprint with several Folders open. When Developer starts Blueprint again, System opens the same Folders and shows the one shown last. Each Folder resumes its conversations, as in [Talk to Claude in a pane](talk_to_claude_in_a_pane.md).
 
-At steps 2, 6 and 9, Developer uses keys instead of the mouse: to add a Folder, to show another open Folder, and to hide or show the sidebar.
+---
 
-## Alternative Flow 6: Reopen a recent Folder
+## Slices
 
-At step 2, Developer picks a Folder from the recent Folders. System opens it as at step 4, without the folder picker. A recent Folder that no longer exists leaves the list.
+| Slice | Covers | Work items done | Test cases |
+| --- | --- | --- | --- |
+| 1. Several Folders in one window | Basic Flow steps 1 to 7, A1, A2 | 4 of 4 | 6 |
+| 2. Know which Folder needs me | Basic Flow steps 8 to 10, A3 | 2 of 2 | 3 |
+| 3. Hide the sidebar, and keys | A4, A5 | 2 of 2 | 4 |
+| 4. Recent Folders and reopening | A6, A7, A8 | 3 of 3 | 4 |
 
-## Alternative Flow 7: Open a Folder from the command line
+### Slice 1: Several Folders in one window
 
-At step 2, Developer opens a Folder from a terminal while Blueprint runs. System adds it to the running Blueprint and shows it. No second Blueprint starts.
+**Covers:** Basic Flow steps 1 to 7, A1, A2.
 
-## Alternative Flow 8: Reopen Blueprint
-
-Developer quits Blueprint with several Folders open. When Developer starts Blueprint again, System opens the same Folders and shows the one shown last. Each Folder resumes its conversations, as in [Talk to Claude in a pane](talk_to_claude_in_a_pane.md).
-
-## Slice 1: Several Folders in one window
-
-Covers: Basic Flow steps 1 to 7, Alternative Flow 1, Alternative Flow 2.
-
-Work items:
+**Work items:**
 
 - [x] Run each open Folder in the one window, with the sidebar listing the open Folders ([#32](https://github.com/karsanda/blueprint/issues/32))
 - [x] Add a Folder through the folder picker, and switch Folders from the sidebar ([#32](https://github.com/karsanda/blueprint/issues/32))
 - [x] Keep a Folder's sessions and shells running while another Folder shows, and hide its popped-out panes ([#32](https://github.com/karsanda/blueprint/issues/32))
 - [x] Close a Folder, asking first while it works ([#32](https://github.com/karsanda/blueprint/issues/32))
 
-Test cases:
+**Test cases:**
 
 - Given a Folder is open, when the Developer adds another Folder, then the window shows it with a Claude session there.
 - Given two open Folders, when the Developer shows the first again, then its tabs and their output are as they were.
@@ -81,53 +82,55 @@ Test cases:
 - Given a Folder has a popped-out pane, when the Developer shows another Folder, then that pane's window hides until its Folder shows again.
 - Given Claude works in the shown Folder, when the Developer closes it and confirms, then its programs end and another open Folder shows.
 
-## Slice 2: Know which Folder needs me
+### Slice 2: Know which Folder needs me
 
-Covers: Basic Flow steps 8 to 10, Alternative Flow 3.
+**Covers:** Basic Flow steps 8 to 10, A3.
 
-Work items:
+**Work items:**
 
 - [x] Mark each open Folder in the sidebar with its Claude sessions' status ([#32](https://github.com/karsanda/blueprint/issues/32))
 - [x] Show the Folder a notification comes from when the Developer clicks it ([#32](https://github.com/karsanda/blueprint/issues/32))
 
-Test cases:
+**Test cases:**
 
 - Given two open Folders, when a Claude session in the hidden one needs the Developer, then the sidebar marks that Folder as Needs you.
 - Given two open Folders, when a Claude session in the hidden one starts working, then the sidebar marks that Folder as working.
 - Given a hidden Folder's session needs the Developer, when the Developer clicks its notification, then System shows that Folder and focuses that session.
 
-## Slice 3: Hide the sidebar, and keys
+### Slice 3: Hide the sidebar, and keys
 
-Covers: Alternative Flow 4, Alternative Flow 5.
+**Covers:** A4, A5.
 
-Work items:
+**Work items:**
 
 - [x] Hide the sidebar to a thin strip, show it again, and remember which ([#32](https://github.com/karsanda/blueprint/issues/32))
 - [x] Keys to add a Folder, show another open Folder, and hide or show the sidebar ([#32](https://github.com/karsanda/blueprint/issues/32))
 
-Test cases:
+**Test cases:**
 
 - Given the sidebar shows, when the Developer hides it, then the panes take its width and the strip stays.
 - Given the sidebar is hidden, when a hidden Folder's session needs the Developer, then the strip marks it.
 - Given the sidebar is hidden, when the Developer reopens Blueprint, then the sidebar is still hidden.
 - Given two open Folders, when the Developer presses the key for the second Folder, then the window shows it.
 
-## Slice 4: Recent Folders and reopening
+### Slice 4: Recent Folders and reopening
 
-Covers: Alternative Flow 6, Alternative Flow 7, Alternative Flow 8.
+**Covers:** A6, A7, A8.
 
-Work items:
+**Work items:**
 
 - [x] List the recent Folders in the sidebar and on the start screen, and open one with a click ([#32](https://github.com/karsanda/blueprint/issues/32))
 - [x] Add a Folder opened from the command line to the running Blueprint ([#32](https://github.com/karsanda/blueprint/issues/32))
 - [x] Reopen the Folders that were open when Blueprint quit ([#32](https://github.com/karsanda/blueprint/issues/32))
 
-Test cases:
+**Test cases:**
 
 - Given the Developer closed a Folder, when they pick it from the recent Folders, then it opens with its layout and conversations.
 - Given a recent Folder was deleted, when the sidebar lists the recent Folders, then that Folder is not there.
 - Given Blueprint runs, when the Developer opens a Folder from the command line, then the running window shows it and no second Blueprint starts.
 - Given two open Folders, when the Developer quits and starts Blueprint again, then both open and the last one shown shows.
+
+---
 
 ## Terms
 

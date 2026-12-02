@@ -6,7 +6,7 @@ Blueprint uses the same Use-Case 3.0 approach as the team's `vidio-usecase` repo
 
 - A unit of feature: **one goal** for **one primary actor**, and the steps to reach it.
 - A Basic Flow: the simple happy path to the goal.
-- Alternative Flows: other ways to reach, or fail to reach, the same goal. Exceptions and edge cases go here.
+- Alternative Flows: other ways to reach, or fail to reach, the same goal. Exceptions and edge cases go here. Each has a short id, A1, A2 and so on, that slices use in their Covers line.
 - A hub for everything about the goal: slices, work items, test cases, designs and decisions.
 
 Epics and stories fade once delivered. A use case stays live: it is the single source of truth for what Blueprint does, kept current as features change.
