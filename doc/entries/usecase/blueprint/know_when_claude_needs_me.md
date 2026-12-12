@@ -29,7 +29,7 @@ status: draft
 
 - **A1. The window is in front:** At step 3, a Blueprint window is in front. System skips the notification; the marks from step 2 are enough. For a Folder that is hidden, the mark on its sidebar row is the cue.
 
-- **A2. Notifications are turned off:** At step 3, the Operating system blocks notifications. The marks from step 2 still show.
+- **A2. Notifications are turned off:** At step 3, the Operating system blocks notifications, or the Developer turned off Blueprint's notifications in Settings. System shows no notification. The marks from step 2 still show. The Settings choice holds for every Folder, until the Developer turns notifications on again.
 
 - **A3. Several sessions need the Developer:** At step 2, more than one session waits. The title bar lists each one, and each tab shows its own mark.
 
@@ -43,8 +43,6 @@ status: draft
 
 - **A8. The session is in a pop-out window:** At step 2, the pop-out window's title bar shows Needs you too. At step 3, a pop-out window in front counts as the window in front. At step 5, System raises the pop-out window that holds the session.
 
-- **A9. The Developer turned notifications off:** At step 3, the Developer turned off Blueprint's notifications in Settings. System skips the notification. The marks from step 2 still show. The choice holds for every Folder, until the Developer turns notifications on again.
-
 ---
 
 ## Slices
@@ -53,8 +51,9 @@ status: draft
 | --- | --- | --- | --- |
 | 1. Status and notification | Basic Flow, A1, A2, A3, A4 | 5 of 5 | 6 |
 | 2. Questions and blocked hooks | A5, A6, A7 | 3 of 3 | 3 |
-| 3. Sessions in pop-out windows | A8 | 3 of 4 | 3 |
-| 4. Turn notifications off | A9 | 1 of 1 | 2 |
+| 3. Sessions in pop-out windows | A8 | 4 of 4 | 3 |
+| 4. Needs you by shape | Basic Flow step 2, A1 | 1 of 1 | 1 |
+| 5. Turn notifications off | A2 | 1 of 1 | 2 |
 
 ### Slice 1: Status and notification
 
@@ -102,7 +101,7 @@ status: draft
 - [x] Show the same title, Needs you included, on every Blueprint window ([#14](https://github.com/karsanda/blueprint/issues/14))
 - [x] Skip the notification while a pop-out window is in front ([#50](https://github.com/karsanda/blueprint/pull/50))
 - [x] Raise the pop-out window that holds the session on a notification click ([#14](https://github.com/karsanda/blueprint/issues/14))
-- [ ] Check the notification click with a real desktop notification ([#44](https://github.com/karsanda/blueprint/issues/44))
+- [x] Check the notification click with a real desktop notification ([#44](https://github.com/karsanda/blueprint/issues/44))
 
 **Test cases:**
 
@@ -110,9 +109,23 @@ status: draft
 - Given a pop-out window is in front, when a session needs the Developer, then no desktop notification appears.
 - Given a session in a pop-out window, when the Developer clicks its notification, then that pop-out window comes forward.
 
-### Slice 4: Turn notifications off
+### Slice 4: Needs you by shape
 
-**Covers:** A9.
+The light on a tab and on a sidebar row tells Needs you from Working by its shape, not by colour alone. A Developer who cannot tell orange from yellow still sees which session waits.
+
+**Covers:** Basic Flow step 2, A1.
+
+**Work items:**
+
+- [x] Draw Needs you as a diamond, on tabs and sidebar rows alike ([#82](https://github.com/karsanda/blueprint/issues/82))
+
+**Test cases:**
+
+- Given a session needs the Developer, when the Developer looks at its light, then its shape differs from Working's.
+
+### Slice 5: Turn notifications off
+
+**Covers:** A2.
 
 **Work items:**
 

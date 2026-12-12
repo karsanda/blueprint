@@ -17,9 +17,9 @@ import {
 keepKeyTrails()
 
 const SHEET = {
-  blueprint: '#0f2c52',
-  light: '#fbfcfe',
-  dark: '#081221',
+  blueprint: '#162d4b',
+  light: '#eceeed',
+  dark: '#0d131b',
 }
 
 const themeOf = (page: Page): Promise<string | undefined> =>

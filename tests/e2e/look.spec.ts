@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { gitFolder, launch, probeSize, probeText, typeInto } from './launch'
+import { expect, type Locator, test } from '@playwright/test'
+import { gitFolder, launch, probeSize, probeText, row, typeInto } from './launch'
 
 test('tabs and panes use the Blueprint look', async () => {
   const { app, page } = await launch()
@@ -14,7 +14,7 @@ test('tabs and panes use the Blueprint look', async () => {
 
   await page.locator('[data-tab="claude-1"]').click()
   const active = page.locator('.dv-groupview.dv-active-group')
-  expect(await active.evaluate((el) => getComputedStyle(el).outlineColor)).toBe('rgb(255, 209, 102)')
+  expect(await active.evaluate((el) => getComputedStyle(el).outlineColor)).toBe('rgb(255, 194, 61)')
   // The outer rule sits outside the pane: no ancestor may clip it.
   const room = await active.evaluate((el) => {
     const s = getComputedStyle(el)
@@ -66,7 +66,7 @@ test('a session that needs the Developer stands out', async () => {
   await typeInto(page, 'claude-1', 'p?')
   const pane = page.locator('[data-tab="claude-1"]')
   await expect(pane).toHaveAttribute('data-status', 'needs-you')
-  const wait = 'rgb(255, 162, 76)'
+  const wait = 'rgb(255, 154, 74)'
   const light = page.locator('.dv-tab', { hasText: 'Claude' }).getByRole('img', { name: 'Needs you' })
   expect(await light.evaluate((el) => getComputedStyle(el).backgroundColor)).toContain(wait)
   expect(await pane.locator('.bp-status').evaluate((el) => getComputedStyle(el).backgroundColor)).toContain(
@@ -83,6 +83,31 @@ test("Claude's changes carry a revision cloud in the agent colour", async () => 
   await page.locator('[data-tab="changes"] [data-path="notes.txt"]').click()
   const cloud = page.locator('[data-tab="changes"] [data-part="difference"] svg.bp-cloud path')
   await expect(cloud).toHaveAttribute('d', /^M8 8/)
-  expect(await cloud.evaluate((el) => getComputedStyle(el).stroke)).toBe('rgb(255, 209, 102)')
+  expect(await cloud.evaluate((el) => getComputedStyle(el).stroke)).toBe('rgb(255, 194, 61)')
+  await app.close()
+})
+
+/** The light's turn, in degrees: a square drawn on its corner is a diamond. */
+const turn = (light: Locator): Promise<number> =>
+  light.evaluate((el) => {
+    const m = new DOMMatrix(getComputedStyle(el).transform)
+    return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI)
+  })
+
+test("given a session needs the Developer, when the Developer looks at its light, then its shape differs from Working's", async () => {
+  const { app, page, shell, folder } = await launch()
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  const tabLight = page.locator('.dv-tab', { hasText: 'Claude' }).locator('.bp-light')
+  const rowLight = row(shell, folder).locator('.bp-light')
+  await typeInto(page, 'claude-1', 'p')
+  await expect(tabLight).toHaveAttribute('data-status', 'working')
+  await expect(rowLight).toHaveAttribute('data-status', 'working')
+  expect(await turn(tabLight)).toBe(0)
+  expect(await turn(rowLight)).toBe(0)
+  await typeInto(page, 'claude-1', '?')
+  await expect(tabLight).toHaveAttribute('data-status', 'needs-you')
+  await expect(rowLight).toHaveAttribute('data-status', 'needs-you')
+  expect(await turn(tabLight)).toBe(45)
+  expect(await turn(rowLight)).toBe(45)
   await app.close()
 })

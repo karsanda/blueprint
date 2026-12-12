@@ -8,7 +8,9 @@ export default defineConfig({
   fullyParallel: false,
   // A slow macOS runner sometimes misses a timing by a little; a test that passes on its second try is reported as flaky.
   retries: process.env.CI ? 1 : 0,
-  timeout: 30_000,
+  // A busy macOS runner has taken 13 s to load a page and 15 s to start a second session, so tests that passed
+  // every check still ran past 30 s.
+  timeout: process.env.CI ? 60_000 : 30_000,
   // A busy macOS runner has started Claude's terminal 4.5 s after the page was ready, leaving its first output
   // too little of a 5 s wait.
   expect: { timeout: process.env.CI ? 10_000 : 5_000 },

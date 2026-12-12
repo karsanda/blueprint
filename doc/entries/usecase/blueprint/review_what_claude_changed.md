@@ -52,6 +52,7 @@ Changes count from the moment the Developer sent the prompt. Edits the Developer
 | 2. This session | A1 | 2 of 2 | 3 |
 | 3. Slow Folders | A6 | 1 of 1 | 1 |
 | 4. One pane | Basic Flow steps 4 to 6, A7 | 3 of 3 | 6 |
+| 5. Long lines | Basic Flow step 6 | 1 of 1 | 1 |
 
 ### Slice 1: This turn
 
@@ -122,6 +123,20 @@ The list and the difference share one pane. The list sits beside the difference 
 - Given the Developer resized them while narrow, when the pane widens and narrows again, then the narrow sizes return.
 - Given resized list and difference, when the Developer reopens the Folder, then both keep their sizes.
 - Given a layout saved with Changes and Difference apart, when the Developer reopens the Folder, then one pane holds both.
+
+### Slice 5: Long lines
+
+A line wider than the pane wraps beside its line numbers, as on GitHub and GitLab. The difference never scrolls sideways.
+
+**Covers:** Basic Flow step 6.
+
+**Work items:**
+
+- [x] Wrap long lines in the difference, and drop its sideways scroll
+
+**Test cases:**
+
+- Given a line wider than the pane, when the Developer picks its file, then it wraps and nothing scrolls sideways.
 
 ---
 

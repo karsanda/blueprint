@@ -2,7 +2,7 @@ import type { ITheme } from '@xterm/xterm'
 import type { Theme } from '../../../shared/api'
 
 const ANSI_DARK = {
-  black: '#0b1a33',
+  black: '#112540',
   red: '#ff8a7a',
   green: '#8fdc9c',
   yellow: '#ffd166',
@@ -21,11 +21,11 @@ const ANSI_DARK = {
 }
 
 const ANSI_LIGHT = {
-  black: '#12305e',
-  red: '#b3262e',
-  green: '#1c7a45',
+  black: '#1f2d3d',
+  red: '#a8343a',
+  green: '#2e7048',
   yellow: '#8a5f00',
-  blue: '#1d4f91',
+  blue: '#3f5d7e',
   magenta: '#8a3fa0',
   cyan: '#0b6e80',
   white: '#5b6f8e',
@@ -41,27 +41,27 @@ const ANSI_LIGHT = {
 
 export const XTERM_THEMES: Record<Theme, ITheme> = {
   blueprint: {
-    background: '#0f2c52',
-    foreground: '#e6f0ff',
-    cursor: '#ffd166',
-    cursorAccent: '#0f2c52',
-    selectionBackground: 'rgba(207,227,255,.28)',
+    background: '#162d4b',
+    foreground: '#e2e8f0',
+    cursor: '#ffc23d',
+    cursorAccent: '#162d4b',
+    selectionBackground: 'rgba(195,210,228,.26)',
     ...ANSI_DARK,
   },
   light: {
-    background: '#fbfcfe',
-    foreground: '#12305e',
-    cursor: '#b98200',
-    cursorAccent: '#fbfcfe',
-    selectionBackground: 'rgba(29,79,145,.2)',
+    background: '#eceeed',
+    foreground: '#1f2d3d',
+    cursor: '#b86e00',
+    cursorAccent: '#eceeed',
+    selectionBackground: 'rgba(63,93,126,.2)',
     ...ANSI_LIGHT,
   },
   dark: {
-    background: '#081221',
-    foreground: '#dbe6f5',
-    cursor: '#ffd166',
-    cursorAccent: '#081221',
-    selectionBackground: 'rgba(185,203,230,.25)',
+    background: '#0d131b',
+    foreground: '#d9e0e9',
+    cursor: '#ffc23d',
+    cursorAccent: '#0d131b',
+    selectionBackground: 'rgba(169,182,198,.25)',
     ...ANSI_DARK,
   },
 }

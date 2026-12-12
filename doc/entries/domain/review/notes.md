@@ -137,6 +137,7 @@ The list of Changes and the difference of the picked one share one pane, Changes
 - Blueprint's own renderer, not Monaco. It parses the unified diff into rows and change blocks, highlights with Shiki and draws a revision cloud around each change block.
 - Shiki loads a small fixed set of languages when first needed. Other files show plain.
 - Revision clouds mark the Changes any Claude session made. A Change outside Claude shows plain.
+- Long lines wrap in the text column, as on GitHub and GitLab, and the difference never scrolls sideways. The line numbers and the sign keep their columns, so a wrapped line's continuation starts under its text. A line with no spaces breaks anywhere. Changed on 2026-12-12 at the Developer's ask: until then rows kept their full width, and a long line scrolled the whole difference sideways.
 - The revision cloud is a scalloped SVG path sized to the block (`cloudPath` in `~/Workspace/blueprint-prototype/src/looks/looks.js`).
 
 ## Checked in the real app
