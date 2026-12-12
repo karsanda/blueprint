@@ -13,7 +13,9 @@ need() {
 need 'app.asar.unpacked/node_modules/node-pty/build/Release/pty.node'
 need 'resources/app.asar$'
 need 'usr/share/applications/blueprint.desktop'
-need 'usr/share/icons/hicolor/.*/apps/blueprint.png'
+# Sizes the hicolor theme lists: an icon only in 1024x1024 is not found by GNOME.
+need 'usr/share/icons/hicolor/48x48/apps/blueprint.png'
+need 'usr/share/icons/hicolor/512x512/apps/blueprint.png'
 [ "$(dpkg-deb -f "$deb" Version)" = "$version" ] || { echo "version is not $version"; fail=1; }
 [ "$(dpkg-deb -f "$deb" Package)" = "blueprint" ] || { echo "package is not named blueprint"; fail=1; }
 control=$(mktemp -d)
