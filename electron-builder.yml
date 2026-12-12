@@ -19,6 +19,8 @@ publish: null
 linux:
   target: deb
   executableName: blueprint
+  # One PNG per size the hicolor theme lists: GNOME finds no icon in a 1024x1024 folder, which the theme lacks.
+  icon: build/icons
   category: Development
   maintainer: Pinto Karsanda
   # The window's WM_CLASS matches the desktop entry, so GNOME shows the app's icon and name for it.
