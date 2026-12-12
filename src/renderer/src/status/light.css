@@ -5,8 +5,11 @@
   height: 7px;
   margin-right: 6px;
 }
+/* Needs you is a diamond, so it differs from Working's square by shape, not by colour alone (#82). Scaled so its
+   width stays near the square's. */
 .bp-light[data-status='needs-you'] {
   background: var(--bp-wait);
+  transform: rotate(45deg) scale(0.85);
 }
 .bp-light[data-status='working'] {
   background: var(--bp-agent);
