@@ -49,7 +49,7 @@ The format and both guides are adapted from the team's `vidio-usecase` repositor
 - Pure logic gets Vitest tests beside the source, as `*.test.ts`.
 - A new call between a page and main is a method on `BlueprintApi` (`src/shared/api.ts`), its entry in `src/shared/channels.ts`, and its handler in `registerIpc` (`src/main/ipc.ts`). Preload builds `window.blueprint` from the table.
 - `pnpm dev -- <folder>` opens Blueprint on a Folder: the `--` hands the path to Electron.
-- `pnpm e2e` runs the app on Chromium's headless display, so no window or desktop notification reaches the desktop. It runs four spec files at a time (three on CI, with one retry); a file's tests run in order. `BLUEPRINT_E2E_HEADED=1 pnpm e2e` shows the windows. The clipboard tests share one spec file, so they never run beside each other, and restore the clipboard they use.
+- `pnpm e2e` runs the app on Chromium's headless display, so no window or desktop notification reaches the desktop. It runs four spec files at a time (three on CI, with one retry and 60 s a test); a file's tests run in order. `BLUEPRINT_E2E_HEADED=1 pnpm e2e` shows the windows. The clipboard tests share one spec file, so they never run beside each other, and restore the clipboard they use.
 - If `pnpm install` leaves Electron without its binary, run `node node_modules/electron/install.js`.
 
 ## Shared conventions
