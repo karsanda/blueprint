@@ -9,7 +9,9 @@ export default defineConfig({
   // A slow macOS runner sometimes misses a timing by a little; a test that passes on its second try is reported as flaky.
   retries: process.env.CI ? 1 : 0,
   timeout: 30_000,
-  expect: { timeout: 5_000 },
+  // A busy macOS runner has started Claude's terminal 4.5 s after the page was ready, leaving its first output
+  // too little of a 5 s wait.
+  expect: { timeout: process.env.CI ? 10_000 : 5_000 },
   reporter: 'list',
   globalSetup: './tests/e2e/global_setup.ts',
   globalTeardown: './tests/e2e/global_teardown.ts',
