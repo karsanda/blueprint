@@ -37,6 +37,8 @@ Everything Claude Code offers works as usual: slash commands, plan mode, permiss
 
 - **A5. No Folder, or not a folder:** At step 1, Developer starts Blueprint without a Folder, or with a path that is not a folder. System shows the start screen with Open Folder, and names a bad path. Developer picks a Folder there, and the flow goes on at step 2.
 
+- **A6. Claude options in Settings:** At step 2, the Developer has set Claude options in Settings, such as a model. System starts Claude Code with them, in every Folder. Sessions that already run keep the options they started with. Settings refuse an option System sets itself, such as resuming a conversation, and say why.
+
 ---
 
 ## Slices
@@ -46,6 +48,7 @@ Everything Claude Code offers works as usual: slash commands, plan mode, permiss
 | 1. A Claude session in the window | Basic Flow, A1, A2, A4 | 4 of 4 | 5 |
 | 2. Resume after reopening | A3 | 4 of 4 | 5 |
 | 3. Start without a Folder | Basic Flow step 1, A5 | 2 of 2 | 3 |
+| 4. Claude options | A6 | 1 of 1 | 2 |
 
 ### Slice 1: A Claude session in the window
 
@@ -99,6 +102,19 @@ Everything Claude Code offers works as usual: slash commands, plan mode, permiss
 - Given no Folder on the command line, when Blueprint starts, then the start screen offers Open Folder.
 - Given a path that is not a folder, when Blueprint starts with it, then the start screen names that path.
 - Given Blueprint starts from the desktop, when a Claude session starts, then Claude Code gets the login shell's environment.
+
+### Slice 4: Claude options
+
+**Covers:** A6.
+
+**Work items:**
+
+- [x] A Claude options field in Settings, passed to each Claude session that starts after it, and kept across starts
+
+**Test cases:**
+
+- Given the Developer set the Claude options to --model opus, when they open a new Claude session, then Claude Code starts with --model opus.
+- Given the Developer types --resume as a Claude option, when they save it, then Settings say Blueprint sets that option itself and keep the options as they were.
 
 ---
 

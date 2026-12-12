@@ -1,5 +1,6 @@
 import type { BlueprintApi } from './api'
 import { isFolderStatus } from './status'
+import { isPreferencesPatch } from './preferences'
 import { isThemeChoice } from './theme'
 
 /** `appearance:now` is not in this table: preload asks it synchronously before the page draws. */
@@ -115,6 +116,9 @@ export const CALLS = {
   setSettingsOpen: send('folders:settings', 'shell', args(isBoolean)),
   getAppearance: invoke('appearance:get', 'any'),
   setThemeChoice: send('appearance:set', 'shell', args(isThemeChoice)),
+  getPreferences: invoke('preferences:get', 'any'),
+  setPreferences: invoke('preferences:set', 'shell', args(isPreferencesPatch)),
+  getAbout: invoke('about:get', 'shell'),
   startTerminal: invoke('terminal:start', 'folder', args(isStartRequest)),
   stopTerminal: send('terminal:stop', 'folder', args(isString)),
   foregroundProgram: invoke('terminal:foreground', 'folder', args(isString)),
@@ -135,6 +139,7 @@ export const PUSHES = {
   onFolders: { channel: 'folders:update', byTab: false },
   onCloseFolderRequest: { channel: 'folder:close-request', byTab: false },
   onAppearance: { channel: 'appearance:update', byTab: false },
+  onPreferences: { channel: 'preferences:update', byTab: false },
   onData: { channel: 'terminal:data', byTab: true },
   onExit: { channel: 'terminal:exit', byTab: true },
   onStatusSignal: { channel: 'status:signal', byTab: false },

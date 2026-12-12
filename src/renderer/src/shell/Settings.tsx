@@ -4,6 +4,13 @@ import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useAppearance } from '../theme/appearance'
 import { keyGroups, rowLabel } from './key_sheet'
+import {
+  AboutSection,
+  ClaudeOptionsSection,
+  NotificationsSection,
+  TextSizeSection,
+  usePreferences,
+} from './PreferenceSections'
 
 const CHOICES: { choice: ThemeChoice; label: string; note: string }[] = [
   { choice: 'blueprint', label: 'Blueprint', note: 'The drafting blue.' },
@@ -21,6 +28,7 @@ const SWATCH: Record<Theme, [string, string, string]> = {
 
 export function Settings({ onClose }: { onClose: () => void }) {
   const { choice } = useAppearance()
+  const preferences = usePreferences()
   const labelId = useId()
   return (
     // Scrolls inside the Folder area, so a short window keeps the header and the sidebar in place.
@@ -58,7 +66,15 @@ export function Settings({ onClose }: { onClose: () => void }) {
             ))}
           </RadioGroup>
         </div>
+        {preferences && (
+          <>
+            <TextSizeSection size={preferences.textSize} />
+            <NotificationsSection on={preferences.notifications} />
+            <ClaudeOptionsSection saved={preferences.claudeOptions} />
+          </>
+        )}
         <Keys />
+        <AboutSection />
         <Button className="self-end" onClick={onClose}>
           Done
         </Button>

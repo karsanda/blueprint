@@ -43,6 +43,8 @@ status: draft
 
 - **A8. The session is in a pop-out window:** At step 2, the pop-out window's title bar shows Needs you too. At step 3, a pop-out window in front counts as the window in front. At step 5, System raises the pop-out window that holds the session.
 
+- **A9. The Developer turned notifications off:** At step 3, the Developer turned off Blueprint's notifications in Settings. System skips the notification. The marks from step 2 still show. The choice holds for every Folder, until the Developer turns notifications on again.
+
 ---
 
 ## Slices
@@ -52,6 +54,7 @@ status: draft
 | 1. Status and notification | Basic Flow, A1, A2, A3, A4 | 5 of 5 | 6 |
 | 2. Questions and blocked hooks | A5, A6, A7 | 3 of 3 | 3 |
 | 3. Sessions in pop-out windows | A8 | 3 of 4 | 3 |
+| 4. Turn notifications off | A9 | 1 of 1 | 2 |
 
 ### Slice 1: Status and notification
 
@@ -106,6 +109,19 @@ status: draft
 - Given a session in a pop-out window, when it needs the Developer, then the pop-out's title shows Needs you.
 - Given a pop-out window is in front, when a session needs the Developer, then no desktop notification appears.
 - Given a session in a pop-out window, when the Developer clicks its notification, then that pop-out window comes forward.
+
+### Slice 4: Turn notifications off
+
+**Covers:** A9.
+
+**Work items:**
+
+- [x] A Notifications switch in Settings, kept across starts
+
+**Test cases:**
+
+- Given the Developer turned notifications off, when a session needs them while the window is not in front, then no desktop notification appears and the tab shows Needs you.
+- Given the Developer turned notifications off, when they start Blueprint again, then notifications are still off.
 
 ---
 

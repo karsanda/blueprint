@@ -2,7 +2,7 @@ import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, Menu, nativeTheme, net, protocol, screen } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeTheme, net, protocol, screen, webContents } from 'electron'
 import type { WindowBounds } from '../shared/api'
 import {
   AppearanceService,
@@ -11,6 +11,9 @@ import {
   THEME_BACKGROUND,
   writeThemeChoice,
 } from './appearance'
+import { ZOOM } from '../shared/preferences'
+import { about, sourceVersion } from './about'
+import { PreferencesService, readPreferences, writePreferences } from './preferences'
 import { detachedArgs, devUserData, shouldDetach, takeDetachMarker } from './detach'
 import { e2eLog } from './e2e'
 import { loginEnvironment, mergeEnvironment, needsLoginEnvironment } from './environment'
@@ -133,6 +136,29 @@ void app.whenReady().then(async () => {
     },
     (next) => onAppearance?.(next),
   )
+  let onPreferences: ((next: ReturnType<PreferencesService['get']>) => void) | undefined
+  const preferences = new PreferencesService(
+    readPreferences(settingsFile(userData)),
+    (next) => {
+      try {
+        writePreferences(settingsFile(userData), next)
+      } catch (err) {
+        console.warn('Blueprint could not save the settings:', err)
+      }
+    },
+    (next) => onPreferences?.(next),
+  )
+  // The text size is every page's zoom. Chromium keeps one zoom per origin, and all pages share Blueprint's.
+  const zoom = (): number => ZOOM[preferences.get().textSize]
+  const applyZoom = (): void => {
+    for (const contents of webContents.getAllWebContents())
+      if (!contents.isDestroyed() && contents.getZoomFactor() !== zoom()) contents.setZoomFactor(zoom())
+  }
+  app.on('web-contents-created', (_, contents) => {
+    contents.on('did-finish-load', () => {
+      if (contents.getZoomFactor() !== zoom()) contents.setZoomFactor(zoom())
+    })
+  })
   // The window comes after the listener and settings file, so every handler exists before any page loads.
   let win: BrowserWindow | undefined
   let reviewDir: ReturnType<typeof createReviewDir> | undefined
@@ -163,6 +189,8 @@ void app.whenReady().then(async () => {
       hookSettingsFor: (startKey) =>
         writeHookSettings(hd.dir, startKey, hookSettings(shared.hookUrlFor(startKey), l.token)),
       hookUrlFor: (startKey) => `${l.url}/${startKey}`,
+      notificationsOn: () => preferences.get().notifications,
+      claudeArgs: () => preferences.claudeArgs(),
     }
   } catch (err) {
     // A window without status would show Idle while Claude waits, which is worse than no window.
@@ -195,7 +223,16 @@ void app.whenReady().then(async () => {
     folderWindow.setBackground(background)
     folderWindow.broadcast('onAppearance', next)
   }
-  registerIpc(folderWindow, userData, appearance)
+  onPreferences = (next) => {
+    applyZoom()
+    folderWindow.broadcast('onPreferences', next)
+  }
+  registerIpc(folderWindow, userData, appearance, {
+    get: () => preferences.get(),
+    set: (patch) => preferences.set(patch),
+    about: () =>
+      about(app.isPackaged ? app.getVersion() : (sourceVersion(__dirname) ?? app.getVersion()), process.env),
+  })
   // The shell page loads once the Folders' runtimes are open, so it never shows the start screen for a Folder
   // that is opening.
   const start = foldersToOpen(savedFolders, folder.folder, isDirectory)

@@ -19,6 +19,8 @@ export interface RuntimeShared {
   showFolder(id: string): void
   hookSettingsFor(startKey: string): string
   hookUrlFor(startKey: string): string
+  notificationsOn(): boolean
+  claudeArgs(): string[]
 }
 
 export interface FolderRuntime {
@@ -62,6 +64,7 @@ export async function openRuntime(folder: string, shared: RuntimeShared, send: P
       shared.showFolder(id)
       send('onFocusTab', tabId)
     },
+    () => shared.notificationsOn(),
   )
   const starts = new TabStarts({
     folder,
@@ -73,6 +76,7 @@ export async function openRuntime(folder: string, shared: RuntimeShared, send: P
     sendConversation: (tabId, conversation) => send('onConversation', tabId, conversation),
     hookSettingsFor: (startKey) => shared.hookSettingsFor(startKey),
     hookUrlFor: (startKey) => shared.hookUrlFor(startKey),
+    claudeArgs: () => shared.claudeArgs(),
   })
   const deps: IpcDeps = { folder: { folder }, holdsFolder, manager, starts, review, notifier }
   let disposed = false

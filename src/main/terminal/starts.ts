@@ -27,6 +27,8 @@ export interface TabStartsOptions {
   sendConversation: (tabId: string, conversation: SavedConversation | null) => void
   hookSettingsFor: (startKey: string) => string
   hookUrlFor: (startKey: string) => string
+  /** The Claude options from Settings, read at each start. */
+  claudeArgs?: () => string[]
   env?: NodeJS.ProcessEnv
   managedDir?: string
 }
@@ -62,6 +64,7 @@ export class TabStarts {
         this.env,
         resume ? { resume: resume.sessionId } : { sessionId: randomUUID() },
         this.o.hookSettingsFor(startKey),
+        this.o.claudeArgs?.() ?? [],
       )
     } catch (err) {
       return failed(err)
