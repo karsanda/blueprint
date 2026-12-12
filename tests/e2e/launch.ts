@@ -71,6 +71,9 @@ function definedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => e[1] !== undefined))
 }
 
+// Most launches end well under a second after their quit; on a busy runner some take far longer.
+const QUIT_GRACE_MS = 3000
+
 let launches = 0
 
 function launchLog(n: number): (line: string) => void {
@@ -148,6 +151,27 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   child.stdout?.on('data', (chunk: Buffer) => record(`stdout: ${chunk.toString().trimEnd()}`))
   child.stderr?.on('data', (chunk: Buffer) => record(`stderr: ${chunk.toString().trimEnd()}`))
   child.on('exit', (code, signal) => record(`exited, code ${code}, signal ${signal}`))
+  // On a busy macOS runner the process can stay up to 36 s after Electron's quit, past the test's timeout (#74).
+  // All of Blueprint's own quit has run by then, so the test has nothing left to wait for.
+  const close = app.close.bind(app)
+  app.close = async () => {
+    let kill: NodeJS.Timeout | undefined
+    const quitted = (chunk: Buffer): void => {
+      if (kill || !chunk.toString().includes('[blueprint] quit, code')) return
+      kill = setTimeout(() => {
+        if (child.exitCode !== null || child.signalCode !== null) return
+        record(`still running ${QUIT_GRACE_MS} ms after its quit: killed (#74)`)
+        child.kill('SIGKILL')
+      }, QUIT_GRACE_MS)
+    }
+    child.stdout?.on('data', quitted)
+    try {
+      await close()
+    } finally {
+      clearTimeout(kill)
+      child.stdout?.off('data', quitted)
+    }
+  }
   const shell = await pageWhere(app, (url) => url.endsWith('/shell.html'))
   await shell.waitForLoadState('domcontentloaded')
   record('shell page loaded')
