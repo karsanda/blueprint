@@ -223,11 +223,12 @@
 }
 .bp-diff-path {
   margin-bottom: 6px;
+  overflow-wrap: anywhere;
   font: 600 var(--bp-size-code) var(--bp-font-mono);
   color: var(--bp-head);
 }
+/* A long line wraps beside its line numbers, as on GitHub and GitLab: the difference never scrolls sideways. */
 .bp-diff-rows {
-  min-width: max-content;
   padding: 0 20px 0 20px;
   font: var(--bp-size-code)/1.5 var(--bp-font-mono);
 }
@@ -249,6 +250,12 @@
 .bp-diff-row {
   display: flex;
   white-space: pre;
+}
+.bp-diff-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .bp-diff-row[data-kind='add'] {
   background: color-mix(in srgb, var(--bp-add) 16%, transparent);
