@@ -69,10 +69,9 @@ Blueprint has three colour themes: Blueprint, the default blue drafting look, Li
 ## Terms
 
 - Colour theme: the set of colours Blueprint draws in. Blueprint, Light or Dark.
-- Settings: the place in the window where the Developer makes choices that hold for every Folder.
 
 ## Resources
 
 - Notes: [Workspace](../../domain/workspace/notes.md), "Colour themes"
 - Issue: [#31](https://github.com/karsanda/blueprint/issues/31)
-- Related: [Work on several Folders](work_on_several_folders.md), [Arrange my panes](arrange_my_panes.md)
+- Related: [Work on several Folders](work_on_several_folders.md), [Arrange my panes](arrange_my_panes.md), [Look up the keys](look_up_the_keys.md)

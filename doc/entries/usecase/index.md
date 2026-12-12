@@ -31,11 +31,12 @@ flowchart LR
     Review([Review what Claude changed])
     Folders([Work on several Folders])
     Theme([Choose the colour theme])
+    Keys([Look up the keys])
   end
   ClaudeCode[Claude Code]
   OS[Operating system]
   Git[Git]
-  Developer --> Talk & Several & Know & Shell & Arrange & Review & Folders & Theme
+  Developer --> Talk & Several & Know & Shell & Arrange & Review & Folders & Theme & Keys
   Several -. include .-> Talk
   Talk & Several & Know & Folders --- ClaudeCode
   Know & Shell & Folders & Theme --- OS
@@ -72,6 +73,7 @@ flowchart LR
 | [Arrange my panes](blueprint/arrange_my_panes.md) | The Developer shapes the window to the task at hand and finds it the same way next time. | 4 | 10 of 10 | draft |
 | [Work on several Folders](blueprint/work_on_several_folders.md) | The Developer keeps several Folders open in one window and switches between them. | 4 | 11 of 11 | draft |
 | [Choose the colour theme](blueprint/choose_the_colour_theme.md) | The Developer picks the colours Blueprint draws in. | 1 | 3 of 3 | draft |
+| [Look up the keys](blueprint/look_up_the_keys.md) | The Developer finds the key for what they want to do without leaving Blueprint. | 1 | 2 of 2 | draft |
 
 ## usecase
 
