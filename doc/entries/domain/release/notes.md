@@ -41,6 +41,7 @@ The first release is `v0.1.0`, the MVP, for the Developer's own Ubuntu and macOS
 - A packaged app keeps its settings and layouts in its own user data: `~/.config/Blueprint` on Ubuntu, `~/Library/Application Support/Blueprint` on macOS.
 - Dev runs never share it. `pnpm dev` uses `~/.config/blueprint`, and e2e and hands-on runs, which launch `out/main/index.js` directly, use `~/.config/Electron`. macOS ignores letter case in paths, so there `blueprint` and `Blueprint` would be one folder: an unpackaged run therefore keeps its user data in a folder of its own name.
 - Icon: one 1024 × 1024 PNG in Blueprint's look, a blueprint-blue square with light line work. electron-builder makes the macOS icon from it. The Developer may replace it later.
+  - The `.deb` installs it at each size the `hicolor` icon theme lists, from 16 × 16 to 512 × 512, drawn from `build/icon.svg` into `build/icons/`. The theme has no 1024 × 1024 folder, so with only that size GNOME showed no icon.
 
 ## Making a release
 
