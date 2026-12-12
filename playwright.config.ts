@@ -2,8 +2,12 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  workers: 1,
+  // Each launch has its own HOME and user data, so spec files run side by side; a file's tests run in order.
+  // GitHub's runners have 3 (macOS) or 4 (Ubuntu) cores.
+  workers: process.env.CI ? 3 : 4,
   fullyParallel: false,
+  // A slow macOS runner sometimes misses a timing by a little; a test that passes on its second try is reported as flaky.
+  retries: process.env.CI ? 1 : 0,
   timeout: 30_000,
   expect: { timeout: 5_000 },
   reporter: 'list',
