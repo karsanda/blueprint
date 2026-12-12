@@ -238,3 +238,26 @@ test("the divider's panels carry ids of their own", async () => {
   await expect(page.locator('#list, #difference')).toHaveCount(0)
   await app.close()
 })
+
+test('given a line wider than the pane, when the Developer picks its file, then it wraps and nothing scrolls sideways', async () => {
+  const folder = gitFolder()
+  const { app, page, log } = await launch({ folder })
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  await typeInto(page, 'claude-1', 'p')
+  await expect.poll(() => readLog(log, 'claude.hooks')).toContain('UserPromptSubmit 204')
+  // Words and one unbroken run, so both kinds of long line must wrap.
+  const long = `${'wide words '.repeat(40)}${'x'.repeat(400)}`
+  writeFileSync(join(folder, 'long.txt'), `short\n${long}\n`)
+  await row(page, 'long.txt').click()
+  await expect(added(page)).toHaveCount(2)
+  const [short, wide] = [added(page).nth(0), added(page).nth(1)]
+  const shortBox = await short.boundingBox()
+  const wideBox = await wide.boundingBox()
+  expect(wideBox!.height).toBeGreaterThan(shortBox!.height * 3)
+  // The wrapped text starts where every row's text starts: the gutter stays beside it.
+  const textLeft = (r: typeof short) =>
+    r.locator('.bp-diff-text').evaluate((el) => el.getBoundingClientRect().left)
+  expect(await textLeft(wide)).toBe(await textLeft(short))
+  expect(await diffPart(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  await app.close()
+})
