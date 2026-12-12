@@ -20,6 +20,17 @@ test('claudeSpec starts claude in the Folder with the session id', () => {
   })
 })
 
+test('the Claude options from Settings come after the ones Blueprint sets', () => {
+  const claude = join(bin, 'claude')
+  writeFileSync(claude, '#!/bin/sh\n')
+  chmodSync(claude, 0o755)
+  const spec = claudeSpec('/work/proj', { PATH: bin, HOME: bin }, { sessionId: 'abc' }, '/s.json', [
+    '--model',
+    'opus',
+  ])
+  expect(spec).toMatchObject({ args: ['--session-id', 'abc', '--settings', '/s.json', '--model', 'opus'] })
+})
+
 test('a resumed start passes --resume and no --session-id', () => {
   const claude = join(bin, 'claude')
   writeFileSync(claude, '#!/bin/sh\n')

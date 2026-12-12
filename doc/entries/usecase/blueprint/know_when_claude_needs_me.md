@@ -29,7 +29,7 @@ status: draft
 
 - **A1. The window is in front:** At step 3, a Blueprint window is in front. System skips the notification; the marks from step 2 are enough. For a Folder that is hidden, the mark on its sidebar row is the cue.
 
-- **A2. Notifications are turned off:** At step 3, the Operating system blocks notifications. The marks from step 2 still show.
+- **A2. Notifications are turned off:** At step 3, the Operating system blocks notifications, or the Developer turned off Blueprint's notifications in Settings. System shows no notification. The marks from step 2 still show. The Settings choice holds for every Folder, until the Developer turns notifications on again.
 
 - **A3. Several sessions need the Developer:** At step 2, more than one session waits. The title bar lists each one, and each tab shows its own mark.
 
@@ -53,6 +53,7 @@ status: draft
 | 2. Questions and blocked hooks | A5, A6, A7 | 3 of 3 | 3 |
 | 3. Sessions in pop-out windows | A8 | 4 of 4 | 3 |
 | 4. Needs you by shape | Basic Flow step 2, A1 | 1 of 1 | 1 |
+| 5. Turn notifications off | A2 | 1 of 1 | 2 |
 
 ### Slice 1: Status and notification
 
@@ -121,6 +122,19 @@ The light on a tab and on a sidebar row tells Needs you from Working by its shap
 **Test cases:**
 
 - Given a session needs the Developer, when the Developer looks at its light, then its shape differs from Working's.
+
+### Slice 5: Turn notifications off
+
+**Covers:** A2.
+
+**Work items:**
+
+- [x] A Notifications switch in Settings, kept across starts
+
+**Test cases:**
+
+- Given the Developer turned notifications off, when a session needs them while the window is not in front, then no desktop notification appears and the tab shows Needs you.
+- Given the Developer turned notifications off, when they start Blueprint again, then notifications are still off.
 
 ---
 

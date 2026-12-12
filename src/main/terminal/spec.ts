@@ -57,6 +57,7 @@ export function claudeSpec(
   base: NodeJS.ProcessEnv,
   start: { sessionId: string } | { resume: string },
   settingsFile: string,
+  options: string[] = [],
 ): SpawnSpec | StartFailure {
   const file = findExecutable('claude', base)
   if (!file) {
@@ -73,6 +74,7 @@ export function claudeSpec(
       'sessionId' in start ? start.sessionId : start.resume,
       '--settings',
       settingsFile,
+      ...options,
     ],
     cwd: folder,
     env: terminalEnv(base),

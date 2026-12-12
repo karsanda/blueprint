@@ -1,11 +1,13 @@
 import { clipboard, ipcMain, type WebContents } from 'electron'
 import type {
+  About,
   Appearance,
   ClaudeStatus,
   FolderArea,
   FolderKeyAction,
   FoldersState,
   FolderState,
+  Preferences,
   ThemeChoice,
 } from '../shared/api'
 import { type Audience, CALLS, callNames, type CallName, type PageCalls } from '../shared/channels'
@@ -50,6 +52,12 @@ export interface AppearanceRoute {
   set(choice: ThemeChoice): void
 }
 
+export interface PreferencesRoute {
+  get(): Preferences
+  set(patch: Partial<Preferences>): string | null
+  about(): Promise<About>
+}
+
 type Caller<A extends Audience> = A extends 'folder'
   ? { sender: WebContents; deps: IpcDeps }
   : A extends 'shell'
@@ -81,7 +89,12 @@ function refused(audience: Audience): Error {
 }
 
 /** Each call is answered only from the page it is for, with arguments its check accepts. */
-export function registerIpc(routes: IpcRoutes, userData: string, appearance: AppearanceRoute): void {
+export function registerIpc(
+  routes: IpcRoutes,
+  userData: string,
+  appearance: AppearanceRoute,
+  preferences: PreferencesRoute,
+): void {
   const handlers: Handlers = {
     getFolder: ({ deps }) => deps.folder,
     getFolders: () => routes.state(),
@@ -92,13 +105,16 @@ export function registerIpc(routes: IpcRoutes, userData: string, appearance: App
     listensForClose: ({ sender }) => routes.listensForClose(sender),
     showThisFolder: ({ sender }) => routes.showFolderOf(sender),
     confirmCloseFolder: ({ sender }) => routes.closeFolderOf(sender),
-    setFolderArea: (_, area) =>
+    // The page measures in its own pixels, which its zoom (the text size) makes larger than the window's.
+    setFolderArea: ({ sender }, area) => {
+      const zoom = sender.getZoomFactor()
       routes.setArea({
-        x: Math.round(area.x),
-        y: Math.round(area.y),
-        width: Math.round(area.width),
-        height: Math.round(area.height),
-      }),
+        x: Math.round(area.x * zoom),
+        y: Math.round(area.y * zoom),
+        width: Math.round(area.width * zoom),
+        height: Math.round(area.height * zoom),
+      })
+    },
     setSidebar: (_, shown) => routes.setSidebar(shown),
     openRecent: (_, folder) => routes.openRecent(folder),
     forgetRecent: (_, folder) => routes.forgetRecent(folder),
@@ -106,6 +122,9 @@ export function registerIpc(routes: IpcRoutes, userData: string, appearance: App
     setSettingsOpen: (_, open) => routes.setSettingsOpen(open),
     getAppearance: () => appearance.get(),
     setThemeChoice: (_, choice) => appearance.set(choice),
+    getPreferences: () => preferences.get(),
+    setPreferences: (_, patch) => preferences.set(patch),
+    getAbout: () => preferences.about(),
     startTerminal: ({ deps }, req) => deps.starts.start(req),
     stopTerminal: ({ deps }, tabId) => deps.starts.stop(tabId),
     foregroundProgram: ({ deps }, tabId) => deps.manager.foreground(tabId),

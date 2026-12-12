@@ -8,11 +8,12 @@ export class NeedsYouNotifier {
     private readonly win: BrowserWindow,
     private readonly folderName: () => string,
     private readonly focusTab: (tabId: string) => void,
+    private readonly enabled: () => boolean = () => true,
   ) {}
 
   /** Any Blueprint window in front counts, a pop-out as much as the main one. */
   notify(tabId: string, tabTitle: string): void {
-    if (BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return
+    if (!this.enabled() || BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return
     const notification = new Notification({
       title: `Needs you: ${tabTitle}`,
       body: `Claude Code is waiting for your answer in ${this.folderName()}.`,

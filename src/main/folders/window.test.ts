@@ -112,6 +112,8 @@ function folderWindow(options?: FolderWindowOptions): InstanceType<typeof Folder
     showFolder: () => {},
     hookSettingsFor: () => '',
     hookUrlFor: () => '',
+    notificationsOn: () => true,
+    claudeArgs: () => [],
   }
   return new FolderWindow(win, shared, (file) => `blueprint://app/${file}`, options)
 }

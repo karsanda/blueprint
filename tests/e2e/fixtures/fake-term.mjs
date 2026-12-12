@@ -5,6 +5,11 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs
 import { basename, join, resolve } from 'node:path'
 
 const program = basename(process.argv[1])
+// Blueprint asks for the version to show in About: answer and leave, taking no instance number.
+if (program === 'claude' && process.argv.includes('--version')) {
+  process.stdout.write('9.9.9 (Claude Code)\n')
+  process.exit(0)
+}
 const log = process.env.BLUEPRINT_TEST_LOG
 // Each fake claude takes the next instance number k from claude.instances; k >= 2 uses the stem `claude<k>`.
 // One that exits on its own (`~`) hands its number to the next start, the tab's Restart.

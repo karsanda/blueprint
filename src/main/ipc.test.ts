@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FolderArea } from '../shared/api'
 import { type Audience, CALLS, callNames, type CallName } from '../shared/channels'
-import type { AppearanceRoute, IpcDeps, IpcRoutes } from './ipc'
+import type { AppearanceRoute, IpcDeps, IpcRoutes, PreferencesRoute } from './ipc'
 
 const touched = vi.hoisted(() => [] as string[])
 const channels = vi.hoisted(() => new Map<string, (e: { sender: object }, ...args: unknown[]) => unknown>())
@@ -35,7 +35,8 @@ function reach<T>(name: string, value: T): () => T {
   }
 }
 
-const shellPage = { page: 'shell' }
+let shellZoom = 1
+const shellPage = { page: 'shell', getZoomFactor: () => shellZoom }
 const folderPage = { page: 'folder' }
 const strangerPage = { page: 'stranger' }
 const userData = mkdtempSync(join(tmpdir(), 'bp-ipc-'))
@@ -86,7 +87,12 @@ const appearance: AppearanceRoute = {
   get: reach('appearance.get', { choice: 'system', theme: 'dark' }),
   set: reach('appearance.set', undefined),
 }
-registerIpc(routes, userData, appearance)
+const preferences: PreferencesRoute = {
+  get: reach('preferences.get', { textSize: 'default', notifications: true, claudeOptions: '' }),
+  set: reach('preferences.set', null),
+  about: reach('preferences.about', Promise.resolve({ version: '1', system: 'Linux', claude: null })),
+}
+registerIpc(routes, userData, appearance, preferences)
 afterAll(() => rmSync(userData, { recursive: true, force: true }))
 beforeEach(() => {
   touched.length = 0
@@ -110,6 +116,9 @@ const VALID: Record<CallName, unknown[]> = {
   setSettingsOpen: [false],
   getAppearance: [],
   setThemeChoice: ['dark'],
+  getPreferences: [],
+  setPreferences: [{ notifications: false }],
+  getAbout: [],
   startTerminal: [{ tabId: 'claude-1', kind: 'claude', cols: 80, rows: 24 }],
   stopTerminal: ['claude-1'],
   foregroundProgram: ['shell-1'],
@@ -187,6 +196,14 @@ describe('registerIpc', () => {
     areas.length = 0
     await call('setFolderArea', shellPage, [{ x: 0.4, y: 1.6, width: 10.5, height: 3 }])
     expect(areas).toEqual([{ x: 0, y: 2, width: 11, height: 3 }])
+  })
+
+  it('turns the Folder area into window pixels at a larger text size', async () => {
+    areas.length = 0
+    shellZoom = 1.5
+    await call('setFolderArea', shellPage, [{ x: 200, y: 40, width: 600, height: 400 }])
+    shellZoom = 1
+    expect(areas).toEqual([{ x: 300, y: 60, width: 900, height: 600 }])
   })
 
   it('answers the appearance at once to a Blueprint page only', () => {

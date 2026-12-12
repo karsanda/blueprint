@@ -28,6 +28,20 @@ export interface FoldersState {
 
 export type Theme = 'blueprint' | 'light' | 'dark'
 export type ThemeChoice = Theme | 'system'
+export type TextSize = 'smaller' | 'default' | 'larger' | 'largest'
+/** Choices that hold for every Folder, kept beside the colour theme. */
+export interface Preferences {
+  textSize: TextSize
+  notifications: boolean
+  /** As the Developer typed them; each Claude session that starts after a change gets them. */
+  claudeOptions: string
+}
+export interface About {
+  version: string
+  system: string
+  /** Null when Blueprint cannot find Claude Code; a null version when it gave none in time. */
+  claude: { path: string; version: string | null } | null
+}
 export interface Appearance {
   choice: ThemeChoice
   theme: Theme
@@ -158,6 +172,11 @@ export interface BlueprintApi {
   getAppearance(): Promise<Appearance>
   onAppearance(cb: (appearance: Appearance) => void): () => void
   setThemeChoice(choice: ThemeChoice): void
+  getPreferences(): Promise<Preferences>
+  onPreferences(cb: (preferences: Preferences) => void): () => void
+  /** Resolves to why main refused the change, or null once it holds. */
+  setPreferences(patch: Partial<Preferences>): Promise<string | null>
+  getAbout(): Promise<About>
   startTerminal(req: StartRequest): Promise<StartResult>
   stopTerminal(tabId: string): void
   foregroundProgram(tabId: string): Promise<string | null>
