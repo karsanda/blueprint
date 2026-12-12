@@ -76,6 +76,11 @@ const QUIT_GRACE_MS = 3000
 
 let launches = 0
 
+/** One line per quit, read by the global teardown for the run's summary of quit times (#74). */
+function recordQuit(ms: number, killed: boolean): void {
+  appendFileSync(join(e2eRoot(), 'quits.tsv'), `${ms}\t${killed ? 'killed' : 'exited'}\n`)
+}
+
 function launchLog(n: number): (line: string) => void {
   let file: string
   try {
@@ -151,26 +156,42 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   child.stdout?.on('data', (chunk: Buffer) => record(`stdout: ${chunk.toString().trimEnd()}`))
   child.stderr?.on('data', (chunk: Buffer) => record(`stderr: ${chunk.toString().trimEnd()}`))
   child.on('exit', (code, signal) => record(`exited, code ${code}, signal ${signal}`))
-  // On a busy macOS runner the process can stay up to 36 s after Electron's quit, past the test's timeout (#74).
-  // All of Blueprint's own quit has run by then, so the test has nothing left to wait for.
+  // On a busy macOS runner the process could stay up to 36 s after Electron's quit, past the test's timeout (#74).
+  // Playwright's own close asks the app to quit and then drops its debugger connection mid-quit, which no
+  // Developer does. So this quits the app, keeps the connection until the process ends, and only then lets
+  // Playwright clean up. Each quit's time goes to the run's summary: whether slow exits remain tells a Playwright
+  // cause from Electron's own. A process still there 3 s after Blueprint's quit is killed, as all of
+  // Blueprint's own quit has run by then.
   const close = app.close.bind(app)
   app.close = async () => {
+    if (child.exitCode !== null || child.signalCode !== null) return close()
+    const exited = new Promise<void>((ended) => child.once('exit', () => ended()))
+    let quitAt: number | undefined
+    let killed = false
     let kill: NodeJS.Timeout | undefined
     const quitted = (chunk: Buffer): void => {
       if (kill || !chunk.toString().includes('[blueprint] quit, code')) return
+      quitAt = Date.now()
       kill = setTimeout(() => {
         if (child.exitCode !== null || child.signalCode !== null) return
+        killed = true
         record(`still running ${QUIT_GRACE_MS} ms after its quit: killed (#74)`)
         child.kill('SIGKILL')
       }, QUIT_GRACE_MS)
     }
     child.stdout?.on('data', quitted)
     try {
-      await close()
+      // Quit from the next turn, so this call returns before the quit takes the connection down.
+      await app
+        .evaluate(({ app: electronApp }) => void setTimeout(() => electronApp.quit()))
+        .catch(() => undefined)
+      await exited
+      if (quitAt !== undefined) recordQuit(Date.now() - quitAt, killed)
     } finally {
       clearTimeout(kill)
       child.stdout?.off('data', quitted)
     }
+    await close()
   }
   const shell = await pageWhere(app, (url) => url.endsWith('/shell.html'))
   await shell.waitForLoadState('domcontentloaded')
