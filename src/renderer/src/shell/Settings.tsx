@@ -3,6 +3,7 @@ import type { Theme, ThemeChoice } from '../../../shared/api'
 import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useAppearance } from '../theme/appearance'
+import { keyGroups, rowLabel } from './key_sheet'
 
 const CHOICES: { choice: ThemeChoice; label: string; note: string }[] = [
   { choice: 'blueprint', label: 'Blueprint', note: 'The drafting blue.' },
@@ -22,10 +23,11 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const { choice } = useAppearance()
   const labelId = useId()
   return (
-    <div className="flex h-full items-center justify-center">
+    // Scrolls inside the Folder area, so a short window keeps the header and the sidebar in place.
+    <div className="flex h-full overflow-auto p-4">
       <section
         aria-label="Settings"
-        className="flex w-[460px] flex-col gap-4 border border-bp-line-soft bg-bp-sheet p-5 outline outline-offset-[3px] outline-bp-line-faint"
+        className="m-auto flex w-[460px] shrink-0 flex-col gap-4 border border-bp-line-soft bg-bp-sheet p-5 outline outline-offset-[3px] outline-bp-line-faint"
       >
         <h1 className="text-[11px] font-semibold tracking-[0.13em] text-bp-head uppercase">Settings</h1>
         <div className="flex flex-col gap-2">
@@ -56,10 +58,43 @@ export function Settings({ onClose }: { onClose: () => void }) {
             ))}
           </RadioGroup>
         </div>
+        <Keys />
         <Button className="self-end" onClick={onClose}>
           Done
         </Button>
       </section>
+    </div>
+  )
+}
+
+function Keys() {
+  const groups = keyGroups(window.blueprint.platform)
+  return (
+    <div className="flex flex-col gap-2">
+      <h2 className="text-bp-head">Keys</h2>
+      <table aria-label="Keys" className="w-full border-collapse text-left">
+        {groups.map((g) => (
+          <tbody key={g.title}>
+            <tr>
+              <th
+                colSpan={2}
+                scope="colgroup"
+                className="pt-2 pb-1 text-[10px] font-semibold tracking-[0.13em] text-bp-muted uppercase"
+              >
+                {g.title}
+              </th>
+            </tr>
+            {g.rows.map((r) => (
+              <tr key={rowLabel(r)} className="border-t border-bp-line-faint">
+                <td className="py-1 pr-3 align-top font-mono text-[12px] whitespace-nowrap text-bp-ink">
+                  {rowLabel(r)}
+                </td>
+                <td className="py-1 text-bp-muted">{r.does}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
     </div>
   )
 }
