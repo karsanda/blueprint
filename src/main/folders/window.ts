@@ -89,7 +89,7 @@ export class FolderWindow implements IpcRoutes {
   ) {
     this.problem = options.problem
     this.sidebar = options.saved?.sidebar ?? true
-    this.background = options.background ?? '#163b6a'
+    this.background = options.background ?? '#1d3a5f'
     this.recent = options.saved?.recent ?? []
     this.checkRecent()
     this.remember = options.remember ?? (() => undefined)

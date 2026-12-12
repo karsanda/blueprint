@@ -1,31 +1,31 @@
 @import 'tailwindcss';
 
-/* The colour themes (#31). Blueprint, the default, is the drafting blue; Light and Dark come from the
-   prototype's blueprint-light and blueprint-dark tokens. `data-theme` on <html> picks one; each page, pop-outs
+/* The colour themes (#31). Blueprint, the default, is the drafting blue; Light is matte drafting paper and Dark a
+   slate night. Surfaces and lines are kept low in saturation, so the agent yellow is the colour that stands out. `data-theme` on <html> picks one; each page, pop-outs
    included, sets it from the Developer's choice. */
 :root {
   color-scheme: dark;
-  --bp-bg: #163b6a;
-  --bp-sheet: #0f2c52;
-  --bp-grid1: rgba(207, 227, 255, 0.07);
-  --bp-grid2: rgba(207, 227, 255, 0.15);
-  --bp-chrome: #dbe9ff;
-  --bp-head: #e3efff;
-  --bp-ink: #e6f0ff;
-  --bp-muted: #a2bde2;
-  --bp-line: #cfe3ff;
-  --bp-line-soft: rgba(207, 227, 255, 0.5);
-  --bp-line-faint: rgba(207, 227, 255, 0.3);
-  --bp-sel: rgba(207, 227, 255, 0.13);
-  --bp-agent: #ffd166;
-  --bp-on-agent: #0f2c52;
-  --bp-you: #a6d8ff;
-  --bp-wait: #ffa24c;
-  --bp-on-wait: #0f2c52;
+  --bp-bg: #1d3a5f;
+  --bp-sheet: #162d4b;
+  --bp-grid1: rgba(195, 210, 228, 0.06);
+  --bp-grid2: rgba(195, 210, 228, 0.12);
+  --bp-chrome: #d3dfec;
+  --bp-head: #e2e8f0;
+  --bp-ink: #e2e8f0;
+  --bp-muted: #a0b2c9;
+  --bp-line: #c3d2e4;
+  --bp-line-soft: rgba(195, 210, 228, 0.45);
+  --bp-line-faint: rgba(195, 210, 228, 0.25);
+  --bp-sel: rgba(195, 210, 228, 0.12);
+  --bp-agent: #ffc23d;
+  --bp-on-agent: #162d4b;
+  --bp-you: #9fcdf2;
+  --bp-wait: #ff9a4a;
+  --bp-on-wait: #162d4b;
   --bp-ok: #8fdc9c;
   --bp-add: #8fdc9c;
   --bp-del: #ff8a7a;
-  --bp-selection: rgba(207, 227, 255, 0.28);
+  --bp-selection: rgba(195, 210, 228, 0.26);
   --bp-font-ui: 'Overpass Variable', system-ui, sans-serif;
   --bp-font-mono: 'Cascadia Code Variable', ui-monospace, monospace;
   /* Text sizes (#33). Terminals use 14px, in theme/sizes.ts. Pane text follows them, a step smaller,
@@ -39,52 +39,52 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --bp-bg: #eef2f8;
-  --bp-sheet: #fbfcfe;
-  --bp-grid1: rgba(29, 79, 145, 0.07);
-  --bp-grid2: rgba(29, 79, 145, 0.15);
-  --bp-chrome: #1d4f91;
-  --bp-head: #12305e;
-  --bp-ink: #12305e;
-  --bp-muted: #4f6587;
-  --bp-line: #1d4f91;
-  --bp-line-soft: rgba(29, 79, 145, 0.45);
-  --bp-line-faint: rgba(29, 79, 145, 0.25);
-  --bp-sel: rgba(29, 79, 145, 0.08);
-  --bp-agent: #b98200;
+  --bp-bg: #e1e4e6;
+  --bp-sheet: #eceeed;
+  --bp-grid1: rgba(63, 93, 126, 0.06);
+  --bp-grid2: rgba(63, 93, 126, 0.12);
+  --bp-chrome: #3f5d7e;
+  --bp-head: #1f2d3d;
+  --bp-ink: #1f2d3d;
+  --bp-muted: #56657a;
+  --bp-line: #3f5d7e;
+  --bp-line-soft: rgba(63, 93, 126, 0.4);
+  --bp-line-faint: rgba(63, 93, 126, 0.22);
+  --bp-sel: rgba(63, 93, 126, 0.08);
+  --bp-agent: #b86e00;
   --bp-on-agent: #1a1200;
-  --bp-you: #1d4f91;
-  --bp-wait: #c2410c;
+  --bp-you: #3f5d7e;
+  --bp-wait: #b23a1e;
   --bp-on-wait: #ffffff;
-  --bp-ok: #1c7a45;
-  --bp-add: #1c7a45;
-  --bp-del: #b3262e;
-  --bp-selection: rgba(29, 79, 145, 0.2);
+  --bp-ok: #2e7048;
+  --bp-add: #2e7048;
+  --bp-del: #a8343a;
+  --bp-selection: rgba(63, 93, 126, 0.2);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bp-bg: #0d1b2e;
-  --bp-sheet: #081221;
-  --bp-grid1: rgba(185, 203, 230, 0.05);
-  --bp-grid2: rgba(185, 203, 230, 0.1);
-  --bp-chrome: #cfdcf0;
-  --bp-head: #dbe6f5;
-  --bp-ink: #dbe6f5;
-  --bp-muted: #8fa6c6;
-  --bp-line: #b9cbe6;
-  --bp-line-soft: rgba(185, 203, 230, 0.45);
-  --bp-line-faint: rgba(185, 203, 230, 0.25);
-  --bp-sel: rgba(185, 203, 230, 0.1);
-  --bp-agent: #ffd166;
-  --bp-on-agent: #0d1b2e;
-  --bp-you: #9cc9f5;
-  --bp-wait: #ffa24c;
-  --bp-on-wait: #0d1b2e;
+  --bp-bg: #131b25;
+  --bp-sheet: #0d131b;
+  --bp-grid1: rgba(169, 182, 198, 0.05);
+  --bp-grid2: rgba(169, 182, 198, 0.09);
+  --bp-chrome: #c6d0dc;
+  --bp-head: #d9e0e9;
+  --bp-ink: #d9e0e9;
+  --bp-muted: #8a98ab;
+  --bp-line: #a9b6c6;
+  --bp-line-soft: rgba(169, 182, 198, 0.42);
+  --bp-line-faint: rgba(169, 182, 198, 0.22);
+  --bp-sel: rgba(169, 182, 198, 0.1);
+  --bp-agent: #ffc23d;
+  --bp-on-agent: #0d131b;
+  --bp-you: #96bde3;
+  --bp-wait: #ff9a4a;
+  --bp-on-wait: #0d131b;
   --bp-ok: #8fdc9c;
   --bp-add: #8fdc9c;
   --bp-del: #ff8a7a;
-  --bp-selection: rgba(185, 203, 230, 0.25);
+  --bp-selection: rgba(169, 182, 198, 0.25);
 }
 
 @theme inline {
