@@ -8,9 +8,9 @@ export { isThemeChoice }
 
 /** Must match each theme's `--bp-bg`: it shows before a page draws. */
 export const THEME_BACKGROUND: Record<Theme, string> = {
-  blueprint: '#163b6a',
-  light: '#eef2f8',
-  dark: '#0d1b2e',
+  blueprint: '#1d3a5f',
+  light: '#e1e4e6',
+  dark: '#131b25',
 }
 
 export function themeOf(choice: ThemeChoice, desktopIsDark: boolean): Theme {

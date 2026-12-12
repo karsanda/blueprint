@@ -6,16 +6,16 @@ import { useAppearance } from '../theme/appearance'
 
 const CHOICES: { choice: ThemeChoice; label: string; note: string }[] = [
   { choice: 'blueprint', label: 'Blueprint', note: 'The drafting blue.' },
-  { choice: 'light', label: 'Light', note: 'Dark blue ink on white paper.' },
-  { choice: 'dark', label: 'Dark', note: 'Pale ink on a night-blue sheet.' },
+  { choice: 'light', label: 'Light', note: 'Slate ink on matte grey paper.' },
+  { choice: 'dark', label: 'Dark', note: 'Pale ink on a slate sheet.' },
   { choice: 'system', label: 'Match the desktop', note: 'Light or Dark, as the desktop is.' },
 ]
 
 /** [paper, sheet, agent] */
 const SWATCH: Record<Theme, [string, string, string]> = {
-  blueprint: ['#163b6a', '#0f2c52', '#ffd166'],
-  light: ['#eef2f8', '#fbfcfe', '#b98200'],
-  dark: ['#0d1b2e', '#081221', '#ffd166'],
+  blueprint: ['#1d3a5f', '#162d4b', '#ffc23d'],
+  light: ['#e1e4e6', '#eceeed', '#b86e00'],
+  dark: ['#131b25', '#0d131b', '#ffc23d'],
 }
 
 export function Settings({ onClose }: { onClose: () => void }) {

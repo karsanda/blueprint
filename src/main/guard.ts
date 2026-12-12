@@ -6,7 +6,7 @@ function guard(
   contents: WebContents,
   mayOpen: (url: string) => boolean,
   mayNavigate: (url: string) => boolean,
-  background: () => string = () => '#163b6a',
+  background: () => string = () => '#1d3a5f',
 ): void {
   contents.on('will-navigate', (event) => {
     if (!mayNavigate(event.url)) event.preventDefault()

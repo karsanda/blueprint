@@ -33,7 +33,8 @@
   outline: none !important;
 }
 
-/* A pane is drawn twice: a solid rule, and a faint one 3px outside it. The active pane's outer rule is agent yellow.
+/* A pane is drawn twice: a solid rule, and a faint one 3px outside it. The active pane's outer rule is agent yellow,
+   drawn heavier so the keyboard's pane is plain at a glance.
    dockview sets an inline `outline: none` on each pane, so these rules need !important to win. */
 .dockview-theme-blueprint .dv-groupview {
   border: 1.5px solid var(--bp-line);
@@ -41,7 +42,8 @@
   outline-offset: 3px;
 }
 .dockview-theme-blueprint .dv-groupview.dv-active-group {
-  outline-color: var(--bp-agent) !important;
+  outline: 2px solid var(--bp-agent) !important;
+  outline-offset: 2px;
 }
 
 .dockview-theme-blueprint .dv-tabs-and-actions-container {
@@ -55,7 +57,7 @@
   padding-inline: 10px 6px;
 }
 .dockview-theme-blueprint .dv-active-group .dv-tab.dv-active-tab {
-  box-shadow: inset 0 -2px 0 var(--bp-agent);
+  box-shadow: inset 0 -3px 0 var(--bp-agent);
 }
 .dockview-theme-blueprint .dv-inactive-group .dv-tab.dv-active-tab {
   box-shadow: inset 0 -2px 0 var(--bp-line-soft);
