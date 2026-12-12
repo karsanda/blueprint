@@ -102,6 +102,12 @@ describe('initialWindow', () => {
     expect(initialWindow({ ...bounds, x: 1870 }, [area]).bounds).toBeUndefined()
   })
 
+  it('initialWindow keeps the saved size, and no place, when no display has a size yet', () => {
+    const none = { x: 0, y: 0, width: 0, height: 0 }
+    expect(initialWindow(bounds, [none])).toEqual({ bounds: { width: 1000, height: 700 }, maximized: false })
+    expect(initialWindow(bounds, [])).toEqual({ bounds: { width: 1000, height: 700 }, maximized: false })
+  })
+
   it('initialWindow keeps maximized', () => {
     expect(initialWindow({ ...bounds, maximized: true }, [area]).maximized).toBe(true)
     expect(initialWindow({ ...bounds, x: 3000, maximized: true }, [area])).toEqual({ maximized: true })

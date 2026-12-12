@@ -104,10 +104,13 @@ function fitInto(bounds: Rect, area: Rect): Rect {
 export function initialWindow(
   saved: WindowBounds | undefined,
   workAreas: Rect[],
-): { bounds?: Rect; maximized: boolean } {
+): { bounds?: Partial<Rect>; maximized: boolean } {
   if (!saved) return { maximized: false }
   const { x, y, width, height, maximized } = saved
   const bounds = { x, y, width, height }
+  // Under XWayland Electron may report one 0 × 0 display at start (#83): nothing to check the place against, so
+  // keep the size and let the window manager place the window.
+  if (!workAreas.some((a) => a.width > 0 && a.height > 0)) return { bounds: { width, height }, maximized }
   const area = workAreas.find((a) => overlaps(bounds, a))
   return area ? { bounds: fitInto(bounds, area), maximized } : { maximized }
 }
