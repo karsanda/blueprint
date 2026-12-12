@@ -63,6 +63,10 @@ describe('signalFromHook', () => {
     [{ hook_event_name: 'PermissionRequest' }, { kind: 'asks' }],
     [{ hook_event_name: 'Notification', notification_type: 'permission_prompt' }, { kind: 'asks' }],
     [{ hook_event_name: 'Notification', notification_type: 'elicitation_dialog' }, { kind: 'asks' }],
+    [{ hook_event_name: 'Notification', notification_type: 'elicitation_url_dialog' }, { kind: 'asks' }],
+    [{ hook_event_name: 'Notification', notification_type: 'quota_auto_resume_stale' }, { kind: 'asks' }],
+    // A background session waits, not the one in the tab.
+    [{ hook_event_name: 'Notification', notification_type: 'agent_needs_input' }, null],
     [{ hook_event_name: 'Notification', notification_type: 'idle_prompt' }, null],
     [{ hook_event_name: 'Notification', notification_type: 'auth_success' }, null],
     [{ hook_event_name: 'PostToolUse' }, { kind: 'tool-done' }],

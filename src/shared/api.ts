@@ -85,7 +85,7 @@ export type ClaudeStatus = 'idle' | 'working' | 'needs-you'
 
 export type StatusSignal =
   | { kind: 'prompt' } // UserPromptSubmit
-  | { kind: 'asks' } // PermissionRequest, or Notification permission_prompt / elicitation_dialog
+  | { kind: 'asks' } // PermissionRequest, or a Notification whose type means the session waits
   | { kind: 'tool-done' } // PostToolUse
   | { kind: 'stop' } // Stop
   | { kind: 'interrupted' } // the transcript gained an interrupt line

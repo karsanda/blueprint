@@ -98,6 +98,15 @@ export function endsOnQuestion(message: string | undefined): boolean {
   return /[?？][*_`)\]"'”’»]*$/.test(last.trimEnd())
 }
 
+// The notification types that mean the session in the tab waits for the Developer. agent_needs_input means a
+// background session waits, so it stays out (#53).
+const ASKS = new Set([
+  'permission_prompt',
+  'elicitation_dialog',
+  'elicitation_url_dialog',
+  'quota_auto_resume_stale',
+])
+
 export function signalFromHook(e: HookInput): StatusSignal | null {
   switch (e.hook_event_name) {
     case 'UserPromptSubmit':
@@ -105,9 +114,7 @@ export function signalFromHook(e: HookInput): StatusSignal | null {
     case 'PermissionRequest':
       return { kind: 'asks' }
     case 'Notification':
-      return e.notification_type === 'permission_prompt' || e.notification_type === 'elicitation_dialog'
-        ? { kind: 'asks' }
-        : null
+      return ASKS.has(e.notification_type ?? '') ? { kind: 'asks' } : null
     case 'PostToolUse':
       return { kind: 'tool-done' }
     case 'Stop':

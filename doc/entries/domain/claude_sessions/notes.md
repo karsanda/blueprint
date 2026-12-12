@@ -91,7 +91,7 @@ A Claude session shows idle once its terminal runs. There is no `SessionStart` h
 | `UserPromptSubmit` | working | start following `transcript_path`; unless the prompt is Claude Code's own, take a turn snapshot before replying (see [Review](../review/notes.md)) |
 | `PreToolUse` for `Bash` or an MCP tool | none | take a snapshot before replying |
 | `PermissionRequest` | Needs you | desktop notification when the window is not focused |
-| `Notification`, type `permission_prompt` or `elicitation_dialog` | Needs you | backup for `PermissionRequest` |
+| `Notification`, type `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog` or `quota_auto_resume_stale` | Needs you | backup for `PermissionRequest`; see [Notification types](#notification-types) |
 | `Notification`, any other type | none | |
 | `PostToolUse` | working, but never clears Needs you | record the paths Claude touched |
 | `PostToolUseFailure` for `Bash` or an MCP tool | none | take the snapshot after the command, like `PostToolUse` |
@@ -150,7 +150,15 @@ Checked with the real Claude Code 2.1.330 on 2026-11-22 ([#17](https://github.co
 - The dialog showed 4.1 s after the start. `PreToolUse` for the tool arrived at the same moment, then nothing until `Notification` with type `elicitation_dialog` and message "Claude Code needs your input", at 10.1 s. So Needs you shows about 6 seconds after the dialog. No hook arrives sooner that only a question would send.
 - No `PermissionRequest` fired for the question. A tool not allowed yet asks permission first, which shows Needs you as any permission prompt does.
 - Esc cancelled the dialog. `Notification` with type `elicitation_response` (`Elicitation response for server "ask": cancel`) followed, then `PostToolUse` and `Stop`. The Developer's key already moves the session off Needs you (see Rules).
-- Claude Code's hooks reference lists more notification types, two of which may also mean the session waits: `elicitation_url_dialog` and `agent_needs_input`. Blueprint ignores them; to check: [#53](https://github.com/karsanda/blueprint/issues/53).
+
+### Notification types
+
+Chosen from Claude Code's [hooks reference](https://code.claude.com/docs/en/hooks) on 2026-12-12 ([#53](https://github.com/karsanda/blueprint/issues/53)). Only `permission_prompt` and `elicitation_dialog` have been seen firing in a real session.
+
+- `elicitation_url_dialog` shows Needs you: an MCP server asks the Developer to open a URL, after the same six seconds without typing as `elicitation_dialog`.
+- `quota_auto_resume_stale` shows Needs you: a usage limit reset while the computer slept for more than about 30 minutes, and Claude Code waits for Enter instead of going on. The Developer's key moves the session off Needs you.
+- `agent_needs_input` shows nothing: the session that waits is a background one in agent view, not the one in the tab, and the type also covers a notice about auto mode's charges.
+- The rest (`idle_prompt`, the `auth_*`, `elicitation_complete` and `elicitation_response`, `agent_completed`, the other `quota_auto_resume_*` and `plugin_notification`) say nothing waits.
 
 ### Blocked hooks
 
@@ -210,6 +218,5 @@ Retired before it was built (2026-11-22), kept in case it returns: detail for [G
 
 ## Open checks
 
-- A real desktop notification on GNOME, and clicking it to focus the session, is not yet verified by hand.
-- A notification click raising the pop-out window that holds the session ([#44](https://github.com/karsanda/blueprint/issues/44)), and two windows on one Folder with the real Claude Code (see One Blueprint per Folder), are not yet checked by hand.
+- Two windows on one Folder with the real Claude Code (see One Blueprint per Folder) are not yet checked by hand. A real desktop notification on GNOME, clicking it to focus the session ([#18](https://github.com/karsanda/blueprint/issues/18)), and a click raising the pop-out window that holds the session ([#44](https://github.com/karsanda/blueprint/issues/44)) were checked by hand on 2026-12-12.
 - The merge check used a folder's settings, not the Developer's `~/.claude/settings.json`. Both go through the same merge, so it should hold. The real-app check used a folder's settings again.
