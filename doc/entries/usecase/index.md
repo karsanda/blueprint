@@ -51,7 +51,7 @@ flowchart LR
 
 | Use case | Goal | Slices | Work items done | Status |
 | --- | --- | --- | --- | --- |
-| [Talk to Claude in a pane](blueprint/talk_to_claude_in_a_pane.md) | The Developer works with the real Claude Code inside Blueprint, without a separate terminal. | 4 | 11 of 11 | draft |
+| [Talk to Claude in a pane](blueprint/talk_to_claude_in_a_pane.md) | The Developer works with the real Claude Code inside Blueprint, without a separate terminal. | 5 | 12 of 12 | draft |
 | [Know when Claude needs me](blueprint/know_when_claude_needs_me.md) | The Developer learns at once when a Claude session waits for them. | 6 | 15 of 15 | draft |
 | [Run several Claude sessions](blueprint/run_several_claude_sessions.md) | The Developer runs more than one Claude session at once and can tell their work apart. | 4 | 9 of 9 | draft |
 | [Give a session its own working copy](blueprint/give_a_session_its_own_working_copy.md) | The Developer runs a second Claude session without its changes mixing with the first's. | 3 | 0 of 13 | retired |
@@ -77,7 +77,7 @@ flowchart LR
 | [Choose the colour theme](blueprint/choose_the_colour_theme.md) | The Developer picks the colours Blueprint draws in. | 1 | 3 of 3 | draft |
 | [Choose the text size](blueprint/choose_the_text_size.md) | The Developer reads Blueprint at a size that suits their eyes and their screen. | 1 | 2 of 2 | draft |
 | [Check which versions I run](blueprint/check_which_versions_i_run.md) | The Developer sees which Blueprint and Claude Code they run. | 2 | 2 of 2 | draft |
-| [Look up the keys](blueprint/look_up_the_keys.md) | The Developer finds the key for what they want to do without leaving Blueprint. | 1 | 2 of 2 | draft |
+| [Look up the keys](blueprint/look_up_the_keys.md) | The Developer finds the key for what they want to do without leaving Blueprint. | 2 | 3 of 3 | draft |
 
 ## usecase
 

@@ -31,50 +31,58 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const preferences = usePreferences()
   const labelId = useId()
   return (
-    // Scrolls inside the Folder area, so a short window keeps the header and the sidebar in place.
-    <div className="flex h-full overflow-auto p-4">
+    // Scrolls inside the Folder area, so a short window keeps the header and the sidebar in place. Sized by that
+    // area, not the window, since the sidebar takes part of it (#119): narrow, Settings shrink to fit; wide, Keys
+    // go beside the rest.
+    <div className="@container flex h-full overflow-auto p-4">
       <section
         aria-label="Settings"
-        className="m-auto flex w-[460px] shrink-0 flex-col gap-4 border border-bp-line-soft bg-bp-sheet p-5 outline outline-offset-[3px] outline-bp-line-faint"
+        className="m-auto flex w-full max-w-[460px] min-w-0 flex-col gap-4 border border-bp-line-soft bg-bp-sheet p-5 outline outline-offset-[3px] outline-bp-line-faint @4xl:max-w-[960px]"
       >
         <h1 className="text-[11px] font-semibold tracking-[0.13em] text-bp-head uppercase">Settings</h1>
-        <div className="flex flex-col gap-2">
-          <h2 id={labelId} className="text-bp-head">
-            Colour theme
-          </h2>
-          <RadioGroup
-            aria-labelledby={labelId}
-            value={choice}
-            onValueChange={(value) => {
-              const picked = CHOICES.find((c) => c.choice === value)
-              if (picked) window.blueprint.setThemeChoice(picked.choice)
-            }}
-          >
-            {CHOICES.map((c) => (
-              // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the radio inside is the control
-              <label
-                key={c.choice}
-                className="flex cursor-pointer items-center gap-3 border border-transparent px-2 py-1.5 hover:bg-bp-sel has-[[data-checked]]:border-bp-line-faint has-[[data-checked]]:bg-bp-sel"
+        <div className="grid gap-4 @4xl:grid-cols-2 @4xl:gap-8">
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <h2 id={labelId} className="text-bp-head">
+                Colour theme
+              </h2>
+              <RadioGroup
+                aria-labelledby={labelId}
+                value={choice}
+                onValueChange={(value) => {
+                  const picked = CHOICES.find((c) => c.choice === value)
+                  if (picked) window.blueprint.setThemeChoice(picked.choice)
+                }}
               >
-                <RadioGroupItem value={c.choice} aria-label={c.label} />
-                <Swatch choice={c.choice} />
-                <span className="flex flex-col">
-                  <span className="text-bp-ink">{c.label}</span>
-                  <span className="text-[12px] text-bp-muted">{c.note}</span>
-                </span>
-              </label>
-            ))}
-          </RadioGroup>
+                {CHOICES.map((c) => (
+                  // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the radio inside is the control
+                  <label
+                    key={c.choice}
+                    className="flex cursor-pointer items-center gap-3 border border-transparent px-2 py-1.5 hover:bg-bp-sel has-[[data-checked]]:border-bp-line-faint has-[[data-checked]]:bg-bp-sel"
+                  >
+                    <RadioGroupItem value={c.choice} aria-label={c.label} />
+                    <Swatch choice={c.choice} />
+                    <span className="flex flex-col">
+                      <span className="text-bp-ink">{c.label}</span>
+                      <span className="text-[12px] text-bp-muted">{c.note}</span>
+                    </span>
+                  </label>
+                ))}
+              </RadioGroup>
+            </div>
+            {preferences && (
+              <>
+                <TextSizeSection size={preferences.textSize} />
+                <NotificationsSection on={preferences.notifications} />
+                <ClaudeOptionsSection saved={preferences.claudeOptions} />
+              </>
+            )}
+            <AboutSection />
+          </div>
+          <div className="min-w-0">
+            <Keys />
+          </div>
         </div>
-        {preferences && (
-          <>
-            <TextSizeSection size={preferences.textSize} />
-            <NotificationsSection on={preferences.notifications} />
-            <ClaudeOptionsSection saved={preferences.claudeOptions} />
-          </>
-        )}
-        <Keys />
-        <AboutSection />
         <Button className="self-end" onClick={onClose}>
           Done
         </Button>
@@ -86,8 +94,9 @@ export function Settings({ onClose }: { onClose: () => void }) {
 function Keys() {
   const groups = keyGroups(window.blueprint.platform)
   return (
-    <div className="flex flex-col gap-2">
+    <div className="@container flex flex-col gap-2">
       <h2 className="text-bp-head">Keys</h2>
+      {/* Narrower than this, a chord such as Ctrl+Shift+Alt+H / J / K / L wraps at its spaces, so what it does keeps room. */}
       <table aria-label="Keys" className="w-full border-collapse text-left">
         {groups.map((g) => (
           <tbody key={g.title}>
@@ -102,7 +111,7 @@ function Keys() {
             </tr>
             {g.rows.map((r) => (
               <tr key={rowLabel(r)} className="border-t border-bp-line-faint">
-                <td className="py-1 pr-3 align-top font-mono text-[12px] whitespace-nowrap text-bp-ink">
+                <td className="py-1 pr-3 align-top font-mono text-[12px] text-bp-ink @sm:whitespace-nowrap">
                   {rowLabel(r)}
                 </td>
                 <td className="py-1 text-bp-muted">{r.does}</td>

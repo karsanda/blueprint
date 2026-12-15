@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { launch, probeSize, probeText, readLog, typeInto } from './launch'
+import { launch, probeScroll, probeSize, probeText, readLog, typeInto } from './launch'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
@@ -23,6 +23,37 @@ test('given a running session, when the Developer types a prompt, then Claude Co
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await typeInto(page, 'claude-1', 'Fix the login bug => please')
   await expect.poll(() => readLog(log, 'claude.input')).toBe('Fix the login bug => please')
+  await app.close()
+})
+
+test('given a long conversation, when the Developer scrolls back one wheel step, then the pane moves as far as a page would', async () => {
+  const { app, page } = await launch()
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  await typeInto(page, 'claude-1', 'L')
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('line 500')
+  const before = await probeScroll(page, 'claude-1')
+  if (!before) throw new Error('claude-1 has no screen')
+  const box = await page.locator('[data-tab="claude-1"] .xterm-screen').boundingBox()
+  if (!box) throw new Error('claude-1 is not shown')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  // A Linux wheel step, and a touchpad's, asks a page to move 120 pixels.
+  await page.mouse.wheel(0, -120)
+  const rows = Math.trunc(120 / before.rowHeight)
+  await expect.poll(async () => before.top - (await probeScroll(page, 'claude-1'))!.top).toBe(rows)
+  await app.close()
+})
+
+test('given a program takes the mouse, when the Developer scrolls, then the program gets the wheel', async () => {
+  const { app, page, log } = await launch()
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
+  await typeInto(page, 'claude-1', 'LM')
+  await expect.poll(() => probeText(page, 'claude-1')).toContain('line 500')
+  const box = await page.locator('[data-tab="claude-1"] .xterm-screen').boundingBox()
+  if (!box) throw new Error('claude-1 is not shown')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.wheel(0, -120)
+  // SGR mouse report: button 64 is the wheel turned up.
+  await expect.poll(() => readLog(log, 'claude.input')).toContain('\x1b[<64;')
   await app.close()
 })
 

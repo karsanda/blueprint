@@ -39,6 +39,8 @@ Everything Claude Code offers works as usual: slash commands, plan mode, permiss
 
 - **A6. Claude options in Settings:** At step 2, the Developer has set Claude options in Settings, such as a model. System starts Claude Code with them, in every Folder. Sessions that already run keep the options they started with. Settings refuse an option System sets itself, such as resuming a conversation, and say why.
 
+- **A7. Read back earlier replies:** At step 4, Developer scrolls back with a touchpad or mouse wheel. The pane moves as far as a page in the window moves for the same gesture. When Claude Code or another program takes the mouse, the scroll goes to that program.
+
 ---
 
 ## Slices
@@ -49,6 +51,7 @@ Everything Claude Code offers works as usual: slash commands, plan mode, permiss
 | 2. Resume after reopening | A3 | 4 of 4 | 5 |
 | 3. Start without a Folder | Basic Flow step 1, A5 | 2 of 2 | 3 |
 | 4. Claude options | A6 | 1 of 1 | 2 |
+| 5. Scroll back | A7 | 1 of 1 | 2 |
 
 ### Slice 1: A Claude session in the window
 
@@ -115,6 +118,19 @@ Everything Claude Code offers works as usual: slash commands, plan mode, permiss
 
 - Given the Developer set the Claude options to --model opus, when they open a new Claude session, then Claude Code starts with --model opus.
 - Given the Developer types --resume as a Claude option, when they save it, then Settings say Blueprint sets that option itself and keep the options as they were.
+
+### Slice 5: Scroll back
+
+**Covers:** A7.
+
+**Work items:**
+
+- [x] A wheel step moves the pane as far as it moves a page, not less than half as far ([#118](https://github.com/karsanda/blueprint/issues/118))
+
+**Test cases:**
+
+- Given a long conversation, when the Developer scrolls back one wheel step, then the pane moves as far as a page would.
+- Given a program takes the mouse, when the Developer scrolls, then the program gets the wheel.
 
 ---
 
