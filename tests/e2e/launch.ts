@@ -75,13 +75,13 @@ function definedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
 // Blueprint's own quit has run by then, so a kill loses nothing: 1 s, not 3, saves minutes per macOS run (#74).
 const QUIT_GRACE_MS = 1000
 
-/** Slow exits sampled in this worker. Each costs about 2 s, so only the first few are (#74). */
+/** Slow exits sampled in this worker. Each costs a few seconds, so only the first few are (#74). */
 const SAMPLE_LIMIT = 3
 let samples = 0
 
 function runTool(cmd: string, args: string[]): Promise<void> {
   return new Promise<void>((done, fail) => {
-    execFile(cmd, args, { timeout: 15_000 }, (error) => (error ? fail(error) : done()))
+    execFile(cmd, args, { timeout: 30_000 }, (error) => (error ? fail(error) : done()))
   })
 }
 
@@ -90,24 +90,29 @@ function running(child: ChildProcess): boolean {
 }
 
 /**
- * Records what each thread of a process still running after its quit is doing, with macOS's `sample`, so a run
- * shows where Electron's shutdown waits (#74). CI uploads `quit-samples/`.
+ * Records what each thread of a process still running after its quit is doing, so a run shows where its exit
+ * waits (#74). CI uploads `quit-samples/`. Most slow exits had no threads left that `sample` could see: the
+ * process waited inside macOS. `spindump` records each thread's kernel side too, and needs root, which CI's
+ * runner gives without a password. `sample` remains for a Mac where sudo asks.
  */
 async function sampleSlowExit(pid: number, n: number, record: (line: string) => void): Promise<void> {
   const dir = join(root, 'quit-samples')
   mkdirSync(dir, { recursive: true })
-  const file = join(dir, `worker-${process.pid}-app-${n}.txt`)
-  const args = [String(pid), '1', '-mayDie', '-file', file]
+  const base = join(dir, `worker-${process.pid}-app-${n}`)
+  let title = ''
   try {
-    // A signed Electron may refuse `sample` its task port; CI's runner has passwordless sudo.
-    await runTool('sample', args).catch(() => runTool('sudo', ['-n', 'sample', ...args]))
-    let title = ''
-    try {
-      title = test.info().titlePath.join(' › ')
-    } catch {
-      // Outside a test.
-    }
-    appendFileSync(file, `\n# ${title}\n`)
+    title = test.info().titlePath.join(' › ')
+  } catch {
+    // Outside a test.
+  }
+  // The dump may belong to root, so the test's name goes in a file of its own.
+  writeFileSync(`${base}.test.txt`, `${title}\n`)
+  const file = `${base}.txt`
+  try {
+    await runTool('sudo', ['-n', 'spindump', String(pid), '1', '10', '-file', file])
+      // Readable, so CI can upload it.
+      .then(() => runTool('sudo', ['-n', 'chmod', 'a+r', file]))
+      .catch(() => runTool('sample', [String(pid), '1', '-mayDie', '-file', file]))
     record(`sampled into ${file}`)
   } catch (error) {
     record(`could not sample: ${String(error)}`)
