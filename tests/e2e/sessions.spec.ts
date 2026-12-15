@@ -445,6 +445,54 @@ test("clicking a session's tab in another pane puts the keyboard in its terminal
   await app.close()
 })
 
+/** Holds back every animation frame, as a busy Mac did for 132 ms after a tab click (#138). */
+async function slowFrames(page: Page, ms: number): Promise<void> {
+  await page.evaluate((delay) => {
+    const raf = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (cb) => {
+      setTimeout(() => raf(cb), delay)
+      return 0
+    }
+  }, ms)
+}
+
+test('a key typed right after a tab click reaches its terminal, however late the next frame comes', async () => {
+  const { app, page, log } = await twoSessions()
+  await clickTab(page, 'Claude')
+  await page.keyboard.type('p')
+  await expect.poll(() => promptsOf(log, 'claude.hooks')).toBe(1)
+  await slowFrames(page, 300)
+  // An inactive tab, then the tab already active, as in the failed run.
+  await clickTab(page, 'Claude 2')
+  await page.keyboard.type('p')
+  await expect.poll(() => promptsOf(log, 'claude2.hooks')).toBe(1)
+  await clickTab(page, 'Claude 2')
+  await page.keyboard.type('p')
+  await expect.poll(() => promptsOf(log, 'claude2.hooks')).toBe(2)
+  await app.close()
+})
+
+test('a Backspace typed right after a tab click goes to its terminal and leaves the tab open', async () => {
+  const { app, page, log } = await twoSessions()
+  await clickTab(page, 'Claude')
+  await slowFrames(page, 300)
+  await clickTab(page, 'Claude 2')
+  await page.keyboard.press('Backspace')
+  await expect.poll(() => readLog(log, 'claude2.input')).toContain('\x7f')
+  await expect(tab(page, 'Claude 2')).toBeVisible()
+  await app.close()
+})
+
+test('a tab reached from the keyboard keeps its own keys', async () => {
+  const { app, page } = await twoSessions()
+  await clickTab(page, 'Claude 2')
+  await expectKeyboardIn(page, 'claude-2')
+  await page.locator('.dv-tab', { hasText: /^\s*⚠?\s*Claude 2\s*$/ }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('.dv-tab', { hasText: /^\s*⚠?\s*Claude\s*$/ })).toBeFocused()
+  await app.close()
+})
+
 test("clicking a terminal's already-active tab puts the keyboard in its terminal", async () => {
   const { app, page, log } = await twoSessions()
   await clickTab(page, 'Claude')
