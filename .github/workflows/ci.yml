@@ -57,6 +57,14 @@ jobs:
       # Electron needs a screen: on Linux the tests run in a virtual X display; macOS runners have a screen.
       - if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" pnpm e2e
+      # A full disk sync on the macOS runner's disk took seconds under load, and Chromium will not exit until the
+      # writes it started have synced: most slow quits waited on that (#74). A RAM disk syncs at once.
+      - name: Put temporary files on a RAM disk
+        if: runner.os == 'macOS'
+        run: |
+          disk=$(hdiutil attach -nomount ram://4194304 | tr -d '[:space:]')
+          diskutil erasevolume APFS e2e-ram "$disk"
+          echo "TMPDIR=/Volumes/e2e-ram" >> "$GITHUB_ENV"
       - if: runner.os == 'macOS'
         run: pnpm e2e
       # What each slow exit was doing before its kill (#74).
