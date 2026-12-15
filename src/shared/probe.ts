@@ -7,6 +7,8 @@ export interface TerminalProbe {
   palette(tabId: string): Record<string, string> | null
   /** Frames drawn since the first call for this tab, which returns 0. */
   renders(tabId: string): number
+  /** The top row shown, counted from the oldest kept, and the height of a row in CSS pixels. */
+  scroll(tabId: string): { top: number; rowHeight: number } | null
   focus(tabId: string): void
   selectAll(tabId: string): void
 }

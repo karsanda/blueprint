@@ -47,6 +47,12 @@ export function installProbe(): void {
       }
       return counter.count
     },
+    scroll(tabId) {
+      const t = term(tabId)
+      const screen = t?.element?.querySelector('.xterm-screen')
+      if (!t || !screen) return null
+      return { top: t.buffer.active.viewportY, rowHeight: screen.clientHeight / t.rows }
+    },
     focus: (tabId) => term(tabId)?.focus(),
     selectAll: (tabId) => term(tabId)?.selectAll(),
   }

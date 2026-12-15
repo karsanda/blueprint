@@ -9,6 +9,7 @@ import { XTERM_THEMES } from '../theme/xterm'
 import { TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT } from '../theme/sizes'
 import { terminalKeyAction } from './keys'
 import type { TabLifecycle, TabView } from './lifecycle'
+import { WheelRows, wheelRows } from './wheel'
 
 const NAVIGATION_KEYS = new Set([
   'ArrowUp',
@@ -37,6 +38,7 @@ export class TerminalSession implements TabView {
   private noWebgl = false
   private visible = true
   private screenTimer: ReturnType<typeof setTimeout> | undefined
+  private readonly wheelRows = new WheelRows()
 
   constructor(private readonly life: TabLifecycle) {
     const { tabId, kind } = life
@@ -89,6 +91,8 @@ export class TerminalSession implements TabView {
     if (!this.opened) {
       this.openInMainWindow(el)
       this.loadRenderers()
+      // Capture: xterm's own scrolling listens further in, and skips a wheel step whose default is prevented.
+      this.term.element?.addEventListener('wheel', (e) => this.wheel(e), { capture: true, passive: false })
       this.opened = true
     } else if (this.term.element && this.term.element.parentElement !== el) {
       el.append(this.term.element)
@@ -187,6 +191,30 @@ export class TerminalSession implements TabView {
       // No WebGL2: xterm keeps its DOM renderer.
       this.noWebgl = true
     }
+  }
+
+  /**
+   * Moves the scrollback as far as a page in the window would move (#118). A program that takes the mouse,
+   * a full-screen program, and Shift, Ctrl or Alt keep xterm's own handling.
+   */
+  private wheel(e: WheelEvent): void {
+    const screen = this.term.element?.querySelector('.xterm-screen')
+    if (
+      !screen ||
+      e.deltaY === 0 ||
+      e.shiftKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      this.term.modes.mouseTrackingMode !== 'none' ||
+      this.term.buffer.active.type !== 'normal'
+    ) {
+      return
+    }
+    e.preventDefault()
+    const rows = this.wheelRows.take(
+      wheelRows(e.deltaY, e.deltaMode, screen.clientHeight / this.term.rows, this.term.rows),
+    )
+    if (rows !== 0) this.term.scrollLines(rows)
   }
 
   private scheduleScreenCheck(): void {
