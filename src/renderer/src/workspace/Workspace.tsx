@@ -32,6 +32,7 @@ import { installKeys } from './commands'
 import { installPopoutIsolation } from './isolate'
 import { GroupActions } from './GroupActions'
 import { MENU_ITEM, MENU_POPUP } from './PaneMenu'
+import { holdTabKeys } from './tabKeys'
 import { tabKind } from '../terminal/tab'
 
 const blueprintTheme: DockviewTheme = { name: 'blueprint', className: 'dockview-theme-blueprint', gap: 6 }
@@ -139,6 +140,10 @@ function BlueprintTab(props: IDockviewPanelHeaderProps) {
           (e.target instanceof Element && e.target.closest('.dv-default-tab-action, .bp-overlap'))
         )
           return
+        // Until its terminal shows a frame later, keys typed onto the tab go to the terminal (#138).
+        const tab = e.currentTarget.closest<HTMLElement>('.dv-tab')
+        const session = findSession(props.api.id)
+        if (e.button === 0 && tab && session) holdTabKeys(tab, (data) => session.term.input(data, true))
         // The tab's own window: in a pop-out, focus and frames are that window's.
         const doc = e.currentTarget.ownerDocument
         ;(doc.defaultView ?? window).requestAnimationFrame(() => {
