@@ -65,6 +65,10 @@ export const KEY_GROUPS: KeyGroup[] = [
       { chords: [{ cmd: true, codes: ['KeyO'] }], does: 'Add a Folder', mac: true },
       { chords: [{ ctrl: true, shift: true, codes: ['KeyB'] }], does: 'Hide or show the sidebar' },
       {
+        chords: [{ ctrl: true, shift: true, codes: ['KeyY'] }],
+        does: 'Go to the next Claude session that needs you, in any Folder',
+      },
+      {
         chords: [
           {
             ctrl: true,

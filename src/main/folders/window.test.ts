@@ -43,6 +43,7 @@ const fakes = vi.hoisted(() => {
     failing: new Set<string>(),
     hooks: [] as [string, string][],
     refreshed: [] as string[],
+    focused: [] as [string, string][],
   }
 })
 
@@ -91,6 +92,9 @@ vi.mock('./runtime', () => ({
           },
           refreshReview: () => {
             fakes.refreshed.push(folder)
+          },
+          focusTab: (tabId: string) => {
+            fakes.focused.push([folder, tabId])
           },
         }),
   ),
@@ -149,6 +153,7 @@ beforeEach(() => {
   fakes.failing.clear()
   fakes.hooks.length = 0
   fakes.refreshed.length = 0
+  fakes.focused.length = 0
 })
 
 describe('FolderWindow', () => {
@@ -210,6 +215,35 @@ describe('FolderWindow', () => {
     expect(folders.state().open[0]?.status).toBeNull()
   })
 
+  it('goes to the session that waited longest, then the next, across Folders', async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    await folders.add('/b')
+    const [a, b] = folders.hosts.entries.map((h) => h.view.webContents)
+    if (!a || !b) throw new Error('No Folder views')
+    folders.setWaitingOf(a, [{ tabId: 'claude-2', since: 200 }])
+    folders.setWaitingOf(b, [{ tabId: 'claude-1', since: 100 }])
+    folders.runKey({ kind: 'next-needs-you', from: 'shell-1' }, b)
+    folders.runKey({ kind: 'next-needs-you', from: 'claude-1' }, b)
+    folders.runKey({ kind: 'next-needs-you', from: null }, new BrowserWindow().webContents)
+    expect(fakes.focused).toEqual([
+      ['/b', 'claude-1'],
+      ['/a', 'claude-2'],
+      ['/b', 'claude-1'],
+    ])
+  })
+
+  it('forgets the waiting sessions of a Folder page that crashed', async () => {
+    const folders = folderWindow()
+    await folders.add('/a')
+    const page = folders.hosts.entries[0]?.view.webContents
+    if (!page) throw new Error('No Folder view')
+    folders.setWaitingOf(page, [{ tabId: 'claude-1', since: 100 }])
+    fakes.views[0]?.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    folders.runKey({ kind: 'next-needs-you', from: null }, page)
+    expect(fakes.focused).toEqual([])
+  })
+
   it('ignores a status from a page that is no Folder page', async () => {
     const folders = folderWindow()
     await folders.add('/a')
@@ -267,7 +301,7 @@ describe('FolderWindow', () => {
   it('hides and shows the sidebar, by key too, and remembers it', () => {
     const { folders, file } = remembering({ version: 1, sidebar: false })
     expect(folders.state().sidebar).toBe(false)
-    folders.runKey({ kind: 'toggle-sidebar' })
+    folders.runKey({ kind: 'toggle-sidebar' }, new BrowserWindow().webContents)
     expect(folders.state().sidebar).toBe(true)
     expect(file().sidebar).toBe(true)
     folders.setSidebar(false)
@@ -278,9 +312,9 @@ describe('FolderWindow', () => {
     const folders = folderWindow()
     await folders.add('/a')
     await folders.add('/b')
-    folders.runKey({ kind: 'show-folder', index: 0 })
+    folders.runKey({ kind: 'show-folder', index: 0 }, new BrowserWindow().webContents)
     expect(folders.state().shown).toBe(folderKey('/a'))
-    folders.runKey({ kind: 'show-folder', index: 5 })
+    folders.runKey({ kind: 'show-folder', index: 5 }, new BrowserWindow().webContents)
     expect(folders.state().shown).toBe(folderKey('/a'))
   })
 

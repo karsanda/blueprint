@@ -47,9 +47,20 @@ export function isArea(value: unknown): boolean {
   })
 }
 
+export function isWaitingTabs(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (w) =>
+        isRecord(w) && typeof w.tabId === 'string' && typeof w.since === 'number' && Number.isFinite(w.since),
+    )
+  )
+}
+
 export function isFolderKeyAction(value: unknown): boolean {
   if (!isRecord(value)) return false
   if (value.kind === 'add-folder' || value.kind === 'toggle-sidebar') return true
+  if (value.kind === 'next-needs-you') return value.from === null || typeof value.from === 'string'
   const index = value.index
   return (
     value.kind === 'show-folder' &&
@@ -104,6 +115,7 @@ export const CALLS = {
   showFolder: send('folders:show', 'shell', args(isString)),
   closeFolder: send('folders:close', 'shell', args(isString)),
   setFolderStatus: send('folder:status', 'folder', args(isFolderStatus)),
+  setWaiting: send('folder:waiting', 'folder', args(isWaitingTabs)),
   listensForClose: send('folder:close-ready', 'folder'),
   showThisFolder: send('folder:show', 'folder'),
   confirmCloseFolder: send('folder:close-confirmed', 'folder'),

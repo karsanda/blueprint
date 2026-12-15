@@ -54,6 +54,14 @@ export type FolderKeyAction =
   | { kind: 'toggle-sidebar' }
   /** From 0, the first open Folder. */
   | { kind: 'show-folder'; index: number }
+  /** From the tab with the keyboard, or null where none has it, such as the sidebar. */
+  | { kind: 'next-needs-you'; from: string | null }
+
+/** A Claude tab that shows Needs you, since when, in milliseconds since the epoch. */
+export interface WaitingTab {
+  tabId: string
+  since: number
+}
 
 export interface FolderArea {
   x: number
@@ -158,6 +166,8 @@ export interface BlueprintApi {
   showFolder(id: string): void
   closeFolder(id: string): void
   setFolderStatus(status: ClaudeStatus | null): void
+  /** The Folder's Claude tabs that show Needs you. */
+  setWaiting(waiting: WaitingTab[]): void
   /**
    * Subscribing tells main the page answers close requests; unsubscribing does not tell main, so keep one
    * subscription for as long as the page lives.

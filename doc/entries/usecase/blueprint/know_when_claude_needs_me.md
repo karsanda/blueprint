@@ -31,7 +31,7 @@ status: draft
 
 - **A2. Notifications are turned off:** At step 3, the Operating system blocks notifications, or the Developer turned off Blueprint's notifications in Settings. System shows no notification. The marks from step 2 still show. The Settings choice holds for every Folder, until the Developer turns notifications on again.
 
-- **A3. Several sessions need the Developer:** At step 2, more than one session waits. The title bar lists each one, and each tab shows its own mark.
+- **A3. Several sessions need the Developer:** At step 2, more than one session waits. The title bar lists each one, and each tab shows its own mark. At step 4, the Developer may press the next-session key instead, from any Folder. System goes to the session that has waited longest, as at step 5. Each press goes on to the session that began to wait next, then back to the first. With no session waiting, the key does nothing.
 
 - **A4. The Developer refuses or stops Claude Code:** At step 6 or step 8, the Developer refuses the request or stops Claude Code. Claude Code ends its turn early. System marks the session as idle.
 
@@ -54,6 +54,7 @@ status: draft
 | 3. Sessions in pop-out windows | A8 | 4 of 4 | 3 |
 | 4. Needs you by shape | Basic Flow step 2, A1 | 1 of 1 | 1 |
 | 5. Turn notifications off | A2 | 1 of 1 | 2 |
+| 6. Go to the next one | A3 | 1 of 1 | 3 |
 
 ### Slice 1: Status and notification
 
@@ -135,6 +136,20 @@ The light on a tab and on a sidebar row tells Needs you from Working by its shap
 
 - Given the Developer turned notifications off, when a session needs them while the window is not in front, then no desktop notification appears and the tab shows Needs you.
 - Given the Developer turned notifications off, when they start Blueprint again, then notifications are still off.
+
+### Slice 6: Go to the next one
+
+**Covers:** A3.
+
+**Work items:**
+
+- [x] Ctrl+Shift+Y goes to the session that has waited longest, then the next, across Folders, with a row in the Keys list ([#124](https://github.com/karsanda/blueprint/issues/124))
+
+**Test cases:**
+
+- Given sessions in two Folders need the Developer, when they press Ctrl+Shift+Y, then the one that waited longest takes the keyboard, and the next press the other.
+- Given a session that needs the Developer is behind a zoomed pane, when they press Ctrl+Shift+Y, then its pane comes back with the keyboard in it.
+- Given no session needs the Developer, when they press Ctrl+Shift+Y, then the keyboard stays where it is.
 
 ---
 

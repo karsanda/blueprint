@@ -111,7 +111,11 @@ export function installKeys(api: DockviewApi): () => void {
       if (folderAction) {
         e.preventDefault()
         e.stopPropagation()
-        window.blueprint.runFolderKey(folderAction)
+        window.blueprint.runFolderKey(
+          folderAction.kind === 'next-needs-you'
+            ? { ...folderAction, from: api.activePanel?.id ?? null }
+            : folderAction,
+        )
         return
       }
       const action = workspaceKeyAction(e)

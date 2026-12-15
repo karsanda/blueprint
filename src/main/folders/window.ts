@@ -8,7 +8,7 @@ import {
   WebContentsView,
   type WebPreferences,
 } from 'electron'
-import type { ClaudeStatus, FolderArea, FolderKeyAction, FoldersState } from '../../shared/api'
+import type { ClaudeStatus, FolderArea, FolderKeyAction, FoldersState, WaitingTab } from '../../shared/api'
 import { PUSHES, type PushArgs, type PushName } from '../../shared/channels'
 import { folderLabel } from '../../shared/folders'
 import { isDirectory } from '../folder'
@@ -18,6 +18,7 @@ import { folderKey } from '../layout/store'
 import { sendTo } from '../send'
 import type { HookInput } from '../status/hooks'
 import { FolderList } from './list'
+import { nextWaiting } from './waiting'
 import { type FolderRuntime, openRuntime, type RuntimeShared } from './runtime'
 import { type FoldersFile, type FoldersPatch, withRecent } from './state'
 
@@ -68,6 +69,7 @@ export class FolderWindow implements IpcRoutes {
   /** Set only by the page itself: a crashed, unloaded or error page never answers a close request. */
   private readonly answering = new WeakSet<FolderHost>()
   private readonly statuses = new WeakMap<FolderHost, ClaudeStatus>()
+  private readonly waiting = new WeakMap<FolderHost, WaitingTab[]>()
   private readonly hiddenPopouts = new WeakSet<BrowserWindow>()
   private closing: Promise<void> | undefined
   private picking = false
@@ -197,7 +199,23 @@ export class FolderWindow implements IpcRoutes {
   }
 
   private forgetStatus(host: FolderHost): void {
+    this.waiting.delete(host)
     if (this.statuses.delete(host)) this.tellShell()
+  }
+
+  setWaitingOf(sender: WebContents, waiting: WaitingTab[]): void {
+    const host = this.hostOf(sender)
+    if (host) this.waiting.set(host, waiting)
+  }
+
+  /** Goes to the Claude session that began to wait after the one the key came from (#124). */
+  private nextNeedsYou(from: string | null, sender: WebContents): void {
+    const all = this.hosts.entries.flatMap((h) =>
+      (this.waiting.get(h) ?? []).map((w) => ({ ...w, folder: h.id })),
+    )
+    const fromHost = this.hostOf(sender)
+    const next = nextWaiting(all, fromHost ? { folder: fromHost.id, tabId: from } : null)
+    if (next) this.hosts.find(next.folder)?.runtime.focusTab(next.tabId)
   }
 
   showFolderOf(sender: WebContents): void {
@@ -261,8 +279,11 @@ export class FolderWindow implements IpcRoutes {
     this.focusShown()
   }
 
-  runKey(action: FolderKeyAction): void {
+  runKey(action: FolderKeyAction, sender: WebContents): void {
     switch (action.kind) {
+      case 'next-needs-you':
+        this.nextNeedsYou(action.from, sender)
+        return
       case 'add-folder':
         void this.pickFolder()
         return

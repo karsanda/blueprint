@@ -73,6 +73,7 @@ const routes: IpcRoutes = {
   closeFolderOf: reach('routes.closeFolderOf', undefined),
   listensForClose: reach('routes.listensForClose', undefined),
   setStatusOf: reach('routes.setStatusOf', undefined),
+  setWaitingOf: reach('routes.setWaitingOf', undefined),
   setArea: (area) => {
     touched.push('routes.setArea')
     areas.push(area)
@@ -109,6 +110,7 @@ const VALID: Record<CallName, unknown[]> = {
   showFolder: ['id'],
   closeFolder: ['id'],
   setFolderStatus: ['working'],
+  setWaiting: [[{ tabId: 'claude-1', since: 1 }]],
   listensForClose: [],
   showThisFolder: [],
   confirmCloseFolder: [],
