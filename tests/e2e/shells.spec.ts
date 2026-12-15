@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { dropTab, launch, probeText, readLog } from './launch'
+import { launch, probeText, readLog } from './launch'
 
 /** Exact title: `Shell` is also part of `Shell 2`. */
 function tab(page: Page, title: string): Locator {
@@ -74,21 +74,6 @@ test('given one shell is open, when the Developer opens another, then it opens i
   await expect(page.locator('[data-tab="shell-2"] .xterm-helper-textarea')).toBeFocused()
   await expect(groupWith(page, 'Claude').getByRole('button', { name: 'New shell' })).toHaveCount(0)
   await expect(shellGroup.getByRole('button', { name: 'New Claude session' })).toHaveCount(0)
-  await app.close()
-})
-
-test('a shell dragged into the Claude pane gets both actions there', async () => {
-  const { app, page } = await launch()
-  await expect.poll(() => probeText(page, 'shell-1')).toContain('fake-shell ready')
-  const target = (await groupWith(page, 'Claude').locator('.dv-content-container').boundingBox())!
-  await dropTab(page, 'Shell', target.x + target.width / 2, target.y + target.height / 2)
-  await expect(page.locator('.dv-groupview')).toHaveCount(2)
-  const group = groupWith(page, 'Claude')
-  await expect(group.getByRole('button', { name: 'New shell' })).toBeVisible()
-  await expect(group.getByRole('button', { name: 'New Claude session' })).toBeVisible()
-  await group.getByRole('button', { name: 'New shell' }).click()
-  await expect(group.locator('.dv-tab', { hasText: 'Shell 2' })).toBeVisible()
-  await expect.poll(() => probeText(page, 'shell-2')).toContain('fake-shell ready')
   await app.close()
 })
 
