@@ -84,6 +84,8 @@ export class ReviewService {
   private view: ReviewView = { range: 'turn', visible: false, tabId: null }
   private poll: ReturnType<typeof setInterval> | undefined
   private lastSent: string | undefined
+  /** The paths of the Changes the page was last sent: the only files it may open or show. */
+  private listed = new Set<string>()
   private refreshQueued = false
   private refreshing: Promise<void> | undefined
   private readonly lateStarts = new Set<string>()
@@ -422,6 +424,13 @@ export class ReviewService {
     await this.publish(state, generation, force)
   }
 
+  /** The file of a Change the page names (#126): one in the list it was sent, and inside the Folder. */
+  fileOf(path: string): string | undefined {
+    const folder = this.folder
+    if (folder === null || !this.listed.has(path) || pathInFolder(folder, path) !== path) return undefined
+    return resolve(folder, path)
+  }
+
   async diff(path: string): Promise<FileDiff> {
     try {
       const session = this.shown()
@@ -574,6 +583,7 @@ export class ReviewService {
     const text = JSON.stringify(state)
     if (!force && text === this.lastSent) return
     this.lastSent = text
+    this.listed = new Set(state.kind === 'changes' ? state.changes.map((c) => c.path) : [])
     this.send(state)
   }
 

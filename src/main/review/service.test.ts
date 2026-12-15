@@ -302,6 +302,17 @@ describe('ReviewService', () => {
     expect(await r.listed('turn', [['f.txt', []]])).toEqual([['f.txt', []]])
   })
 
+  it('names the file of a listed Change only, inside the Folder', async () => {
+    const r = await rig()
+    await r.svc.hook(KEY, prompt())
+    r.write('f.txt')
+    await r.listed('turn', [['f.txt', []]])
+    expect(r.svc.fileOf('f.txt')).toBe(join(r.repo, 'f.txt'))
+    expect(r.svc.fileOf('a.txt')).toBeUndefined()
+    expect(r.svc.fileOf('../f.txt')).toBeUndefined()
+    expect(r.svc.fileOf(join(r.repo, 'f.txt'))).toBeUndefined()
+  })
+
   it("Claude Code's own prompts do not start a turn", async () => {
     const r = await rig()
     await r.svc.hook(KEY, prompt())

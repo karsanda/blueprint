@@ -224,7 +224,8 @@ test('the line between the list and the difference has a name, and shows when it
   await expect(line).toBeVisible()
   const band = () => line.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)
   expect(await band()).toBe('rgba(0, 0, 0, 0)')
-  await page.getByRole('button', { name: 'This session' }).focus()
+  // The last row's file menu comes just before it on the way through the pane.
+  await page.locator('[data-tab="changes"]').getByRole('button', { name: 'File menu' }).last().focus()
   await page.keyboard.press('Tab')
   await expect(line).toBeFocused()
   await expect.poll(band).not.toBe('rgba(0, 0, 0, 0)')

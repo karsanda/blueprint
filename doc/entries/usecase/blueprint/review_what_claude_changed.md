@@ -172,4 +172,4 @@ A pull brings in a teammate's commits. Their files are not the Developer's to re
 ## Resources
 
 - Notes: [Review](../../domain/review/notes.md)
-- Related: [Run several Claude sessions](run_several_claude_sessions.md)
+- Related: [Run several Claude sessions](run_several_claude_sessions.md), [Act on a changed file](act_on_a_changed_file.md), which extends this one
