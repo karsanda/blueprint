@@ -8,6 +8,7 @@ import {
   newFolder,
   popOut,
   probeBackground,
+  probePalette,
   readLog,
   ready,
   shownFolders,
@@ -49,6 +50,56 @@ test('given a Folder shows, when the Developer opens Settings and picks Light, t
   await expect.poll(() => themeOf(run.page)).toBe('light')
   await expect.poll(() => terminalBackground(run.page, 'claude-1')).toBe(SHEET.light)
   await expect.poll(() => terminalBackground(run.page, 'shell-1')).toBe(SHEET.light)
+  await run.app.close()
+})
+
+/** Relative luminance of a #rrggbb colour, as WCAG counts it. */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.039_28 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** WCAG contrast ratio of two #rrggbb colours. */
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].toSorted((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+test('given any theme, when the Developer reads a long reply, then its text stands out from the page without glaring', async () => {
+  const run = await launch()
+  await ready(run.page)
+  for (const [label, theme] of [
+    ['Blueprint', 'blueprint'],
+    ['Light', 'light'],
+    ['Dark', 'dark'],
+  ] as const) {
+    await pick(run, label)
+    await expect.poll(() => terminalBackground(run.page, 'claude-1')).toBe(SHEET[theme])
+    const palette = await probePalette(run.page, 'claude-1')
+    if (!palette) throw new Error('claude-1 has no palette')
+    const { background, foreground } = palette
+    // Black is the background's own shade; the cursor and selection are no text.
+    const text = Object.entries(palette).filter(
+      ([name, colour]) => colour.startsWith('#') && !/^(background|black|cursor)/.test(name),
+    )
+    const glaring = text
+      .filter(([, colour]) => contrast(colour, background) > 10.5)
+      .map(([name]) => `${theme} ${name}`)
+    expect(glaring).toEqual([])
+    expect(contrast(foreground, background)).toBeGreaterThanOrEqual(9)
+    const panes = await run.page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement)
+      return {
+        ink: style.getPropertyValue('--bp-ink').trim(),
+        sheet: style.getPropertyValue('--bp-sheet').trim(),
+      }
+    })
+    expect(contrast(panes.ink, panes.sheet)).toBeGreaterThanOrEqual(9)
+    expect(contrast(panes.ink, panes.sheet)).toBeLessThanOrEqual(10.5)
+  }
   await run.app.close()
 })
 

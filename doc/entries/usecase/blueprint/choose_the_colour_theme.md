@@ -16,7 +16,7 @@ For example, the Developer works in a bright room in the afternoon and finds the
 
 ### Description
 
-Blueprint has three colour themes: Blueprint, the default blue drafting look, Light and Dark. A fourth choice, Match the desktop, uses Light or Dark as the desktop does. The theme covers the whole window: the sidebar, every Folder, popped-out panes, and the terminals' colours. The choice is the Developer's alone, the same for every Folder.
+Blueprint has three colour themes: Blueprint, the default blue drafting look, Light and Dark. A fourth choice, Match the desktop, uses Light or Dark as the desktop does. The theme covers the whole window: the sidebar, every Folder, popped-out panes, and the terminals' colours. The choice is the Developer's alone, the same for every Folder. Every theme keeps text calm for long reading: it stands out clearly, without glaring, on Linux and on macOS alike.
 
 ---
 
@@ -45,6 +45,7 @@ Blueprint has three colour themes: Blueprint, the default blue drafting look, Li
 | Slice | Covers | Work items done | Test cases |
 | --- | --- | --- | --- |
 | 1. Pick a theme | Basic Flow, A1 to 3 | 3 of 3 | 5 |
+| 2. Calm text | Basic Flow step 4 | 1 of 1 | 1 |
 
 ### Slice 1: Pick a theme
 
@@ -64,6 +65,18 @@ Blueprint has three colour themes: Blueprint, the default blue drafting look, Li
 - Given Match the desktop is picked, when the desktop turns dark, then Blueprint turns Dark.
 - Given Settings show, when the Developer closes them, then the Folder shows again with its programs running.
 
+### Slice 2: Calm text
+
+**Covers:** Basic Flow step 4.
+
+**Work items:**
+
+- [x] Lower each theme's text contrast for long reading, in the terminals and the panes ([#117](https://github.com/karsanda/blueprint/issues/117))
+
+**Test cases:**
+
+- Given any theme, when the Developer reads a long reply, then its text stands out from the page without glaring.
+
 ---
 
 ## Terms
@@ -73,5 +86,5 @@ Blueprint has three colour themes: Blueprint, the default blue drafting look, Li
 ## Resources
 
 - Notes: [Workspace](../../domain/workspace/notes.md), "Colour themes"
-- Issue: [#31](https://github.com/karsanda/blueprint/issues/31)
+- Issues: [#31](https://github.com/karsanda/blueprint/issues/31), [#117](https://github.com/karsanda/blueprint/issues/117)
 - Related: [Work on several Folders](work_on_several_folders.md), [Arrange my panes](arrange_my_panes.md), [Look up the keys](look_up_the_keys.md)

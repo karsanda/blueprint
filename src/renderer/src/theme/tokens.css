@@ -2,7 +2,8 @@
 
 /* The colour themes (#31). Blueprint, the default, is the drafting blue; Light is matte drafting paper and Dark a
    slate night. Surfaces and lines are kept low in saturation, so the agent yellow is the colour that stands out. `data-theme` on <html> picks one; each page, pop-outs
-   included, sets it from the Developer's choice. */
+   included, sets it from the Developer's choice. Text is kept calm for long reading (#117): the ink stands about
+   9.5 times as bright as the sheet (10 in Light), as the terminals' text does. */
 :root {
   color-scheme: dark;
   --bp-bg: #1d3a5f;
@@ -10,8 +11,8 @@
   --bp-grid1: rgba(195, 210, 228, 0.06);
   --bp-grid2: rgba(195, 210, 228, 0.12);
   --bp-chrome: #d3dfec;
-  --bp-head: #e2e8f0;
-  --bp-ink: #e2e8f0;
+  --bp-head: #cfd6e0;
+  --bp-ink: #cfd6e0;
   --bp-muted: #a0b2c9;
   --bp-line: #c3d2e4;
   --bp-line-soft: rgba(195, 210, 228, 0.45);
@@ -44,8 +45,8 @@
   --bp-grid1: rgba(63, 93, 126, 0.06);
   --bp-grid2: rgba(63, 93, 126, 0.12);
   --bp-chrome: #3f5d7e;
-  --bp-head: #1f2d3d;
-  --bp-ink: #1f2d3d;
+  --bp-head: #2c3a48;
+  --bp-ink: #2c3a48;
   --bp-muted: #56657a;
   --bp-line: #3f5d7e;
   --bp-line-soft: rgba(63, 93, 126, 0.4);
@@ -68,9 +69,9 @@
   --bp-sheet: #0d131b;
   --bp-grid1: rgba(169, 182, 198, 0.05);
   --bp-grid2: rgba(169, 182, 198, 0.09);
-  --bp-chrome: #c6d0dc;
-  --bp-head: #d9e0e9;
-  --bp-ink: #d9e0e9;
+  --bp-chrome: #b5beca;
+  --bp-head: #b3b9c2;
+  --bp-ink: #b3b9c2;
   --bp-muted: #8a98ab;
   --bp-line: #a9b6c6;
   --bp-line-soft: rgba(169, 182, 198, 0.42);
@@ -81,8 +82,8 @@
   --bp-you: #96bde3;
   --bp-wait: #ff9a4a;
   --bp-on-wait: #0d131b;
-  --bp-ok: #8fdc9c;
-  --bp-add: #8fdc9c;
+  --bp-ok: #7fc38c;
+  --bp-add: #7fc38c;
   --bp-del: #ff8a7a;
   --bp-selection: rgba(169, 182, 198, 0.25);
 }
