@@ -40,6 +40,8 @@ status: draft
 
 - **A5. The saved layout cannot be used:** At step 7, the saved layout is broken. System shows the default layout instead. A saved layout without the Changes pane keeps its shape and gets the Changes pane back.
 
+- **A6. Add a tab to a pane:** At step 5, Developer adds a tab from the pane's add button. Every pane that holds terminals shows the same add button. It adds a tab of the kind the pane holds: a Claude session or a shell. In a pane that holds both, Developer chooses which.
+
 ---
 
 ## Slices
@@ -50,6 +52,7 @@ status: draft
 | 2. Remember the layout | Basic Flow steps 6 and 7, A5 | 4 of 4 | 5 |
 | 3. Keys and floating | A2, A3 | 2 of 2 | 6 |
 | 4. Work in a pop-out window | A4 | 2 of 2 | 5 |
+| 5. One add button | A6 | 1 of 1 | 1 |
 
 ### Slice 1: Tabs, splits and resizing
 
@@ -124,6 +127,20 @@ status: draft
 - Given a tab in a pop-out window, when the Developer renames it, then the tab shows the new name.
 - Given a popped-out pane, when the Developer moves the keyboard by direction, then it skips the place the pane left.
 - Given a pop-out window, when the Developer reopens the Folder, then the window comes back.
+
+### Slice 5: One add button
+
+A shell's add button and a Claude session's looked different, so only one read as "add".
+
+**Covers:** A6.
+
+**Work items:**
+
+- [x] Show one add button for both kinds, and let a pane that holds both choose ([#122](https://github.com/karsanda/blueprint/issues/122))
+
+**Test cases:**
+
+- Given a pane holds a shell and a Claude session, when the Developer clicks its add button, then they choose a Claude session or a shell.
 
 ---
 

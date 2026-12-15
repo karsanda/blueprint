@@ -72,7 +72,7 @@ flowchart LR
 
 | Use case | Goal | Slices | Work items done | Status |
 | --- | --- | --- | --- | --- |
-| [Arrange my panes](blueprint/arrange_my_panes.md) | The Developer shapes the window to the task at hand and finds it the same way next time. | 4 | 10 of 10 | draft |
+| [Arrange my panes](blueprint/arrange_my_panes.md) | The Developer shapes the window to the task at hand and finds it the same way next time. | 5 | 11 of 11 | draft |
 | [Work on several Folders](blueprint/work_on_several_folders.md) | The Developer keeps several Folders open in one window and switches between them. | 4 | 11 of 11 | draft |
 | [Choose the colour theme](blueprint/choose_the_colour_theme.md) | The Developer picks the colours Blueprint draws in. | 1 | 3 of 3 | draft |
 | [Choose the text size](blueprint/choose_the_text_size.md) | The Developer reads Blueprint at a size that suits their eyes and their screen. | 1 | 2 of 2 | draft |
