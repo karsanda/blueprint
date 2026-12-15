@@ -31,6 +31,8 @@ export interface FolderRuntime {
   owns(startKey: string): boolean
   hook(startKey: string, e: HookInput): Promise<void>
   refreshReview(): void
+  /** Shows the Folder and gives the keyboard to its tab, as a click on its notification does. */
+  focusTab(tabId: string): void
   dispose(): void
 }
 
@@ -61,14 +63,15 @@ export async function openRuntime(folder: string, shared: RuntimeShared, send: P
     folder,
   )
   log('info', `${folder}: opened`)
+  const focusTab = (tabId: string): void => {
+    // Show the Folder first, so its page is the one that takes the keyboard.
+    shared.showFolder(id)
+    send('onFocusTab', tabId)
+  }
   const notifier = new NeedsYouNotifier(
     shared.win,
     () => basename(folder),
-    (tabId) => {
-      // Show the Folder first, so its page is the one that takes the keyboard.
-      shared.showFolder(id)
-      send('onFocusTab', tabId)
-    },
+    focusTab,
     () => shared.notificationsOn(),
   )
   const starts = new TabStarts({
@@ -94,6 +97,7 @@ export async function openRuntime(folder: string, shared: RuntimeShared, send: P
     refreshReview(): void {
       void review.refresh()
     },
+    focusTab,
     dispose(): void {
       if (disposed) return
       disposed = true

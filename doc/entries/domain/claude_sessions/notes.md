@@ -100,6 +100,8 @@ A Claude session shows idle once its terminal runs. There is no `SessionStart` h
 | The Developer types a key in a pane that shows Needs you | working | |
 | The transcript gains a line starting `[Request interrupted by user` | idle | |
 
+The next-session key (#124), Ctrl+Shift+Y: each Folder's page tells main its Claude tabs that show Needs you and since when (`setWaiting`, with `Date.now()` from when each began to wait). The key goes to main from whichever page has the keyboard, with that page's active tab as `from` (none from the shell page). `nextWaiting` (`folders/waiting.ts`) sorts every Folder's waiting tabs oldest first and picks the one after `from`, wrapping round. Main then does what a click on that session's notification does: shows its Folder and sends `onFocusTab`, which leaves a zoomed pane and raises a pop-out.
+
 ### What Claude Code 2.1.330 sends
 
 Checked on 2026-11-21 with a real session whose hooks logged every event:

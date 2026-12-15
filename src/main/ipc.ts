@@ -9,6 +9,7 @@ import type {
   FolderState,
   Preferences,
   ThemeChoice,
+  WaitingTab,
 } from '../shared/api'
 import { type Audience, CALLS, callNames, type CallName, type PageCalls } from '../shared/channels'
 import { layoutFile, readLayout, writeLayout } from './layout/store'
@@ -39,11 +40,13 @@ export interface IpcRoutes {
   closeFolderOf(sender: WebContents): void
   listensForClose(sender: WebContents): void
   setStatusOf(sender: WebContents, status: ClaudeStatus | null): void
+  setWaitingOf(sender: WebContents, waiting: WaitingTab[]): void
   setArea(area: FolderArea): void
   setSidebar(shown: boolean): void
   openRecent(folder: string): void
   forgetRecent(folder: string): void
-  runKey(action: FolderKeyAction): void
+  /** The sender is the page the key came from, which tells which Folder `from` is in. */
+  runKey(action: FolderKeyAction, sender: WebContents): void
   setSettingsOpen(open: boolean): void
 }
 
@@ -103,6 +106,7 @@ export function registerIpc(
     showFolder: (_, id) => routes.show(id),
     closeFolder: (_, id) => routes.requestClose(id),
     setFolderStatus: ({ sender }, status) => routes.setStatusOf(sender, status),
+    setWaiting: ({ sender }, waiting) => routes.setWaitingOf(sender, waiting),
     listensForClose: ({ sender }) => routes.listensForClose(sender),
     showThisFolder: ({ sender }) => routes.showFolderOf(sender),
     confirmCloseFolder: ({ sender }) => routes.closeFolderOf(sender),
@@ -119,7 +123,7 @@ export function registerIpc(
     setSidebar: (_, shown) => routes.setSidebar(shown),
     openRecent: (_, folder) => routes.openRecent(folder),
     forgetRecent: (_, folder) => routes.forgetRecent(folder),
-    runFolderKey: (_, action) => routes.runKey(action),
+    runFolderKey: ({ sender }, action) => routes.runKey(action, sender),
     setSettingsOpen: (_, open) => routes.setSettingsOpen(open),
     getAppearance: () => appearance.get(),
     setThemeChoice: (_, choice) => appearance.set(choice),

@@ -51,6 +51,8 @@ export function folderKeyAction(e: KeyInput): FolderKeyAction | null {
   if (e.type !== 'keydown' || e.isComposing || e.metaKey || e.altKey || !e.ctrlKey || !e.shiftKey) return null
   if (e.code === 'KeyO') return { kind: 'add-folder' }
   if (e.code === 'KeyB') return { kind: 'toggle-sidebar' }
+  // Y for you. The page that has the keyboard says which tab it is in.
+  if (e.code === 'KeyY') return { kind: 'next-needs-you', from: null }
   const digit = /^Digit([1-9])$/.exec(e.code)?.[1]
   return digit ? { kind: 'show-folder', index: Number(digit) - 1 } : null
 }

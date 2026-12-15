@@ -52,7 +52,7 @@ flowchart LR
 | Use case | Goal | Slices | Work items done | Status |
 | --- | --- | --- | --- | --- |
 | [Talk to Claude in a pane](blueprint/talk_to_claude_in_a_pane.md) | The Developer works with the real Claude Code inside Blueprint, without a separate terminal. | 4 | 11 of 11 | draft |
-| [Know when Claude needs me](blueprint/know_when_claude_needs_me.md) | The Developer learns at once when a Claude session waits for them. | 5 | 14 of 14 | draft |
+| [Know when Claude needs me](blueprint/know_when_claude_needs_me.md) | The Developer learns at once when a Claude session waits for them. | 6 | 15 of 15 | draft |
 | [Run several Claude sessions](blueprint/run_several_claude_sessions.md) | The Developer runs more than one Claude session at once and can tell their work apart. | 4 | 9 of 9 | draft |
 | [Give a session its own working copy](blueprint/give_a_session_its_own_working_copy.md) | The Developer runs a second Claude session without its changes mixing with the first's. | 3 | 0 of 13 | retired |
 
