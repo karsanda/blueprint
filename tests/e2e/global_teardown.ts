@@ -21,10 +21,25 @@ function quitSummary(root: string): string | undefined {
   )
 }
 
+/** Apps that tests left running, found when the next test in their worker launched one (#74). */
+function leakSummary(root: string): string | undefined {
+  const file = join(root, 'leaks.tsv')
+  if (!existsSync(file)) return 'Apps left running (#74): none'
+  const titles = readFileSync(file, 'utf8').trim().split('\n')
+  const counts = new Map<string, number>()
+  for (const title of titles) counts.set(title, (counts.get(title) ?? 0) + 1)
+  return [
+    `Apps left running (#74): ${titles.length}`,
+    ...[...counts].map(([title, count]) => `  ${count} × ${title}`),
+  ].join('\n')
+}
+
 export default function globalTeardown(): void {
   const root = process.env.BLUEPRINT_E2E_ROOT
   if (!root) return
   const summary = quitSummary(root)
   if (summary) console.log(summary)
+  const leaks = leakSummary(root)
+  if (leaks) console.log(leaks)
   rmSync(root, { recursive: true, force: true })
 }

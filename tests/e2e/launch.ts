@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { type ChildProcess, execFile, execFileSync, spawn } from 'node:child_process'
 import {
   appendFileSync,
   existsSync,
@@ -71,10 +71,71 @@ function definedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => e[1] !== undefined))
 }
 
-// Most launches end well under a second after their quit; on a busy runner some take far longer.
-const QUIT_GRACE_MS = 3000
+// Most launches end well under a second after their quit; on a busy runner some take far longer. All of
+// Blueprint's own quit has run by then, so a kill loses nothing: 1 s, not 3, saves minutes per macOS run (#74).
+const QUIT_GRACE_MS = 1000
+
+/** Slow exits sampled in this worker. Each costs a few seconds, so only the first few are (#74). */
+const SAMPLE_LIMIT = 3
+let samples = 0
+
+function runTool(cmd: string, args: string[]): Promise<void> {
+  return new Promise<void>((done, fail) => {
+    execFile(cmd, args, { timeout: 30_000 }, (error) => (error ? fail(error) : done()))
+  })
+}
+
+function running(child: ChildProcess): boolean {
+  return child.exitCode === null && child.signalCode === null
+}
+
+/**
+ * Records what each thread of a process still running after its quit is doing, so a run shows where its exit
+ * waits (#74). CI uploads `quit-samples/`. `spindump` showed the same as `sample` but snapshots the whole system,
+ * which made the macOS job take 19 minutes instead of 10. Electron's Breakpad symbols name its frames.
+ */
+async function sampleSlowExit(pid: number, n: number, record: (line: string) => void): Promise<void> {
+  const dir = join(root, 'quit-samples')
+  mkdirSync(dir, { recursive: true })
+  const base = join(dir, `worker-${process.pid}-app-${n}`)
+  writeFileSync(`${base}.test.txt`, `${testTitle()}\n`)
+  const file = `${base}.txt`
+  const args = [String(pid), '1', '-mayDie', '-file', file]
+  try {
+    // A signed Electron may refuse `sample` its task port; CI's runner has passwordless sudo.
+    await runTool('sample', args).catch(() => runTool('sudo', ['-n', 'sample', ...args]))
+    record(`sampled into ${file}`)
+  } catch (error) {
+    record(`could not sample: ${String(error)}`)
+  }
+}
 
 let launches = 0
+
+/** This worker's launches, to find any that a test left running (#74). */
+let launched: { child: ChildProcess; testId: string | undefined; title: string; n: number }[] = []
+
+/**
+ * Ends the apps that earlier tests left running, and records each for the run's summary. A CI macOS dump showed
+ * a worker with two such apps still running minutes later, which load the runner (#74).
+ */
+function endLeftApps(): void {
+  const id = testId()
+  for (const app of launched) {
+    if (app.testId === id || !running(app.child)) continue
+    appendFileSync(join(e2eRoot(), 'leaks.tsv'), `${app.title}\n`)
+    app.child.kill('SIGKILL')
+  }
+  launched = launched.filter((app) => app.testId === id && running(app.child))
+}
+
+function testTitle(): string {
+  try {
+    return test.info().titlePath.join(' › ')
+  } catch {
+    return ''
+  }
+}
 
 /** One line per quit, read by the global teardown for the run's summary of quit times (#74). */
 function recordQuit(ms: number, killed: boolean): void {
@@ -153,6 +214,8 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   const app = await electron.launch({ args: [...args, ...(folder ? [folder] : [])], cwd: tmp, env })
   const child = app.process()
   record(`launched, pid ${child.pid}`)
+  endLeftApps()
+  launched.push({ child, testId: testId(), title: testTitle(), n })
   child.stdout?.on('data', (chunk: Buffer) => record(`stdout: ${chunk.toString().trimEnd()}`))
   child.stderr?.on('data', (chunk: Buffer) => record(`stderr: ${chunk.toString().trimEnd()}`))
   child.on('exit', (code, signal) => record(`exited, code ${code}, signal ${signal}`))
@@ -160,8 +223,8 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   // Playwright's own close asks the app to quit and then drops its debugger connection mid-quit, which no
   // Developer does. So this quits the app, keeps the connection until the process ends, and only then lets
   // Playwright clean up. Each quit's time goes to the run's summary: whether slow exits remain tells a Playwright
-  // cause from Electron's own. A process still there 3 s after Blueprint's quit is killed, as all of
-  // Blueprint's own quit has run by then.
+  // cause from Electron's own. A process still there 1 s after Blueprint's quit is killed, as all of
+  // Blueprint's own quit has run by then; on macOS the first few are sampled first.
   const close = app.close.bind(app)
   app.close = async () => {
     if (child.exitCode !== null || child.signalCode !== null) return close()
@@ -173,10 +236,17 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
       if (kill || !chunk.toString().includes('[blueprint] quit, code')) return
       quitAt = Date.now()
       kill = setTimeout(() => {
-        if (child.exitCode !== null || child.signalCode !== null) return
-        killed = true
-        record(`still running ${QUIT_GRACE_MS} ms after its quit: killed (#74)`)
-        child.kill('SIGKILL')
+        void (async () => {
+          if (!running(child)) return
+          if (process.platform === 'darwin' && child.pid !== undefined && samples < SAMPLE_LIMIT) {
+            samples++
+            await sampleSlowExit(child.pid, n, record)
+          }
+          if (!running(child)) return
+          killed = true
+          record(`still running ${QUIT_GRACE_MS} ms after its quit: killed (#74)`)
+          child.kill('SIGKILL')
+        })()
       }, QUIT_GRACE_MS)
     }
     child.stdout?.on('data', quitted)
