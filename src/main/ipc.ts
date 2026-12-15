@@ -56,6 +56,7 @@ export interface PreferencesRoute {
   get(): Preferences
   set(patch: Partial<Preferences>): string | null
   about(): Promise<About>
+  showLog(): void
 }
 
 type Caller<A extends Audience> = A extends 'folder'
@@ -125,6 +126,7 @@ export function registerIpc(
     getPreferences: () => preferences.get(),
     setPreferences: (_, patch) => preferences.set(patch),
     getAbout: () => preferences.about(),
+    showLog: () => preferences.showLog(),
     startTerminal: ({ deps }, req) => deps.starts.start(req),
     stopTerminal: ({ deps }, tabId) => deps.starts.stop(tabId),
     foregroundProgram: ({ deps }, tabId) => deps.manager.foreground(tabId),

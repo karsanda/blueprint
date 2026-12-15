@@ -119,6 +119,7 @@ export const CALLS = {
   getPreferences: invoke('preferences:get', 'any'),
   setPreferences: invoke('preferences:set', 'shell', args(isPreferencesPatch)),
   getAbout: invoke('about:get', 'shell'),
+  showLog: send('log:show', 'shell'),
   startTerminal: invoke('terminal:start', 'folder', args(isStartRequest)),
   stopTerminal: send('terminal:stop', 'folder', args(isString)),
   foregroundProgram: invoke('terminal:foreground', 'folder', args(isString)),

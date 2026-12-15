@@ -171,3 +171,48 @@ test('given Claude Code is missing, when the Developer opens Settings, then Abou
   await expect(about).toContainText('Blueprint cannot find Claude Code on your PATH.')
   await run.app.close()
 })
+
+/** The path of this launch's log, as About names it. */
+async function logPath(run: Launched): Promise<string> {
+  const about = (await openSettings(run)).getByRole('group', { name: 'About' })
+  const named = about.getByTestId('log-path')
+  await expect(named).toHaveText(/\.log$/)
+  return (await named.textContent())?.trim() ?? ''
+}
+
+test("given Blueprint started, when the Developer opens Settings, then About names this launch's log, which holds the versions", async () => {
+  const run = await launch()
+  await ready(run.page)
+  const path = await logPath(run)
+  await expect.poll(() => readFileSync(path, 'utf8')).toContain('9.9.9 (Claude Code)')
+  const log = readFileSync(path, 'utf8')
+  expect(log).toContain(`Blueprint ${VERSION}`)
+  expect(log).toContain('Electron ')
+  await run.app.close()
+})
+
+test('given a Claude session printed text and exited, when the Developer reads the log, then it shows the exit code and none of the text', async () => {
+  const run = await launch()
+  await ready(run.page)
+  await typeInto(run.page, 'claude-1', '~')
+  const path = await logPath(run)
+  await expect.poll(() => readFileSync(path, 'utf8')).toMatch(/claude-1 exited, code 3/)
+  const log = readFileSync(path, 'utf8')
+  expect(log).toMatch(/claude-1 started/)
+  // What Claude Code printed stays out.
+  expect(log).not.toContain('claude ready')
+  await run.app.close()
+})
+
+test('given About names the log, when the Developer picks Show log, then System shows the log file in its folder', async () => {
+  const run = await launch()
+  await ready(run.page)
+  await run.app.evaluate(({ shell }) => {
+    globalThis.shownItems = []
+    shell.showItemInFolder = (path: string) => void globalThis.shownItems?.push(path)
+  })
+  const path = await logPath(run)
+  await run.shell.getByRole('button', { name: 'Show log' }).click()
+  await expect.poll(() => run.app.evaluate(() => globalThis.shownItems)).toEqual([path])
+  await run.app.close()
+})
