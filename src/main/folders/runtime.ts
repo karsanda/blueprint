@@ -33,6 +33,8 @@ export interface FolderRuntime {
   refreshReview(): void
   /** Shows the Folder and gives the keyboard to its tab, as a click on its notification does. */
   focusTab(tabId: string): void
+  /** Shows the Folder and opens the palette in its page. */
+  openPalette(): void
   dispose(): void
 }
 
@@ -98,6 +100,10 @@ export async function openRuntime(folder: string, shared: RuntimeShared, send: P
       void review.refresh()
     },
     focusTab,
+    openPalette(): void {
+      shared.showFolder(id)
+      send('onPalette')
+    },
     dispose(): void {
       if (disposed) return
       disposed = true

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { folderKeyAction, type KeyInput, terminalKeyAction, workspaceKeyAction } from '../terminal/keys'
+import {
+  folderKeyAction,
+  type KeyInput,
+  paletteKey,
+  terminalKeyAction,
+  workspaceKeyAction,
+} from '../terminal/keys'
 import { type Chord, chordLabel, KEY_GROUPS, keyGroups, rowLabel } from './key_sheet'
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => `Key${c}`)
@@ -25,7 +31,12 @@ function press(code: string, ctrl: boolean, shift: boolean, alt: boolean): KeyIn
 }
 
 function acts(e: KeyInput): boolean {
-  return terminalKeyAction(e) !== null || workspaceKeyAction(e) !== null || folderKeyAction(e) !== null
+  return (
+    terminalKeyAction(e) !== null ||
+    workspaceKeyAction(e) !== null ||
+    folderKeyAction(e) !== null ||
+    paletteKey(e)
+  )
 }
 
 const id = (code: string, ctrl: boolean, shift: boolean, alt: boolean): string =>

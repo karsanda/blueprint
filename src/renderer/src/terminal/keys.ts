@@ -53,6 +53,13 @@ export function workspaceKeyAction(e: KeyInput): WorkspaceAction | null {
   return e.altKey ? null : (OTHER_KEYS[e.code] ?? null)
 }
 
+/** Ctrl+Shift+P opens the palette, as in editors; Cmd+Shift+P on macOS. By physical key, as the Folder keys. */
+export function paletteKey(e: KeyInput, mac = false): boolean {
+  if (e.type !== 'keydown' || e.isComposing || e.altKey || !e.shiftKey || e.code !== 'KeyP') return false
+  if (e.metaKey) return mac && !e.ctrlKey
+  return e.ctrlKey
+}
+
 /** By physical key, since Shift turns a digit into a symbol. */
 export function folderKeyAction(e: KeyInput): FolderKeyAction | null {
   if (e.type !== 'keydown' || e.isComposing || e.metaKey || e.altKey || !e.ctrlKey || !e.shiftKey) return null

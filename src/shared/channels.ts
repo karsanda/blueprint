@@ -59,7 +59,7 @@ export function isWaitingTabs(value: unknown): boolean {
 
 export function isFolderKeyAction(value: unknown): boolean {
   if (!isRecord(value)) return false
-  if (value.kind === 'add-folder' || value.kind === 'toggle-sidebar') return true
+  if (value.kind === 'add-folder' || value.kind === 'toggle-sidebar' || value.kind === 'palette') return true
   if (value.kind === 'next-needs-you') return value.from === null || typeof value.from === 'string'
   const index = value.index
   return (
@@ -110,7 +110,8 @@ function send<const A extends Audience>(channel: string, audience: A, check = ar
 
 export const CALLS = {
   getFolder: invoke('folder:get', 'folder'),
-  getFolders: invoke('folders:get', 'shell'),
+  // 'any': the palette in a Folder's page lists the open Folders, and sets the theme, text size and Settings.
+  getFolders: invoke('folders:get', 'any'),
   addFolder: invoke('folders:add', 'shell'),
   showFolder: send('folders:show', 'shell', args(isString)),
   closeFolder: send('folders:close', 'shell', args(isString)),
@@ -125,11 +126,11 @@ export const CALLS = {
   forgetRecent: send('folders:forget-recent', 'shell', args(isString)),
   // 'any': the keys act from whichever page has the keyboard.
   runFolderKey: send('folders:key', 'any', args(isFolderKeyAction)),
-  setSettingsOpen: send('folders:settings', 'shell', args(isBoolean)),
+  setSettingsOpen: send('folders:settings', 'any', args(isBoolean)),
   getAppearance: invoke('appearance:get', 'any'),
-  setThemeChoice: send('appearance:set', 'shell', args(isThemeChoice)),
+  setThemeChoice: send('appearance:set', 'any', args(isThemeChoice)),
   getPreferences: invoke('preferences:get', 'any'),
-  setPreferences: invoke('preferences:set', 'shell', args(isPreferencesPatch)),
+  setPreferences: invoke('preferences:set', 'any', args(isPreferencesPatch)),
   getAbout: invoke('about:get', 'shell'),
   showLog: send('log:show', 'shell'),
   startTerminal: invoke('terminal:start', 'folder', args(isStartRequest)),
@@ -157,6 +158,7 @@ export const PUSHES = {
   onExit: { channel: 'terminal:exit', byTab: true },
   onStatusSignal: { channel: 'status:signal', byTab: false },
   onFocusTab: { channel: 'status:focus', byTab: false },
+  onPalette: { channel: 'folder:palette', byTab: false },
   onReviewUpdate: { channel: 'review:update', byTab: false },
   onOverlaps: { channel: 'review:overlaps', byTab: false },
   onConversation: { channel: 'claude:conversation', byTab: false },

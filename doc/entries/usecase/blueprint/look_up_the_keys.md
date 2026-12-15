@@ -24,7 +24,7 @@ Blueprint acts on keys in its terminals, its panes and its sidebar. Keys in Sett
 
 1. Developer opens Settings from the window's header.
 2. System shows Settings, with Keys after the other settings.
-3. System lists each key System acts on and what it does, in groups: terminals, panes and tabs, Folders, Settings.
+3. System lists each key System acts on and what it does, in groups: anywhere, terminals, panes and tabs, Folders, Settings.
 4. Developer finds the key they need.
 5. Developer closes Settings.
 6. System shows the Folder as the Developer left it.
@@ -85,4 +85,4 @@ Settings had one width. A narrow window scrolled them sideways, and a wide one l
 ## Resources
 
 - Notes: [Workspace](../../domain/workspace/notes.md), "Keys in Settings"
-- Related: [Choose the colour theme](choose_the_colour_theme.md), [Arrange my panes](arrange_my_panes.md), [Work on several Folders](work_on_several_folders.md)
+- Related: [Do an action by its name](do_an_action_by_its_name.md), whose palette shows the same keys, [Choose the colour theme](choose_the_colour_theme.md), [Arrange my panes](arrange_my_panes.md), [Work on several Folders](work_on_several_folders.md)

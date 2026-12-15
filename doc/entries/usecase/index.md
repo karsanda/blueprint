@@ -35,11 +35,12 @@ flowchart LR
     Size([Choose the text size])
     About([Check which versions I run])
     Find([Find text in a terminal])
+    Palette([Do an action by its name])
   end
   ClaudeCode[Claude Code]
   OS[Operating system]
   Git[Git]
-  Developer --> Talk & Several & Know & Shell & Arrange & Review & Folders & Theme & Keys & Size & About & Find
+  Developer --> Talk & Several & Know & Shell & Arrange & Review & Folders & Theme & Keys & Size & About & Find & Palette
   Several -. include .-> Talk
   Talk & Several & Know & Folders & About --- ClaudeCode
   Know & Shell & Folders & Theme & About --- OS
@@ -80,6 +81,7 @@ flowchart LR
 | [Check which versions I run](blueprint/check_which_versions_i_run.md) | The Developer sees which Blueprint and Claude Code they run. | 2 | 2 of 2 | draft |
 | [Look up the keys](blueprint/look_up_the_keys.md) | The Developer finds the key for what they want to do without leaving Blueprint. | 2 | 3 of 3 | draft |
 | [Find text in a terminal](blueprint/find_text_in_a_terminal.md) | The Developer finds earlier text in a Claude session or a shell without reading back through it. | 1 | 3 of 3 | draft |
+| [Do an action by its name](blueprint/do_an_action_by_its_name.md) | The Developer does what they want by typing its name, without knowing its key or where its button is. | 1 | 3 of 3 | draft |
 
 ## usecase
 

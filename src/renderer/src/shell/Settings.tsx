@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useAppearance } from '../theme/appearance'
 import { keyGroups, rowLabel } from './key_sheet'
+import { THEME_LABEL } from './labels'
 import {
   AboutSection,
   ClaudeOptionsSection,
@@ -13,10 +14,10 @@ import {
 } from './PreferenceSections'
 
 const CHOICES: { choice: ThemeChoice; label: string; note: string }[] = [
-  { choice: 'blueprint', label: 'Blueprint', note: 'The drafting blue.' },
-  { choice: 'light', label: 'Light', note: 'Slate ink on matte grey paper.' },
-  { choice: 'dark', label: 'Dark', note: 'Pale ink on a slate sheet.' },
-  { choice: 'system', label: 'Match the desktop', note: 'Light or Dark, as the desktop is.' },
+  { choice: 'blueprint', label: THEME_LABEL.blueprint, note: 'The drafting blue.' },
+  { choice: 'light', label: THEME_LABEL.light, note: 'Slate ink on matte grey paper.' },
+  { choice: 'dark', label: THEME_LABEL.dark, note: 'Pale ink on a slate sheet.' },
+  { choice: 'system', label: THEME_LABEL.system, note: 'Light or Dark, as the desktop is.' },
 ]
 
 /** [paper, sheet, agent] */

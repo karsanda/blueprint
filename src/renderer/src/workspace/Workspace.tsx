@@ -27,6 +27,7 @@ import { installLayoutSaving, restoreLayout } from './persist'
 import { CloseDialog, requestClose } from './CloseDialog'
 import { installFolderClosing } from './closeFolder'
 import { FolderCloseDialog } from './FolderCloseDialog'
+import { FolderPalette } from './FolderPalette'
 import { installKeys } from './commands'
 import { installPopoutIsolation } from './isolate'
 import { GroupActions } from './GroupActions'
@@ -202,6 +203,7 @@ export function Workspace() {
       />
       <CloseDialog />
       <FolderCloseDialog />
+      <FolderPalette />
     </>
   )
 }

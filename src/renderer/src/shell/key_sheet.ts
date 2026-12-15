@@ -9,9 +9,22 @@ export interface Chord {
   range?: boolean
 }
 
+/** What the palette can do with a row's key; a row with none is not in the palette. */
+export type KeyAction =
+  | 'palette'
+  | 'find'
+  | 'new-claude'
+  | 'new-shell'
+  | 'zoom'
+  | 'add-folder'
+  | 'toggle-sidebar'
+  | 'next-needs-you'
+  | 'show-folder'
+
 export interface KeyRow {
   chords: Chord[]
   does: string
+  action?: KeyAction
   /** Only on macOS, where the app menu adds it. */
   mac?: boolean
 }
@@ -26,6 +39,22 @@ const HJKL = ['KeyH', 'KeyJ', 'KeyK', 'KeyL']
 /** A test checks this list against the key readers both ways: add a row with each new key. */
 export const KEY_GROUPS: KeyGroup[] = [
   {
+    title: 'Anywhere',
+    rows: [
+      {
+        chords: [{ ctrl: true, shift: true, codes: ['KeyP'] }],
+        does: 'Open the palette of actions',
+        action: 'palette',
+      },
+      {
+        chords: [{ cmd: true, shift: true, codes: ['KeyP'] }],
+        does: 'Open the palette of actions',
+        mac: true,
+        action: 'palette',
+      },
+    ],
+  },
+  {
     title: 'Terminals',
     rows: [
       { chords: [{ ctrl: true, shift: true, codes: ['KeyC'] }], does: 'Copy' },
@@ -38,8 +67,17 @@ export const KEY_GROUPS: KeyGroup[] = [
         does: 'Paste',
       },
       { chords: [{ cmd: true, codes: ['KeyV'] }], does: 'Paste', mac: true },
-      { chords: [{ ctrl: true, shift: true, codes: ['KeyF'] }], does: 'Find text in the terminal' },
-      { chords: [{ cmd: true, codes: ['KeyF'] }], does: 'Find text in the terminal', mac: true },
+      {
+        chords: [{ ctrl: true, shift: true, codes: ['KeyF'] }],
+        does: 'Find text in the terminal',
+        action: 'find',
+      },
+      {
+        chords: [{ cmd: true, codes: ['KeyF'] }],
+        does: 'Find text in the terminal',
+        mac: true,
+        action: 'find',
+      },
     ],
   },
   {
@@ -52,23 +90,33 @@ export const KEY_GROUPS: KeyGroup[] = [
       { chords: [{ ctrl: true, shift: true, alt: true, codes: HJKL }], does: 'Move the tab to that pane' },
       { chords: [{ ctrl: true, codes: ['Tab'] }], does: 'Next tab' },
       { chords: [{ ctrl: true, shift: true, codes: ['Tab'] }], does: 'Previous tab' },
-      { chords: [{ ctrl: true, shift: true, codes: ['KeyN'] }], does: 'New Claude session' },
-      { chords: [{ ctrl: true, shift: true, codes: ['KeyT'] }], does: 'New shell' },
+      {
+        chords: [{ ctrl: true, shift: true, codes: ['KeyN'] }],
+        does: 'New Claude session',
+        action: 'new-claude',
+      },
+      { chords: [{ ctrl: true, shift: true, codes: ['KeyT'] }], does: 'New shell', action: 'new-shell' },
       {
         chords: [{ ctrl: true, shift: true, codes: ['KeyZ'] }],
         does: 'Zoom the pane in or out',
+        action: 'zoom',
       },
     ],
   },
   {
     title: 'Folders',
     rows: [
-      { chords: [{ ctrl: true, shift: true, codes: ['KeyO'] }], does: 'Add a Folder' },
-      { chords: [{ cmd: true, codes: ['KeyO'] }], does: 'Add a Folder', mac: true },
-      { chords: [{ ctrl: true, shift: true, codes: ['KeyB'] }], does: 'Hide or show the sidebar' },
+      { chords: [{ ctrl: true, shift: true, codes: ['KeyO'] }], does: 'Add a Folder', action: 'add-folder' },
+      { chords: [{ cmd: true, codes: ['KeyO'] }], does: 'Add a Folder', mac: true, action: 'add-folder' },
+      {
+        chords: [{ ctrl: true, shift: true, codes: ['KeyB'] }],
+        does: 'Hide or show the sidebar',
+        action: 'toggle-sidebar',
+      },
       {
         chords: [{ ctrl: true, shift: true, codes: ['KeyY'] }],
         does: 'Go to the next Claude session that needs you, in any Folder',
+        action: 'next-needs-you',
       },
       {
         chords: [
@@ -80,6 +128,7 @@ export const KEY_GROUPS: KeyGroup[] = [
           },
         ],
         does: 'Show the first to ninth open Folder',
+        action: 'show-folder',
       },
     ],
   },
