@@ -53,6 +53,12 @@ export function installProbe(): void {
       if (!t || !screen) return null
       return { top: t.buffer.active.viewportY, rowHeight: screen.clientHeight / t.rows }
     },
+    selection(tabId) {
+      const t = term(tabId)
+      const position = t?.getSelectionPosition()
+      if (!t || !position) return null
+      return { text: t.getSelection(), row: position.start.y }
+    },
     focus: (tabId) => term(tabId)?.focus(),
     selectAll: (tabId) => term(tabId)?.selectAll(),
   }

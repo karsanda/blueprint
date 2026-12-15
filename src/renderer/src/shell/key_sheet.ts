@@ -38,6 +38,8 @@ export const KEY_GROUPS: KeyGroup[] = [
         does: 'Paste',
       },
       { chords: [{ cmd: true, codes: ['KeyV'] }], does: 'Paste', mac: true },
+      { chords: [{ ctrl: true, shift: true, codes: ['KeyF'] }], does: 'Find text in the terminal' },
+      { chords: [{ cmd: true, codes: ['KeyF'] }], does: 'Find text in the terminal', mac: true },
     ],
   },
   {

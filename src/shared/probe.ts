@@ -9,6 +9,8 @@ export interface TerminalProbe {
   renders(tabId: string): number
   /** The top row shown, counted from the oldest kept, and the height of a row in CSS pixels. */
   scroll(tabId: string): { top: number; rowHeight: number } | null
+  /** The selected text and the row it starts on, counted from the oldest kept; null when nothing is selected. */
+  selection(tabId: string): { text: string; row: number } | null
   focus(tabId: string): void
   selectAll(tabId: string): void
 }
