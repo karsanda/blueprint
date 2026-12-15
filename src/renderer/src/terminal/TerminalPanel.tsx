@@ -1,6 +1,7 @@
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { STATUS_LABEL } from '../status/labels'
+import { FindBar } from './FindBar'
 import { lifecycleOf, useTabs } from './lifecycle'
 import { findSession, getSession, type TerminalSession } from './session'
 import type { TerminalParams } from './tab'
@@ -73,7 +74,10 @@ export function TerminalPanel({ api, params }: IDockviewPanelProps<TerminalParam
           {claude && <span className="bp-status">{STATUS_LABEL[claude]}</span>}
         </div>
       )}
-      <div ref={host} className="min-h-0 flex-1" />
+      <div className="relative min-h-0 flex-1">
+        <div ref={host} className="h-full w-full" />
+        <FindBar session={session} />
+      </div>
       {status && (
         <TerminalNotice
           kind={params.kind}

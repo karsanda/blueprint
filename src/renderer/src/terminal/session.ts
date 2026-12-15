@@ -1,13 +1,15 @@
 import '@xterm/xterm/css/xterm.css'
 import { FitAddon } from '@xterm/addon-fit'
 import { LigaturesAddon } from '@xterm/addon-ligatures'
+import { SearchAddon } from '@xterm/addon-search'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import type { TerminalKind } from '../../../shared/api'
 import { useAppearance } from '../theme/appearance'
-import { XTERM_THEMES } from '../theme/xterm'
+import { FIND_MARKS, XTERM_THEMES } from '../theme/xterm'
 import { TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT } from '../theme/sizes'
 import { terminalKeyAction } from './keys'
+import type { FindState } from './find'
 import type { TabLifecycle, TabView } from './lifecycle'
 import { WheelRows, wheelRows } from './wheel'
 
@@ -39,6 +41,9 @@ export class TerminalSession implements TabView {
   private visible = true
   private screenTimer: ReturnType<typeof setTimeout> | undefined
   private readonly wheelRows = new WheelRows()
+  private readonly search = new SearchAddon()
+  private findState: FindState = { open: false, asked: 0, query: '', index: -1, count: 0 }
+  private readonly findListeners = new Set<() => void>()
 
   constructor(private readonly life: TabLifecycle) {
     const { tabId, kind } = life
@@ -55,8 +60,16 @@ export class TerminalSession implements TabView {
       macOptionIsMeta: window.blueprint.platform === 'darwin',
     })
     this.term.loadAddon(this.fitAddon)
+    this.term.loadAddon(this.search)
+    this.search.onDidChangeResults(({ resultIndex, resultCount }) =>
+      this.setFind({ index: resultIndex, count: resultCount }),
+    )
     this.term.attachCustomKeyEventHandler((e) => {
-      const action = terminalKeyAction(e)
+      const action = terminalKeyAction(e, window.blueprint.platform === 'darwin')
+      if (action === 'find') {
+        e.preventDefault()
+        this.openFind()
+      }
       if (action === 'copy') {
         const selection = this.term.getSelection()
         if (selection) window.blueprint.writeClipboard(selection)
@@ -81,7 +94,13 @@ export class TerminalSession implements TabView {
     this.offs.push(
       window.blueprint.onData(tabId, (data) => this.term.write(data)),
       useAppearance.subscribe((a, before) => {
-        if (a.theme !== before.theme) this.term.options.theme = XTERM_THEMES[a.theme]
+        if (a.theme === before.theme) return
+        this.term.options.theme = XTERM_THEMES[a.theme]
+        // Marks keep the colours they were made with. A fresh search from the found match finds it again.
+        if (this.findState.open && this.findState.query) {
+          this.search.clearDecorations()
+          this.find(this.findState.query)
+        }
       }),
     )
   }
@@ -142,6 +161,49 @@ export class TerminalSession implements TabView {
 
   focus(): void {
     this.term.focus()
+  }
+
+  readonly subscribeFind = (onChange: () => void): (() => void) => {
+    this.findListeners.add(onChange)
+    return () => this.findListeners.delete(onChange)
+  }
+
+  readonly getFind = (): FindState => this.findState
+
+  /** Opened again, it marks the matches of the text it kept. */
+  openFind(): void {
+    const reopened = !this.findState.open
+    this.setFind({ open: true, asked: this.findState.asked + 1 })
+    if (reopened && this.findState.query) this.find(this.findState.query)
+  }
+
+  /**
+   * Older goes up from the found match, or from the end when none is found: the Developer reads at the end, so
+   * the newest match comes first. As the text grows, the found match stays found while it still matches.
+   */
+  find(query: string, older = true): void {
+    this.setFind({ query })
+    if (!query) {
+      this.search.clearDecorations()
+      this.term.clearSelection()
+      this.setFind({ index: -1, count: 0 })
+      return
+    }
+    const options = { decorations: FIND_MARKS[useAppearance.getState().theme] }
+    if (older) this.search.findPrevious(query, options)
+    else this.search.findNext(query, options)
+  }
+
+  /** The found match stays selected, to copy, and the terminal stays where it was found. */
+  closeFind(): void {
+    this.search.clearDecorations()
+    this.setFind({ open: false, index: -1, count: 0 })
+    this.term.focus()
+  }
+
+  private setFind(change: Partial<FindState>): void {
+    this.findState = { ...this.findState, ...change }
+    for (const onChange of this.findListeners) onChange()
   }
 
   /**

@@ -11,12 +11,19 @@ export interface KeyInput {
   metaKey: boolean
 }
 
-/** As on Linux terminals: Ctrl+C goes to the program; only Ctrl+Shift+C copies. */
-export function terminalKeyAction(e: KeyInput): 'copy' | 'paste' | null {
-  if (e.type !== 'keydown' || e.altKey || e.metaKey) return null
+export type TerminalAction = 'copy' | 'paste' | 'find'
+
+/**
+ * As on Linux terminals: Ctrl+C goes to the program; only Ctrl+Shift+C copies. Ctrl+Shift+F would reach a
+ * program as Ctrl+F, which it still gets on its own key. On macOS, Cmd+F finds: no app menu item takes it.
+ */
+export function terminalKeyAction(e: KeyInput, mac = false): TerminalAction | null {
+  if (e.type !== 'keydown' || e.altKey) return null
   const key = e.key.toLowerCase()
+  if (e.metaKey) return mac && !e.ctrlKey && !e.shiftKey && key === 'f' ? 'find' : null
   if (e.ctrlKey && e.shiftKey && key === 'c') return 'copy'
   if (e.ctrlKey && e.shiftKey && key === 'v') return 'paste'
+  if (e.ctrlKey && e.shiftKey && key === 'f') return 'find'
   if (!e.ctrlKey && e.shiftKey && key === 'insert') return 'paste'
   return null
 }
