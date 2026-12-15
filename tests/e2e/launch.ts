@@ -325,6 +325,10 @@ export async function probeBackground(page: Page, tabId: string): Promise<string
   return page.evaluate(`(${probe.toString()})().background(${JSON.stringify(tabId)})`)
 }
 
+export async function probePalette(page: Page, tabId: string): Promise<Record<string, string> | null> {
+  return page.evaluate(`(${probe.toString()})().palette(${JSON.stringify(tabId)})`)
+}
+
 export async function probeRenders(page: Page, tabId: string): Promise<number> {
   return page.evaluate(`(${probe.toString()})().renders(${JSON.stringify(tabId)})`)
 }

@@ -28,6 +28,13 @@ export function installProbe(): void {
     background(tabId) {
       return term(tabId)?.options.theme?.background ?? null
     },
+    palette(tabId) {
+      const theme = term(tabId)?.options.theme
+      if (!theme) return null
+      return Object.fromEntries(
+        Object.entries(theme).filter((e): e is [string, string] => typeof e[1] === 'string'),
+      )
+    },
     renders(tabId) {
       const t = term(tabId)
       if (!t) return 0
