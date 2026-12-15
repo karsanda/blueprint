@@ -90,6 +90,20 @@ Node's recursive `fs.watch` adds an inotify watch for every directory, ignored o
 - This turn compares with the turn base. Before the first prompt there is no turn base, and the Changes pane says so.
 - This session compares with the session base.
 
+### When Git brings in commits
+
+A pull, a rebase or a checkout writes files into the Folder that nobody in the session changed ([#120](https://github.com/karsanda/blueprint/issues/120)). Without care they would list as changed outside Claude.
+
+- Each snapshot also records HEAD, read before `git add` and after `write-tree`. When the two differ, HEAD moved while Git read the Folder, and the snapshot is taken again, up to three times. After that, its HEAD counts as unknown.
+- When HEAD differs between two snapshots, Git may have written files. HEAD's reflog says which steps moved it. Commit steps (`commit:`, `commit (initial):`, `commit (amend):`) write no file, so those at either end of the move are left out. A move of only commits writes nothing. A merge's commit is not such a step. When the reflog does not reach the older HEAD, the whole move counts.
+- A path counts as written by Git when the snapshots changed it exactly as HEAD did over the remaining span: `git diff-tree` of the two snapshots and of the two HEADs give the same old and new entry. A file changed but not committed matches neither HEAD, so it never counts.
+- The store keeps each such move under the sequence number of the snapshot after it. Each base knows the sequence number of its own snapshot. Before a list or a difference, the base is carried past every later move: a path whose base entry is still the move's old entry takes the new one. A path someone changed keeps its entry, so its change still lists, with the pull's lines in it too. The carried base replaces the base, so This session's kept record survives a reopen with it.
+- Both bases of the shown session are carried before each list, so This session stays right when the Developer views only This turn across a pull.
+- The snapshots before and after a Claude command are compared through the same carry. A pull Claude runs then touches none of the files it brought in, and adds no overlap.
+- A kept store saves its latest tree and HEAD in `last-snapshot.json`. A pull while Blueprint is closed then counts at the first snapshot of the next run. A kept base counts as taken before every snapshot of the run.
+- Carried trees take their blobs from HEAD. The store copies those only HEAD's history holds, as it does for snapshots.
+- A file changed and committed between the pull's steps, before the next snapshot, counts as written by Git. Steps of other kinds than a commit may sit around it.
+
 ## Who made a Change
 
 A Change is made by every Claude session that touched its path in the chosen range: this turn, or this session, of the session the Changes pane shows. A Change no session touched is changed outside Claude.

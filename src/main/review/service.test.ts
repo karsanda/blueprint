@@ -762,6 +762,119 @@ describe('ReviewService', () => {
   })
 })
 
+/** A clone of a repository that gets commits of its own, as a pull's upstream. */
+function cloned(): { upstream: string; repo: string } {
+  const upstream = makeRepo()
+  const repo = temp('bp-clone-')
+  git(repo, 'clone', '-q', upstream, '.')
+  return { upstream, repo }
+}
+
+function upstreamCommits(upstream: string, files: Record<string, string>): void {
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(upstream, name), text)
+  git(upstream, 'add', '-A')
+  git(upstream, 'commit', '-q', '-m', 'upstream')
+}
+
+const pull = (repo: string, ...args: string[]): void =>
+  git(repo, 'pull', '-q', '--rebase', ...args, 'origin', 'HEAD')
+
+describe('ReviewService when Git brings in commits', () => {
+  it("a pull with rebase lists none of the files it brought in, and keeps Claude's committed change", async () => {
+    const { upstream, repo } = cloned()
+    const r = await rig({ repo })
+    await r.svc.hook(KEY, prompt())
+    await r.claudeWrites('c.txt', 'claude\n')
+    git(repo, 'add', 'c.txt')
+    git(repo, 'commit', '-q', '-m', 'claude')
+    await r.listed('turn', [['c.txt', ['claude-1']]])
+    upstreamCommits(upstream, { 'a.txt': 'upstream\n', 'u.txt': 'new\n' })
+    pull(repo)
+    r.write('later.txt')
+    const after: [string, string[]][] = [
+      ['c.txt', ['claude-1']],
+      ['later.txt', []],
+    ]
+    expect(await r.listed('turn', after)).toEqual(after)
+    expect(await r.listed('session', after)).toEqual(after)
+  })
+
+  it('a commit and a pull between two snapshots still list only the change made before them', async () => {
+    const { upstream, repo } = cloned()
+    const r = await rig({ repo })
+    await r.svc.hook(KEY, prompt())
+    await r.claudeWrites('c.txt', 'claude\n')
+    await r.listed('turn', [['c.txt', ['claude-1']]])
+    git(repo, 'add', 'c.txt')
+    git(repo, 'commit', '-q', '-m', 'claude')
+    upstreamCommits(upstream, { 'u.txt': 'new\n' })
+    pull(repo)
+    r.write('later.txt')
+    const after: [string, string[]][] = [
+      ['c.txt', ['claude-1']],
+      ['later.txt', []],
+    ]
+    expect(await r.listed('turn', after)).toEqual(after)
+  })
+
+  it("the Developer's uncommitted edit stays listed across a pull", async () => {
+    const { upstream, repo } = cloned()
+    const r = await rig({ repo })
+    await r.svc.hook(KEY, prompt())
+    r.write('a.txt', 'developer\n')
+    await r.listed('turn', [['a.txt', []]])
+    upstreamCommits(upstream, { 'u.txt': 'new\n' })
+    pull(repo, '--autostash')
+    r.write('later.txt')
+    const after: [string, string[]][] = [
+      ['a.txt', []],
+      ['later.txt', []],
+    ]
+    expect(await r.listed('turn', after)).toEqual(after)
+  })
+
+  it('a pull Claude runs in a shell command lists none of the files it brought in', async () => {
+    const { upstream, repo } = cloned()
+    const r = await rig({ repo })
+    await r.svc.startSession('claude-2', 'k2')
+    await r.svc.hook(KEY, prompt())
+    await r.svc.hook('k2', prompt())
+    await r.svc.hook('k2', post(join(repo, 'a.txt')))
+    upstreamCommits(upstream, { 'a.txt': 'upstream\n', 'u.txt': 'new\n' })
+    const bash = { tool_name: 'Bash', tool_use_id: 'p1', session_id: 's1' }
+    await r.svc.hook(KEY, { hook_event_name: 'PreToolUse', ...bash })
+    pull(repo)
+    await r.svc.hook(KEY, { hook_event_name: 'PostToolUse', ...bash })
+    await r.claudeWrites('c.txt')
+    expect(await r.listed('turn', [['c.txt', ['claude-1']]])).toEqual([['c.txt', ['claude-1']]])
+    // The pull wrote a.txt, which claude-2 touched: no overlap, since claude-1 did not change it.
+    await r.svc.idle()
+    expect(r.overlaps.at(-1) ?? []).toEqual([])
+  })
+
+  it('a pull before a reopen stays out of This session after it', async () => {
+    const ID = '674b2b9c-5835-491b-807f-a5479090089a'
+    const kept = temp('bp-kept-')
+    const { upstream, repo } = cloned()
+    const first = await rig({ repo, kept })
+    await first.svc.hook(KEY, prompt({ session_id: ID }))
+    await first.claudeWrites('c.txt', 'claude\n')
+    await first.listed('session', [['c.txt', ['claude-1']]])
+    upstreamCommits(upstream, { 'u.txt': 'new\n' })
+    pull(repo)
+    first.write('later.txt')
+    const after: [string, string[]][] = [
+      ['c.txt', ['claude-1']],
+      ['later.txt', []],
+    ]
+    await first.listed('session', after)
+    first.svc.close()
+    await first.svc.idle()
+    const second = await rig({ repo, kept, resume: ID })
+    expect(await second.listed('session', after)).toEqual(after)
+  })
+})
+
 describe('ReviewService across a reopen', () => {
   const ID1 = '674b2b9c-5835-491b-807f-a5479090089a'
   const ID2 = '0f1e2d3c-4b5a-4968-8776-655443322110'

@@ -7,8 +7,11 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
+  renameSync,
   rmSync,
   type Stats,
+  writeFileSync,
 } from 'node:fs'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -16,6 +19,95 @@ import type { Change } from '../../shared/api'
 
 export type GitChange = Omit<Change, 'by'>
 export type GitProblem = 'no-git' | 'not-a-repo'
+
+/** A tree of the Folder, and its place in the order the store took them: 1 for the first. */
+export interface Snapshot {
+  tree: string
+  seq: number
+}
+
+/** One path Git wrote when HEAD moved: `from` and `to` are absent for a file that did not exist. */
+interface Moved {
+  path: string
+  from?: IndexEntry
+  to?: IndexEntry
+}
+
+/** A mode of zeros: no file on that side. */
+const treeEntry = (mode: string, blob: string): IndexEntry | undefined =>
+  /^0+$/.test(mode) ? undefined : { mode, blob }
+
+type TreeDiff = Map<string, { from?: IndexEntry; to?: IndexEntry }>
+
+/** A step of HEAD's reflog that only records a commit: it writes no file. A merge's commit is no such step. */
+const COMMIT_STEP = /^commit(?: \((?:initial|amend)\))?:/
+
+/**
+ * The part of HEAD's move from `from` to `to` in which Git may have written files: the reflog's steps
+ * between them, less the commits at either end. Undefined when every step is a commit. When the reflog does
+ * not reach `from`, the whole move.
+ */
+export function writingSpan(
+  reflog: string,
+  from: string,
+  to: string,
+): { from: string; to: string } | undefined {
+  // Newest first: the commit HEAD named after the step, a tab, the step's subject.
+  const steps: { head: string; subject: string }[] = []
+  let reached = false
+  for (const line of reflog.split('\n')) {
+    const tab = line.indexOf('\t')
+    if (tab < 0) continue
+    const head = line.slice(0, tab)
+    if (head === from && steps.length > 0) {
+      reached = true
+      break
+    }
+    steps.push({ head, subject: line.slice(tab + 1) })
+  }
+  if (!reached || steps[0]?.head !== to) return { from, to }
+  // Oldest first, each with the HEAD before it.
+  const ordered = steps
+    .toReversed()
+    .map((step, i, all) => ({ ...step, before: i === 0 ? from : all[i - 1].head }))
+  let first = 0
+  while (first < ordered.length && COMMIT_STEP.test(ordered[first].subject)) first++
+  if (first === ordered.length) return undefined
+  let last = ordered.length - 1
+  while (COMMIT_STEP.test(ordered[last].subject)) last--
+  return { from: ordered[first].before, to: ordered[last].head }
+}
+
+/** Parses `git diff-tree -r -z --raw --no-abbrev` into each path's old and new entry. */
+export function parseTreeDiff(raw: string): TreeDiff {
+  const entries: TreeDiff = new Map()
+  const tokens = raw.split('\0')
+  for (let i = 0; i + 1 < tokens.length; i += 2) {
+    // `:<old mode> <new mode> <old blob> <new blob> <status>`, then the path.
+    const [oldMode, newMode, oldBlob, newBlob] = tokens[i].replace(/^:/, '').split(' ')
+    const path = tokens[i + 1]
+    if (!path || !oldMode || !newMode || !oldBlob || !newBlob) continue
+    entries.set(path, { from: treeEntry(oldMode, oldBlob), to: treeEntry(newMode, newBlob) })
+  }
+  return entries
+}
+
+const sameEntry = (a: IndexEntry | undefined, b: IndexEntry | undefined): boolean =>
+  a === undefined || b === undefined ? a === b : a.mode === b.mode && a.blob === b.blob
+
+/**
+ * The paths Git wrote between two snapshots as HEAD moved, by a pull, a rebase or a checkout: each went from
+ * the old HEAD's content to the new HEAD's. A commit writes no file, and a file changed but not committed
+ * matches neither HEAD, so neither counts.
+ */
+export function movedPaths(snapshots: TreeDiff, heads: TreeDiff): Moved[] {
+  const moved: Moved[] = []
+  for (const [path, snap] of snapshots) {
+    const head = heads.get(path)
+    if (head && sameEntry(snap.from, head.from) && sameEntry(snap.to, head.to)) moved.push({ path, ...snap })
+  }
+  return moved
+}
 
 const KINDS: Record<string, GitChange['kind']> = { A: 'added', D: 'deleted', M: 'modified', T: 'modified' }
 
@@ -125,6 +217,10 @@ function gitEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
 const TIMEOUT_MS = 300_000
 /** `rev-parse` reads no working files, and the window waits for it. */
 const OPEN_TIMEOUT_MS = 8000
+/** A snapshot that HEAD moved under is taken again, this many times at most. */
+const HEAD_TRIES = 3
+/** How far back HEAD's reflog is read for the steps of one move. */
+const REFLOG_STEPS = 200
 
 export class GitTimeout extends Error {
   override name = 'GitTimeout'
@@ -167,6 +263,10 @@ export class SnapshotStore {
   >()
   private readonly repoEnv = gitEnv()
   private readonly copied = new Set<string>()
+  private seq = 0
+  private last: { tree: string; head?: string } | undefined
+  /** What Git wrote as HEAD moved, each under the seq of the snapshot that first held it. */
+  private readonly moves: { seq: number; paths: Moved[] }[] = []
 
   private constructor(
     private readonly folder: string,
@@ -174,6 +274,7 @@ export class SnapshotStore {
     private readonly env: NodeJS.ProcessEnv,
     private readonly timeoutMs: number,
     private readonly top: string,
+    private readonly storeDir: string,
   ) {}
 
   static async open(
@@ -215,7 +316,10 @@ export class SnapshotStore {
       GIT_OBJECT_DIRECTORY: join(storeDir, 'objects'),
       GIT_ALTERNATE_OBJECT_DIRECTORIES: objects,
     })
-    return new SnapshotStore(folder, git, env, timeoutMs, top)
+    const store = new SnapshotStore(folder, git, env, timeoutMs, top, storeDir)
+    // A pull while Blueprint was closed then counts at the first snapshot.
+    if (keep) store.last = readLast(storeDir)
+    return store
   }
 
   get busy(): boolean {
@@ -227,14 +331,34 @@ export class SnapshotStore {
   }
 
   snapshot(): Promise<string> {
+    return this.take().then((s) => s.tree)
+  }
+
+  /** A snapshot, with its place in the order: carry() moves an older tree past what Git wrote since. */
+  take(): Promise<Snapshot> {
     this.running++
     const result = this.chain.then(async () => {
-      await this.exec(['add', '-A', '--', '.', NOT_LFS])
-      await this.syncLfs()
-      return (await this.exec(['write-tree'])).trim()
+      let tree = ''
+      let head: string | undefined
+      for (let tries = 0; tries < HEAD_TRIES; tries++) {
+        head = await this.head()
+        await this.exec(['add', '-A', '--', '.', NOT_LFS])
+        await this.syncLfs()
+        tree = (await this.exec(['write-tree'])).trim()
+        const after = await this.head()
+        if (after === head) break
+        // HEAD moved while Git read the Folder: the tree may hold both sides of it.
+        head = undefined
+      }
+      const seq = ++this.seq
+      const before = this.last
+      await this.noteMove(before, { tree, head }, seq)
+      this.last = { tree, head }
+      if (before?.tree !== tree || before.head !== head) writeLast(this.storeDir, this.last)
+      return { tree, seq }
     })
     // After the tree is known, so no reply waits for it, but before the next snapshot starts.
-    const kept = result.then((tree) =>
+    const kept = result.then(({ tree }) =>
       this.keepBlobs(tree).catch((error: unknown) => {
         console.warn('Review could not copy the content only the repository keeps:', error)
       }),
@@ -246,6 +370,86 @@ export class SnapshotStore {
     return result.finally(() => {
       this.running--
     })
+  }
+
+  private async head(): Promise<string | undefined> {
+    try {
+      return (await this.exec(['rev-parse', '--verify', '-q', 'HEAD^{commit}'])).trim() || undefined
+    } catch {
+      // No commit yet.
+      return undefined
+    }
+  }
+
+  private async noteMove(
+    before: { tree: string; head?: string } | undefined,
+    after: { tree: string; head?: string },
+    seq: number,
+  ): Promise<void> {
+    if (!before?.head || !after.head || before.head === after.head || before.tree === after.tree) return
+    try {
+      const reflog = await this.exec(['log', '-g', '--format=%H%x09%gs', `-n${REFLOG_STEPS}`, 'HEAD']).catch(
+        () => '',
+      )
+      const span = writingSpan(reflog, before.head, after.head)
+      if (!span) return
+      const listing = ['diff-tree', '-r', '-z', '--no-renames', '--no-abbrev']
+      const [snapshots, heads] = await Promise.all([
+        this.exec([...listing, before.tree, after.tree]),
+        this.exec([...listing, span.from, span.to]),
+      ])
+      const paths = movedPaths(parseTreeDiff(snapshots), parseTreeDiff(heads))
+      if (paths.length > 0) this.moves.push({ seq, paths })
+    } catch (error) {
+      // Then what Git wrote shows as changed outside Claude, as before.
+      console.warn('Review could not read what Git wrote as HEAD moved:', error)
+    }
+  }
+
+  /**
+   * Moves `tree`, a snapshot taken at `seq`, past each file Git wrote since as HEAD moved, where the tree still
+   * held what Git replaced. A file changed since keeps its content, so that change still lists.
+   */
+  async carry(tree: string, seq: number): Promise<Snapshot> {
+    const moves = this.moves.filter((m) => m.seq > seq)
+    const last = moves.at(-1)
+    if (!last) return { tree, seq }
+    const current = new Map<string, IndexEntry>()
+    const raw = await this.exec(['ls-tree', '-r', '-z', '--full-tree', tree])
+    for (const record of raw.split('\0')) {
+      const tab = record.indexOf('\t')
+      const [mode, , blob] = record.slice(0, tab).split(' ')
+      if (tab >= 0 && mode && blob) current.set(record.slice(tab + 1), { mode, blob })
+    }
+    const lines = new Map<string, string>()
+    for (const { paths } of moves) {
+      for (const { path, from, to } of paths) {
+        const had = current.get(path)
+        if (!sameEntry(had, from)) continue
+        if (to) current.set(path, to)
+        else current.delete(path)
+        // Mode 0 with a null id removes the entry.
+        lines.set(
+          path,
+          to ? `${to.mode} ${to.blob}\t${path}` : `0 ${'0'.repeat(had?.blob.length ?? 40)}\t${path}`,
+        )
+      }
+    }
+    if (lines.size === 0) return { tree, seq: last.seq }
+    const index = join(this.storeDir, `index-carry-${randomBytes(4).toString('hex')}`)
+    const env = { ...this.env, GIT_INDEX_FILE: index }
+    try {
+      await this.exec(['read-tree', tree], env)
+      await this.exec(['update-index', '--index-info'], env, `${[...lines.values()].join('\n')}\n`)
+      const carried = (await this.exec(['write-tree'], env)).trim()
+      // Its blobs came from HEAD, which may move on and leave them to a gc.
+      await this.keepBlobs(carried).catch((error: unknown) => {
+        console.warn('Review could not copy the content only the repository keeps:', error)
+      })
+      return { tree: carried, seq: last.seq }
+    } finally {
+      rmSync(index, { force: true })
+    }
   }
 
   async has(tree: string): Promise<boolean> {
@@ -373,6 +577,34 @@ export class SnapshotStore {
 
   private exec(args: string[], env = this.env, input?: string): Promise<string> {
     return run(this.git, args, this.folder, env, this.timeoutMs, input)
+  }
+}
+
+const LAST = 'last-snapshot.json'
+const OBJECT_ID = /^[0-9a-f]{40,64}$/
+
+/** The store's latest tree and the HEAD it was taken at, for the next run. */
+function writeLast(storeDir: string, last: { tree: string; head?: string }): void {
+  try {
+    const file = join(storeDir, LAST)
+    const temp = `${file}.${process.pid}`
+    writeFileSync(temp, JSON.stringify(last))
+    renameSync(temp, file)
+  } catch (error) {
+    console.warn('Review could not keep its latest snapshot for the next run:', error)
+  }
+}
+
+function readLast(storeDir: string): { tree: string; head: string } | undefined {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(join(storeDir, LAST), 'utf8'))
+    if (typeof parsed !== 'object' || parsed === null || !('tree' in parsed) || !('head' in parsed))
+      return undefined
+    const { tree, head } = parsed
+    if (typeof tree !== 'string' || typeof head !== 'string') return undefined
+    return OBJECT_ID.test(tree) && OBJECT_ID.test(head) ? { tree, head } : undefined
+  } catch {
+    return undefined
   }
 }
 
