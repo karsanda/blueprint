@@ -1,10 +1,14 @@
+import { ContextMenu } from '@base-ui/react/context-menu'
+import { Menu } from '@base-ui/react/menu'
 import type { IDockviewPanelProps } from 'dockview-react'
+import { Ellipsis } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Change, ReviewRange } from '../../../shared/api'
 import { useShallow } from 'zustand/react/shallow'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { type Arrangement, arrangementFor, MIN_PART_SIZE, readListSize } from './arrangement'
+import { MENU_ITEM, MENU_POPUP } from '../workspace/PaneMenu'
 import { Difference } from './Difference'
 import { useReview } from './store'
 
@@ -37,6 +41,11 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
   const arrangement = useArrangement(api)
   const root = useRef<HTMLDivElement>(null)
   const pages = usePageChanges(api, root)
+  // Menus open in the pane's own window: a pop-out has its own page.
+  const [body, setBody] = useState<HTMLElement | undefined>()
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- read again each time the pane moves to another page
+  useEffect(() => setBody(root.current?.ownerDocument.body), [pages])
+  const [problem, setProblem] = useState<string | null>(null)
   // Outlives the rebuilt divider, so each part can take back its scroll position.
   const scroll = useRef<Record<PartName, ScrollPosition>>({
     list: { top: 0, left: 0 },
@@ -92,6 +101,11 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
                 ))}
               </ToggleGroup>
             </div>
+            {problem && (
+              <p className="bp-changes-note" role="alert">
+                {problem}
+              </p>
+            )}
             {state.kind === 'changes' && state.note && (
               <p className="bp-changes-note" role="note">
                 {state.note}
@@ -104,7 +118,13 @@ export function ChangesPanel({ api, params }: IDockviewPanelProps) {
             ) : (
               <ul className="bp-changes-list">
                 {state.changes.map((c) => (
-                  <ChangeRow key={c.path} change={c} onPick={() => useReview.getState().pick(c.path)} />
+                  <ChangeRow
+                    key={c.path}
+                    change={c}
+                    body={body}
+                    onPick={() => useReview.getState().pick(c.path)}
+                    onProblem={setProblem}
+                  />
                 ))}
               </ul>
             )}
@@ -226,16 +246,96 @@ function useArrangement(api: IDockviewPanelProps['api']): Arrangement {
   return arrangement
 }
 
-function ChangeRow({ change: c, onPick }: { change: Change; onPick: () => void }) {
+/**
+ * What the Developer can do with a Change (#126). A deleted file can only have its path copied. Blueprint
+ * never changes the file: putting it back is for Claude Code or Git.
+ */
+function FileItems({
+  change: c,
+  onProblem,
+}: {
+  change: Change
+  onProblem: (problem: string | null) => void
+}) {
+  const gone = c.kind === 'deleted'
+  return (
+    <>
+      <Menu.Item
+        className={MENU_ITEM}
+        disabled={gone}
+        onClick={() => {
+          onProblem(null)
+          void window.blueprint.openChange(c.path).then((problem) => {
+            if (problem) onProblem(`Blueprint could not open ${c.path}: ${problem}`)
+          })
+        }}
+      >
+        Open
+      </Menu.Item>
+      <Menu.Item className={MENU_ITEM} disabled={gone} onClick={() => window.blueprint.showChange(c.path)}>
+        Show in folder
+      </Menu.Item>
+      <Menu.Item className={MENU_ITEM} onClick={() => window.blueprint.writeClipboard(c.path)}>
+        Copy path
+      </Menu.Item>
+    </>
+  )
+}
+
+function ChangeRow({
+  change: c,
+  body,
+  onPick,
+  onProblem,
+}: {
+  change: Change
+  body: HTMLElement | undefined
+  onPick: () => void
+  onProblem: (problem: string | null) => void
+}) {
   const picked = useReview((s) => s.picked === c.path)
   const names = useReview(useShallow((s) => c.by.map((id) => s.names[id] ?? id))).join(', ')
   return (
-    <li
-      data-path={c.path}
-      data-by={c.by.length > 0 ? 'claude' : 'outside'}
-      data-picked={picked}
-      onClick={onPick}
-    >
+    <ContextMenu.Root>
+      <ContextMenu.Trigger
+        render={
+          <li
+            data-path={c.path}
+            data-by={c.by.length > 0 ? 'claude' : 'outside'}
+            data-picked={picked}
+            onClick={onPick}
+          />
+        }
+      >
+        <ChangeCells change={c} names={names} />
+        <Menu.Root>
+          <Menu.Trigger aria-label="File menu" title="File menu" className="bp-change-menu">
+            <Ellipsis size={13} strokeWidth={1.75} />
+          </Menu.Trigger>
+          <Menu.Portal container={body}>
+            {/* Above dockview's floating panes (z-index 997), which would otherwise catch the clicks. */}
+            <Menu.Positioner align="end" sideOffset={2} className="z-[1000]">
+              <Menu.Popup className={MENU_POPUP}>
+                <FileItems change={c} onProblem={onProblem} />
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal container={body}>
+        <ContextMenu.Positioner className="z-[1000]">
+          <ContextMenu.Popup className={MENU_POPUP}>
+            <FileItems change={c} onProblem={onProblem} />
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  )
+}
+
+function ChangeCells({ change: c, names }: { change: Change; names: string }) {
+  return (
+    <>
       <span
         role="img"
         aria-label={c.by.length > 0 ? names : 'Changed outside Claude'}
@@ -253,7 +353,7 @@ function ChangeRow({ change: c, onPick }: { change: Change; onPick: () => void }
       </span>
       <span className="bp-change-path">{c.path}</span>
       <span className="bp-change-count">{c.binary ? 'binary' : `+${c.added} −${c.removed}`}</span>
-    </li>
+    </>
   )
 }
 

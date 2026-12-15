@@ -8,6 +8,8 @@ declare global {
   var windowCalls: string[] | undefined
   /** Paths Blueprint asked the desktop to show in their folder. */
   var shownItems: string[] | undefined
+  /** Paths Blueprint asked the desktop to open in their app. */
+  var openedPaths: string[] | undefined
   var openDialogCalls: number | undefined
   var folderClosingSince: number | undefined
   var popoutHidden: boolean | undefined

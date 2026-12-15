@@ -1,5 +1,7 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { type ElectronApplication, expect, test } from '@playwright/test'
-import { launch, popouts, probeCall, probeText, readLog, typeInto } from './launch'
+import { changeRow, launch, launchPrompted, popouts, probeCall, probeText, readLog, typeInto } from './launch'
 
 async function keepingClipboard(app: ElectronApplication, body: () => Promise<void>): Promise<void> {
   const saved = await app.evaluate(({ clipboard }) => clipboard.readText())
@@ -75,5 +77,19 @@ test('the macOS menu is installed', async () => {
   const { app } = await launch()
   const labels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((i) => i.label) ?? [])
   expect(labels).toEqual(['Blueprint', 'File', 'Edit', 'Window'])
+  await app.close()
+})
+
+// Here, with the other clipboard tests, so none runs beside another.
+test("given a Change in a subfolder, when the Developer picks Copy path, then the clipboard holds its path from the Folder's root", async () => {
+  const { app, page, folder } = await launchPrompted()
+  mkdirSync(join(folder, 'src', 'deep'), { recursive: true })
+  writeFileSync(join(folder, 'src', 'deep', 'made.txt'), 'made\n')
+  await keepingClipboard(app, async () => {
+    await app.evaluate(({ clipboard }) => clipboard.writeText(''))
+    await changeRow(page, 'src/deep/made.txt').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Copy path' }).click()
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('src/deep/made.txt')
+  })
   await app.close()
 })

@@ -16,6 +16,13 @@ vi.mock('electron', () => ({
     on: (channel: string, f: (e: { sender: object }, ...args: unknown[]) => unknown) =>
       channels.set(channel, f),
   },
+  shell: {
+    openPath: async () => {
+      touched.push('shell.openPath')
+      return ''
+    },
+    showItemInFolder: () => touched.push('shell.showItemInFolder'),
+  },
   clipboard: {
     writeText: () => touched.push('clipboard.writeText'),
     readText: () => {
@@ -60,6 +67,7 @@ const deps: IpcDeps = {
     setView: reach('review.setView', undefined),
     clearOverlap: reach('review.clearOverlap', undefined),
     diff: reach('review.diff', Promise.resolve({ kind: 'none' })),
+    fileOf: reach('review.fileOf', '/f/a.txt'),
   },
 }
 const routes: IpcRoutes = {
@@ -137,6 +145,8 @@ const VALID: Record<CallName, unknown[]> = {
   setReviewView: [{ range: 'session', visible: true, tabId: null }],
   clearOverlap: ['claude-1'],
   reviewDiff: ['a.txt'],
+  openChange: ['a.txt'],
+  showChange: ['a.txt'],
   getLayout: [],
   saveLayout: [{ grid: {} }],
 }

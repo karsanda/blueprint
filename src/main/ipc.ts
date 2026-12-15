@@ -1,4 +1,4 @@
-import { clipboard, ipcMain, type WebContents } from 'electron'
+import { clipboard, ipcMain, shell, type WebContents } from 'electron'
 import type {
   About,
   Appearance,
@@ -25,7 +25,7 @@ export interface IpcDeps {
   manager: Pick<TerminalManager, 'foreground' | 'write' | 'resize'>
   starts: Pick<TabStarts, 'start' | 'stop'>
   notifier: Pick<NeedsYouNotifier, 'notify'>
-  review: Pick<ReviewService, 'setView' | 'clearOverlap' | 'diff'>
+  review: Pick<ReviewService, 'setView' | 'clearOverlap' | 'diff' | 'fileOf'>
 }
 
 export interface IpcRoutes {
@@ -142,6 +142,17 @@ export function registerIpc(
     setReviewView: ({ deps }, view) => deps.review.setView(view),
     clearOverlap: ({ deps }, tabId) => deps.review.clearOverlap(tabId),
     reviewDiff: ({ deps }, path) => deps.review.diff(path),
+    // Only a file the list shows, so a page cannot open any file it names.
+    openChange: async ({ deps }, path) => {
+      const file = deps.review.fileOf(path)
+      if (!file) return 'It is no longer in Changes.'
+      const problem = await shell.openPath(file)
+      return problem === '' ? null : problem
+    },
+    showChange: ({ deps }, path) => {
+      const file = deps.review.fileOf(path)
+      if (file) shell.showItemInFolder(file)
+    },
     getLayout: ({ deps }) => {
       const folder = deps.folder.folder
       return folder ? (readLayout(layoutFile(userData, folder))?.dockview ?? null) : null
