@@ -32,7 +32,7 @@ function paths(state: ReviewState | undefined): [string, boolean][] | undefined 
 }
 
 test("Claude's edits after a prompt reach the review", async () => {
-  const { page } = await launch({ folder: gitFolder() })
+  const { app, page } = await launch({ folder: gitFolder() })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await watchReview(page)
   await typeInto(page, 'claude-1', 'pww')
@@ -42,26 +42,29 @@ test("Claude's edits after a prompt reach the review", async () => {
       ['claude-1.txt', true],
       ['claude-2.txt', true],
     ])
+  await app.close()
 })
 
 test("a file Claude's shell command makes is Claude's", async () => {
-  const { page } = await launch({ folder: gitFolder() })
+  const { app, page } = await launch({ folder: gitFolder() })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await watchReview(page)
   await typeInto(page, 'claude-1', 'pb')
   await expect.poll(async () => paths(await lastReview(page))).toEqual([['bash-made.txt', true]])
+  await app.close()
 })
 
 test("given Claude Code changes a file through another program's tool, when the Developer views the list, then it shows as Claude's", async () => {
-  const { page } = await launch({ folder: gitFolder() })
+  const { app, page } = await launch({ folder: gitFolder() })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await watchReview(page)
   await typeInto(page, 'claude-1', 'pm')
   await expect.poll(async () => paths(await lastReview(page))).toEqual([['mcp-made.txt', true]])
+  await app.close()
 })
 
 test("Claude Code's own message does not start a new turn", async () => {
-  const { page, log } = await launch({ folder: gitFolder() })
+  const { app, page, log } = await launch({ folder: gitFolder() })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await watchReview(page)
   await typeInto(page, 'claude-1', 'pwg')
@@ -71,6 +74,7 @@ test("Claude Code's own message does not start a new turn", async () => {
   await typeInto(page, 'claude-1', 's')
   await expect.poll(() => readLog(log, 'claude.hooks')).toContain('Stop 204')
   await expect.poll(async () => paths(await lastReview(page))).toEqual([['claude-1.txt', true]])
+  await app.close()
 })
 
 test("Blueprint's snapshots write nothing into the Folder's repository", async () => {
@@ -81,17 +85,18 @@ test("Blueprint's snapshots write nothing into the Folder's repository", async (
     objects: objects(),
     index: statSync(join(folder, '.git/index')).mtimeMs,
   }
-  const { page } = await launch({ folder })
+  const { app, page } = await launch({ folder })
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await watchReview(page)
   await typeInto(page, 'claude-1', 'pws')
   await expect.poll(async () => paths(await lastReview(page))).toEqual([['claude-1.txt', true]])
   expect(objects()).toEqual(before.objects)
   expect(statSync(join(folder, '.git/index')).mtimeMs).toBe(before.index)
+  await app.close()
 })
 
 test('a Folder outside Git still gets every hook answered', async () => {
-  const { page, log } = await launch()
+  const { app, page, log } = await launch()
   await expect.poll(() => probeText(page, 'claude-1')).toContain('claude ready')
   await watchReview(page)
   await typeInto(page, 'claude-1', 'p')
@@ -102,6 +107,7 @@ test('a Folder outside Git still gets every hook answered', async () => {
       kind: 'no-git',
       message: 'Review needs Git. This Folder is not a Git repository.',
     })
+  await app.close()
 })
 
 const rowsOf = (page: Page) => page.locator('[data-tab="changes"] [data-path]')
@@ -113,7 +119,7 @@ async function readyClaude(page: Page): Promise<void> {
 }
 
 test('given a Folder opened for the first time, when it shows, then Claude sits over the shell on the left and Changes on the right', async () => {
-  const { page } = await launch({ folder: gitFolder() })
+  const { app, page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   const group = (title: string) =>
     page.locator('.dv-groupview', {
@@ -131,29 +137,32 @@ test('given a Folder opened for the first time, when it shows, then Claude sits 
   expect(Math.abs(changes.x + changes.width - (dock.x + dock.width))).toBeLessThanOrEqual(10)
   expect(Math.abs(changes.width - dock.width / 2)).toBeLessThanOrEqual(20)
   await expect(page.locator('[data-tab="changes"]')).toHaveAttribute('data-arrangement', 'above')
+  await app.close()
 })
 
 test('given the Developer sent a prompt, when Claude edits two files, then the list shows exactly those two files', async () => {
-  const { page } = await launch({ folder: gitFolder() })
+  const { app, page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pww')
   await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt', 'claude-2.txt'])
   for (const row of await rowsOf(page).all())
     await expect(row.getByRole('img', { name: 'Claude' })).toBeVisible()
+  await app.close()
 })
 
 test("given the Developer edited a file before the prompt, when Claude edits another file, then only Claude's file is listed", async () => {
   const folder = gitFolder()
-  const { page } = await launch({ folder })
+  const { app, page } = await launch({ folder })
   await readyClaude(page)
   appendFileSync(join(folder, 'notes.txt'), 'by the developer\n')
   await typeInto(page, 'claude-1', 'pw')
   await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt'])
+  await app.close()
 })
 
 test('given a formatter changes a file mid-turn, when the Developer views the list, then it shows as changed outside Claude', async () => {
   const folder = gitFolder()
-  const { page } = await launch({ folder })
+  const { app, page } = await launch({ folder })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pw')
   await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt'])
@@ -165,13 +174,14 @@ test('given a formatter changes a file mid-turn, when the Developer views the li
     'data-by',
     'claude',
   )
+  await app.close()
 })
 
 test('given Claude changed a file, when the Developer pulls commits into the Folder, then the files the pull brought in are not listed', async () => {
   const folder = gitFolder()
   const upstream = mkdtempSync(join(tmpdir(), 'blueprint-e2e-upstream-'))
   gitIn(upstream, 'clone', '-q', folder, '.')
-  const { page } = await launch({ folder })
+  const { app, page } = await launch({ folder })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pw')
   await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt'])
@@ -190,25 +200,28 @@ test('given Claude changed a file, when the Developer pulls commits into the Fol
     'data-by',
     'claude',
   )
+  await app.close()
 })
 
 test('given the Folder is not under Git, when the Developer opens the review, then System explains that review needs Git', async () => {
-  const { page } = await launch()
+  const { app, page } = await launch()
   await expect(page.locator('[data-tab="changes"]')).toContainText(
     'Review needs Git. This Folder is not a Git repository.',
   )
+  await app.close()
 })
 
 test('This turn says there is no prompt yet before the first prompt', async () => {
-  const { page } = await launch({ folder: gitFolder() })
+  const { app, page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   await expect(page.locator('[data-tab="changes"]')).toContainText(
     'No prompt yet. Changes show here after your first prompt.',
   )
+  await app.close()
 })
 
 test('given two prompts in one session, when the Developer chooses This session, then Changes from both turns are listed', async () => {
-  const { page } = await launch({ folder: gitFolder() })
+  const { app, page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pwsp')
   await typeInto(page, 'claude-1', 'w')
@@ -217,10 +230,11 @@ test('given two prompts in one session, when the Developer chooses This session,
   await session.click()
   await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt', 'claude-2.txt'])
   await expect(session).toHaveAttribute('aria-pressed', 'true')
+  await app.close()
 })
 
 test("given a session's Changes, when the Developer clears the conversation, then This session still lists them", async () => {
-  const { page, log } = await launch({ folder: gitFolder() })
+  const { app, page, log } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pwsc')
   // The fake clears only after the posts typed before it, as Claude Code would.
@@ -230,6 +244,7 @@ test("given a session's Changes, when the Developer clears the conversation, the
   await typeInto(page, 'claude-1', 'pw')
   await page.getByRole('button', { name: 'This session' }).click()
   await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt', 'claude-2.txt'])
+  await app.close()
 })
 
 test('the review stops refreshing while the Changes pane is hidden', async () => {
@@ -271,6 +286,7 @@ test('the review stops refreshing while the Changes pane is hidden', async () =>
   expect(await listed()).not.toContain('README.md')
   await page.locator('.dv-tab', { hasText: 'Changes' }).click()
   await expect.poll(listed, { timeout: 5000 }).toContain('README.md')
+  await app.close()
 })
 
 const diffRows = (page: Page, kind: 'add' | 'del') =>
@@ -278,18 +294,19 @@ const diffRows = (page: Page, kind: 'add' | 'del') =>
 const pick = (page: Page, path: string) => page.locator(`[data-tab="changes"] [data-path="${path}"]`).click()
 
 test('given a listed file, when the Developer picks it, then the difference shows its added and removed lines', async () => {
-  const { page } = await launch({ folder: gitFolder() })
+  const { app, page } = await launch({ folder: gitFolder() })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pe')
   await pick(page, 'notes.txt')
   await expect(diffRows(page, 'del')).toContainText('notes: first line')
   await expect(diffRows(page, 'add')).toContainText('notes: changed by Claude')
   await expect(page.locator('[data-tab="changes"] [data-part="difference"] svg.bp-cloud')).toHaveCount(1)
+  await app.close()
 })
 
 test('a change outside Claude has no revision cloud', async () => {
   const folder = gitFolder()
-  const { page, log } = await launch({ folder })
+  const { app, page, log } = await launch({ folder })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'p')
   await expect.poll(() => readLog(log, 'claude.hooks')).toContain('UserPromptSubmit 204')
@@ -297,11 +314,12 @@ test('a change outside Claude has no revision cloud', async () => {
   await pick(page, 'README.md')
   await expect(diffRows(page, 'add')).toContainText('Edited by the Developer.')
   await expect(page.locator('[data-tab="changes"] [data-part="difference"] svg.bp-cloud')).toHaveCount(0)
+  await app.close()
 })
 
 test('the difference follows a file that changes again', async () => {
   const folder = gitFolder()
-  const { page } = await launch({ folder })
+  const { app, page } = await launch({ folder })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pe')
   await pick(page, 'notes.txt')
@@ -310,11 +328,12 @@ test('the difference follows a file that changes again', async () => {
   await expect(diffRows(page, 'add').filter({ hasText: 'notes: third line' })).toHaveCount(1, {
     timeout: 5000,
   })
+  await app.close()
 })
 
 test('the difference follows a file that changes again with the same counts', async () => {
   const folder = gitFolder()
-  const { page } = await launch({ folder })
+  const { app, page } = await launch({ folder })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'pe')
   await pick(page, 'notes.txt')
@@ -325,11 +344,12 @@ test('the difference follows a file that changes again with the same counts', as
     readFileSync(notes, 'utf8').replace('notes: changed by Claude', 'notes: changed again'),
   )
   await expect(diffRows(page, 'add')).toContainText('notes: changed again', { timeout: 5000 })
+  await app.close()
 })
 
 test('a new file and a deleted file show whole, and a binary file says so', async () => {
   const folder = gitFolder()
-  const { page, log } = await launch({ folder })
+  const { app, page, log } = await launch({ folder })
   await readyClaude(page)
   await typeInto(page, 'claude-1', 'p')
   await expect.poll(() => readLog(log, 'claude.hooks')).toContain('UserPromptSubmit 204')
@@ -342,6 +362,7 @@ test('a new file and a deleted file show whole, and a binary file says so', asyn
   writeFileSync(join(folder, 'image.bin'), Buffer.from([0, 1, 0, 2, 0, 3]))
   await pick(page, 'image.bin')
   await expect(page.locator('[data-tab="changes"] [data-part="difference"]')).toContainText('Binary file.')
+  await app.close()
 })
 
 test("given a session's Changes, when the Developer reopens the Folder, then This session still lists them as Claude's", async () => {

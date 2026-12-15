@@ -91,28 +91,19 @@ function running(child: ChildProcess): boolean {
 
 /**
  * Records what each thread of a process still running after its quit is doing, so a run shows where its exit
- * waits (#74). CI uploads `quit-samples/`. Most slow exits had no threads left that `sample` could see: the
- * process waited inside macOS. `spindump` records each thread's kernel side too, and needs root, which CI's
- * runner gives without a password. `sample` remains for a Mac where sudo asks.
+ * waits (#74). CI uploads `quit-samples/`. `spindump` showed the same as `sample` but snapshots the whole system,
+ * which made the macOS job take 19 minutes instead of 10. Electron's Breakpad symbols name its frames.
  */
 async function sampleSlowExit(pid: number, n: number, record: (line: string) => void): Promise<void> {
   const dir = join(root, 'quit-samples')
   mkdirSync(dir, { recursive: true })
   const base = join(dir, `worker-${process.pid}-app-${n}`)
-  let title = ''
-  try {
-    title = test.info().titlePath.join(' › ')
-  } catch {
-    // Outside a test.
-  }
-  // The dump may belong to root, so the test's name goes in a file of its own.
-  writeFileSync(`${base}.test.txt`, `${title}\n`)
+  writeFileSync(`${base}.test.txt`, `${testTitle()}\n`)
   const file = `${base}.txt`
+  const args = [String(pid), '1', '-mayDie', '-file', file]
   try {
-    await runTool('sudo', ['-n', 'spindump', String(pid), '1', '10', '-file', file])
-      // Readable, so CI can upload it.
-      .then(() => runTool('sudo', ['-n', 'chmod', 'a+r', file]))
-      .catch(() => runTool('sample', [String(pid), '1', '-mayDie', '-file', file]))
+    // A signed Electron may refuse `sample` its task port; CI's runner has passwordless sudo.
+    await runTool('sample', args).catch(() => runTool('sudo', ['-n', 'sample', ...args]))
     record(`sampled into ${file}`)
   } catch (error) {
     record(`could not sample: ${String(error)}`)
@@ -120,6 +111,31 @@ async function sampleSlowExit(pid: number, n: number, record: (line: string) => 
 }
 
 let launches = 0
+
+/** This worker's launches, to find any that a test left running (#74). */
+let launched: { child: ChildProcess; testId: string | undefined; title: string; n: number }[] = []
+
+/**
+ * Ends the apps that earlier tests left running, and records each for the run's summary. A CI macOS dump showed
+ * a worker with two such apps still running minutes later, which load the runner (#74).
+ */
+function endLeftApps(): void {
+  const id = testId()
+  for (const app of launched) {
+    if (app.testId === id || !running(app.child)) continue
+    appendFileSync(join(e2eRoot(), 'leaks.tsv'), `${app.title}\n`)
+    app.child.kill('SIGKILL')
+  }
+  launched = launched.filter((app) => app.testId === id && running(app.child))
+}
+
+function testTitle(): string {
+  try {
+    return test.info().titlePath.join(' › ')
+  } catch {
+    return ''
+  }
+}
 
 /** One line per quit, read by the global teardown for the run's summary of quit times (#74). */
 function recordQuit(ms: number, killed: boolean): void {
@@ -198,6 +214,8 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   const app = await electron.launch({ args: [...args, ...(folder ? [folder] : [])], cwd: tmp, env })
   const child = app.process()
   record(`launched, pid ${child.pid}`)
+  endLeftApps()
+  launched.push({ child, testId: testId(), title: testTitle(), n })
   child.stdout?.on('data', (chunk: Buffer) => record(`stdout: ${chunk.toString().trimEnd()}`))
   child.stderr?.on('data', (chunk: Buffer) => record(`stderr: ${chunk.toString().trimEnd()}`))
   child.on('exit', (code, signal) => record(`exited, code ${code}, signal ${signal}`))
