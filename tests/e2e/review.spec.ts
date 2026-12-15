@@ -234,8 +234,12 @@ test("given a session's Changes, when the Developer clears the conversation, the
 
 test('the review stops refreshing while the Changes pane is hidden', async () => {
   const folder = gitFolder()
-  const { page, log } = await launch({ folder })
+  const { app, page, log } = await launch({ folder })
   await readyClaude(page)
+  // A window coming to the front refreshes even a hidden pane, by design: the pane may show in a pop-out while
+  // the main window is hidden (popout.spec.ts checks it). Where windows show, as on macOS, that focus can come
+  // late, after the write below (#115). This test is about the 2-second refresh, so focus is taken out of play.
+  await app.evaluate(({ app: electron }) => electron.removeAllListeners('browser-window-focus'))
   const target = (await page
     .locator('.dv-groupview', { has: page.locator('.dv-tab', { hasText: 'Shell' }) })
     .locator('.dv-content-container')
@@ -257,6 +261,8 @@ test('the review stops refreshing while the Changes pane is hidden', async () =>
   const states = () => page.evaluate(() => (window.reviewStates ?? []).map((s) => s.kind))
   await expect.poll(states).toContain('changes')
   writeFileSync(join(folder, 'README.md'), 'changed while hidden\n')
+  // As macOS may: a late focus, which must change nothing now.
+  await app.evaluate(({ app: electron }) => electron.emit('browser-window-focus'))
   await page.waitForTimeout(3000)
   const listed = () =>
     page.evaluate(() =>
