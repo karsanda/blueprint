@@ -189,6 +189,10 @@ process.stdin.on('data', (buf) => {
       process.exit(3)
     }
     if (isClaude) hookKeys[k]?.()
+    // A long conversation to scroll back through.
+    if (k === 'L') for (let i = 1; i <= 500; i++) process.stdout.write(`line ${i}\r\n`)
+    // Takes the mouse, as a program that reads clicks and the wheel does.
+    if (k === 'M') process.stdout.write('\x1b[?1000h\x1b[?1006h')
   }
   const key = buf.length === 1 ? String.fromCharCode(buf[0]) : ''
   if (key === 'f' && program === 'fake-shell') {
