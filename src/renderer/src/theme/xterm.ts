@@ -1,3 +1,4 @@
+import type { ISearchOptions } from '@xterm/addon-search'
 import type { ITheme } from '@xterm/xterm'
 import type { Theme } from '../../../shared/api'
 
@@ -89,4 +90,24 @@ export const XTERM_THEMES: Record<Theme, ITheme> = {
     selectionBackground: 'rgba(169,182,198,.25)',
     ...ANSI_DARK,
   },
+}
+
+type FindMarks = NonNullable<ISearchOptions['decorations']>
+
+const marks = (match: string, active: string, border: string): FindMarks => ({
+  matchBackground: match,
+  activeMatchBackground: active,
+  activeMatchBorder: border,
+  matchOverviewRuler: border,
+  activeMatchColorOverviewRuler: border,
+})
+
+/**
+ * Matches of a find (#123): the theme's amber blended into the background, 25% for every match and more for
+ * the one found, with an amber border. Text on them stands at least 4.5 times as bright.
+ */
+export const FIND_MARKS: Record<Theme, FindMarks> = {
+  blueprint: marks('#505248', '#5c5a47', '#ffc23d'),
+  light: marks('#dfceb2', '#d5b482', '#b86e00'),
+  dark: marks('#4a3f24', '#564825', '#ffc23d'),
 }

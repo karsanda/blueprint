@@ -38,6 +38,18 @@ test('Ctrl+C and Ctrl+V go to the program', () => {
   expect(terminalKeyAction(key('C', { ctrl: true, shift: true, alt: true }))).toBeNull()
 })
 
+test('Ctrl+Shift+F finds, and Ctrl+F stays with the program', () => {
+  expect(terminalKeyAction(key('F', cs))).toBe('find')
+  expect(terminalKeyAction(key('f', { ctrl: true }))).toBeNull()
+  expect(terminalKeyAction(key('F', csa))).toBeNull()
+})
+
+test('Cmd+F finds on macOS only', () => {
+  expect(terminalKeyAction(key('f', { meta: true }), true)).toBe('find')
+  expect(terminalKeyAction(key('f', { meta: true }))).toBeNull()
+  expect(terminalKeyAction(key('f', { meta: true, shift: true }), true)).toBeNull()
+})
+
 test('only keydown acts', () => {
   expect(terminalKeyAction(key('V', { ctrl: true, shift: true }, 'keyup'))).toBeNull()
 })

@@ -34,12 +34,13 @@ flowchart LR
     Keys([Look up the keys])
     Size([Choose the text size])
     About([Check which versions I run])
+    Find([Find text in a terminal])
     Act([Act on a changed file])
   end
   ClaudeCode[Claude Code]
   OS[Operating system]
   Git[Git]
-  Developer --> Talk & Several & Know & Shell & Arrange & Review & Folders & Theme & Keys & Size & About & Act
+  Developer --> Talk & Several & Know & Shell & Arrange & Review & Folders & Theme & Keys & Size & About & Find & Act
   Several -. include .-> Talk
   Act -. extend .-> Review
   Talk & Several & Know & Folders & About --- ClaudeCode
@@ -82,6 +83,7 @@ flowchart LR
 | [Choose the text size](blueprint/choose_the_text_size.md) | The Developer reads Blueprint at a size that suits their eyes and their screen. | 1 | 2 of 2 | draft |
 | [Check which versions I run](blueprint/check_which_versions_i_run.md) | The Developer sees which Blueprint and Claude Code they run. | 2 | 2 of 2 | draft |
 | [Look up the keys](blueprint/look_up_the_keys.md) | The Developer finds the key for what they want to do without leaving Blueprint. | 2 | 3 of 3 | draft |
+| [Find text in a terminal](blueprint/find_text_in_a_terminal.md) | The Developer finds earlier text in a Claude session or a shell without reading back through it. | 1 | 3 of 3 | draft |
 
 ## usecase
 

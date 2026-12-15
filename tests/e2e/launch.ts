@@ -336,6 +336,13 @@ export async function probeScroll(
   return page.evaluate(`(${probe.toString()})().scroll(${JSON.stringify(tabId)})`)
 }
 
+export async function probeSelection(
+  page: Page,
+  tabId: string,
+): Promise<{ text: string; row: number } | null> {
+  return page.evaluate(`(${probe.toString()})().selection(${JSON.stringify(tabId)})`)
+}
+
 export async function probeRenders(page: Page, tabId: string): Promise<number> {
   return page.evaluate(`(${probe.toString()})().renders(${JSON.stringify(tabId)})`)
 }
