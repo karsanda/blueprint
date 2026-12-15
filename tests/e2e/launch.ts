@@ -386,6 +386,19 @@ export function gitFolder(): string {
   return dir
 }
 
+/** A Git Folder whose Claude session has sent a prompt, so its Changes count from now. */
+export async function launchPrompted(): Promise<Launched> {
+  const run = await launch({ folder: gitFolder() })
+  await expect.poll(() => probeText(run.page, 'claude-1')).toContain('claude ready')
+  await typeInto(run.page, 'claude-1', 'p')
+  await expect.poll(() => readLog(run.log, 'claude.hooks')).toContain('UserPromptSubmit 204')
+  return run
+}
+
+export function changeRow(page: Page, path: string): Locator {
+  return page.locator(`[data-tab="changes"] [data-path="${path}"]`)
+}
+
 export async function watchReview(page: Page): Promise<void> {
   await page.evaluate(() => {
     window.reviewStates = []

@@ -34,15 +34,18 @@ flowchart LR
     Keys([Look up the keys])
     Size([Choose the text size])
     About([Check which versions I run])
+    Act([Act on a changed file])
   end
   ClaudeCode[Claude Code]
   OS[Operating system]
   Git[Git]
-  Developer --> Talk & Several & Know & Shell & Arrange & Review & Folders & Theme & Keys & Size & About
+  Developer --> Talk & Several & Know & Shell & Arrange & Review & Folders & Theme & Keys & Size & About & Act
   Several -. include .-> Talk
+  Act -. extend .-> Review
   Talk & Several & Know & Folders & About --- ClaudeCode
   Know & Shell & Folders & Theme & About --- OS
   Review --- Git
+  Act --- OS
 ```
 
 ---
@@ -67,6 +70,7 @@ flowchart LR
 | Use case | Goal | Slices | Work items done | Status |
 | --- | --- | --- | --- | --- |
 | [Review what Claude changed](blueprint/review_what_claude_changed.md) | The Developer sees which files Claude changed in a turn and how, without opening an editor. | 6 | 14 of 14 | draft |
+| [Act on a changed file](blueprint/act_on_a_changed_file.md) | The Developer takes a Change from the list to their editor, their file manager or a prompt, without looking for the file. | 1 | 2 of 2 | draft |
 
 ## workspace
 

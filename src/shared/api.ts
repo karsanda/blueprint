@@ -210,6 +210,10 @@ export interface BlueprintApi {
   setReviewView(view: ReviewView): void
   clearOverlap(tabId: string): void
   reviewDiff(path: string): Promise<FileDiff>
+  /** Opens a listed Change in the desktop's app for it; the desktop's answer when it cannot, else null. */
+  openChange(path: string): Promise<string | null>
+  /** Shows a listed Change in the desktop's file manager. */
+  showChange(path: string): void
   getLayout(): Promise<unknown>
   saveLayout(layout: unknown): void
 }

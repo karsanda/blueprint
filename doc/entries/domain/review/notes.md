@@ -4,7 +4,7 @@ title: Review
 description: How Blueprint records the Folder's state, computes Changes and tells who made them
 ---
 
-Code-level detail for [Review what Claude changed](../../usecase/blueprint/review_what_claude_changed.md). Snapshots and diffs were proven in the feasibility prototype. The timing and attribution rules were checked against Claude Code 2.1.330 on 2026-11-21 (see [Claude sessions](../claude_sessions/notes.md)).
+Code-level detail for [Review what Claude changed](../../usecase/blueprint/review_what_claude_changed.md) and [Act on a changed file](../../usecase/blueprint/act_on_a_changed_file.md). Snapshots and diffs were proven in the feasibility prototype. The timing and attribution rules were checked against Claude Code 2.1.330 on 2026-11-21 (see [Claude sessions](../claude_sessions/notes.md)).
 
 ## Snapshots
 
@@ -145,6 +145,15 @@ The list of Changes and the difference of the picked one share one pane, Changes
 - Why Resizable: the other way considered was a divider of our own. It needs no library, but its drag, keys and accessibility labels would all be ours. Resizable gives both directions, the keys and an accessible separator, and moves toward more shadcn/ui components ([#33](https://github.com/karsanda/blueprint/issues/33)). Its cost is one dependency.
 - The 2-second refresh runs while the pane is shown and its window is in view, as before.
 - Main owns the snapshots and the git calls. How the list and the difference reach the renderer is left to the build.
+
+## Act on a changed file
+
+A menu on each row of the list ([#126](https://github.com/karsanda/blueprint/issues/126)): Base UI's `ContextMenu` on a right-click, and a `Menu` behind a `…` button that shows on the row's hover or focus. Both hold the same items, which open in the pane's own window, so they work in a pop-out.
+
+- Open calls `openChange`, which runs `shell.openPath`: the desktop's app for the file, as a double-click in the file manager would. When the desktop answers with a problem, such as no app for the file, the list shows it in a note. Show in folder calls `showChange`, which runs `shell.showItemInFolder`. Copy path writes the path from the Folder's root, as the list shows it, through the clipboard call the terminals use.
+- Main opens or shows only a file the page was last sent as a Change, and only inside the Folder (`ReviewService.fileOf`). So a page cannot have the desktop open any file it names, including a path with `..`. A deleted file has nothing to open or show; its menu offers Copy path only.
+- Opening runs the desktop's choice for the file. For a script or a launcher, that choice is the desktop's: Blueprint adds no check of its own, as a file manager adds none.
+- The e2e tests replace `shell.openPath` and `shell.showItemInFolder` in main, so no app or file manager opens on the desktop running them.
 
 ## Drawing the difference
 

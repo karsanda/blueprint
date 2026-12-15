@@ -143,6 +143,8 @@ export const CALLS = {
   setReviewView: send('review:view', 'folder', args(isReviewView)),
   clearOverlap: send('review:clear-overlap', 'folder', args(isString)),
   reviewDiff: invoke('review:diff', 'folder', args(isString)),
+  openChange: invoke('review:open', 'folder', args(isString)),
+  showChange: send('review:show', 'folder', args(isString)),
   getLayout: invoke('layout:get', 'folder'),
   // Dockview's own JSON, which main only stores.
   saveLayout: send('layout:save', 'folder', args(anything)),

@@ -206,6 +206,24 @@
   font-size: var(--bp-size-count);
   color: var(--bp-muted);
 }
+/* Shown on the row's hover or focus, and while its menu is open; it keeps its room, so nothing shifts. */
+.bp-change-menu {
+  flex: none;
+  align-self: center;
+  display: flex;
+  padding: 0 2px;
+  color: var(--bp-muted);
+  opacity: 0;
+}
+.bp-changes-list li:hover .bp-change-menu,
+.bp-changes-list li:focus-within .bp-change-menu,
+.bp-change-menu[aria-expanded='true'],
+.bp-change-menu:focus-visible {
+  opacity: 1;
+}
+.bp-change-menu:hover {
+  color: var(--bp-ink);
+}
 
 /* The difference: one row per line, a revision cloud round each block Claude changed. */
 .bp-diff {
