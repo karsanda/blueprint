@@ -338,39 +338,40 @@ export async function typeInto(page: Page, tabId: string, text: string): Promise
   await page.keyboard.type(text)
 }
 
-export function gitFolder(): string {
-  const dir = mkdtempSync(join(e2eRoot(), 'blueprint-e2e-git-'))
-  writeFileSync(join(dir, 'notes.txt'), 'notes: first line\nnotes: second line\n')
-  writeFileSync(join(dir, 'README.md'), '# Test Folder\n\nA Folder for review tests.\n')
-  // Keep the Developer's global and system git config out.
+/** Runs git in `dir`, without the Developer's global and system git config. */
+export function gitIn(dir: string, ...args: string[]): void {
   const env = {
     ...process.env,
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
   }
-  const git = (...args: string[]): void => {
-    execFileSync(
-      'git',
-      [
-        '-c',
-        'user.name=t',
-        '-c',
-        'user.email=t@example.invalid',
-        '-c',
-        'commit.gpgsign=false',
-        // Background maintenance's lock file would come and go under a test that compares objects.
-        '-c',
-        'maintenance.auto=false',
-        '-c',
-        'gc.auto=0',
-        ...args,
-      ],
-      { cwd: dir, stdio: 'ignore', env },
-    )
-  }
-  git('init', '-q')
-  git('add', '-A')
-  git('commit', '-q', '-m', 'Start')
+  execFileSync(
+    'git',
+    [
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      // Background maintenance's lock file would come and go under a test that compares objects.
+      '-c',
+      'maintenance.auto=false',
+      '-c',
+      'gc.auto=0',
+      ...args,
+    ],
+    { cwd: dir, stdio: 'ignore', env },
+  )
+}
+
+export function gitFolder(): string {
+  const dir = mkdtempSync(join(e2eRoot(), 'blueprint-e2e-git-'))
+  writeFileSync(join(dir, 'notes.txt'), 'notes: first line\nnotes: second line\n')
+  writeFileSync(join(dir, 'README.md'), '# Test Folder\n\nA Folder for review tests.\n')
+  gitIn(dir, 'init', '-q')
+  gitIn(dir, 'add', '-A')
+  gitIn(dir, 'commit', '-q', '-m', 'Start')
   return dir
 }
 

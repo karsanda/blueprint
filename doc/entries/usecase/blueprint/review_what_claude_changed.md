@@ -42,6 +42,8 @@ Changes count from the moment the Developer sent the prompt. Edits the Developer
 
 - **A7. Resize the list:** At step 6, Developer drags the line between the list and the difference, or moves it with the arrow keys. System resizes both. They keep their sizes when the Folder opens again.
 
+- **A8. Git brings in commits:** At step 4, the Developer or Claude Code pulls, rebases or switches branch. System leaves out the files Git wrote for it. A change made before it stays listed, also after a commit.
+
 ---
 
 ## Slices
@@ -53,6 +55,7 @@ Changes count from the moment the Developer sent the prompt. Edits the Developer
 | 3. Slow Folders | A6 | 1 of 1 | 1 |
 | 4. One pane | Basic Flow steps 4 to 6, A7 | 3 of 3 | 6 |
 | 5. Long lines | Basic Flow step 6 | 1 of 1 | 1 |
+| 6. Pulls | A8 | 1 of 1 | 1 |
 
 ### Slice 1: This turn
 
@@ -138,6 +141,20 @@ A line wider than the pane wraps beside its line numbers, as on GitHub and GitLa
 
 - Given a line wider than the pane, when the Developer picks its file, then it wraps and nothing scrolls sideways.
 
+### Slice 6: Pulls
+
+A pull brings in a teammate's commits. Their files are not the Developer's to review here.
+
+**Covers:** A8.
+
+**Work items:**
+
+- [x] Leave out the files a pull, a rebase or a checkout writes ([#120](https://github.com/karsanda/blueprint/issues/120))
+
+**Test cases:**
+
+- Given Claude changed a file, when the Developer pulls commits into the Folder, then the files the pull brought in are not listed.
+
 ---
 
 ## Known gaps
@@ -145,6 +162,8 @@ A line wider than the pane wraps beside its line numbers, as on GitHub and GitLa
 - Claude Code can leave a command running in the background. Files it changes later show as changed outside Claude.
 - A file the Developer edits while Claude Code runs or awaits a command or another program's tool counts as Claude's.
 - A file that both Claude Code and the Developer changed shows as Claude's.
+- A file that a pull also changes after someone changed it lists the pull's lines too.
+- A file changed and committed in the middle of a pull, before System reads the Folder again, may be left out.
 
 ## Terms
 

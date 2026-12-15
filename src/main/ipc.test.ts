@@ -90,7 +90,11 @@ const appearance: AppearanceRoute = {
 const preferences: PreferencesRoute = {
   get: reach('preferences.get', { textSize: 'default', notifications: true, claudeOptions: '' }),
   set: reach('preferences.set', null),
-  about: reach('preferences.about', Promise.resolve({ version: '1', system: 'Linux', claude: null })),
+  about: reach(
+    'preferences.about',
+    Promise.resolve({ version: '1', system: 'Linux', claude: null, log: null }),
+  ),
+  showLog: reach('preferences.showLog', undefined),
 }
 registerIpc(routes, userData, appearance, preferences)
 afterAll(() => rmSync(userData, { recursive: true, force: true }))
@@ -119,6 +123,7 @@ const VALID: Record<CallName, unknown[]> = {
   getPreferences: [],
   setPreferences: [{ notifications: false }],
   getAbout: [],
+  showLog: [],
   startTerminal: [{ tabId: 'claude-1', kind: 'claude', cols: 80, rows: 24 }],
   stopTerminal: ['claude-1'],
   foregroundProgram: ['shell-1'],

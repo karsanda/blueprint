@@ -168,7 +168,19 @@ export function AboutSection() {
         <dd className="font-mono text-bp-ink">{about?.system ?? '…'}</dd>
         <dt className="text-bp-muted">Claude Code</dt>
         <dd className="font-mono break-all text-bp-ink">{claude()}</dd>
+        <dt className="text-bp-muted">Log</dt>
+        <dd data-testid="log-path" className="font-mono break-all text-bp-ink">
+          {about ? (about.log ?? 'Blueprint could not start a log for this launch.') : '…'}
+        </dd>
       </dl>
+      {about?.log && (
+        <>
+          <p className={note}>Attach the log to a bug report. It holds no terminal text, prompts or files.</p>
+          <Button className="self-start" onClick={() => window.blueprint.showLog()}>
+            Show log
+          </Button>
+        </>
+      )}
     </div>
   )
 }

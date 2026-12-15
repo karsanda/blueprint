@@ -142,3 +142,29 @@ test('tabs have no close action until a closed tab can be reopened', async () =>
   expect(() => process.kill(pid, 0)).not.toThrow()
   await app.close()
 })
+
+test('given a pane holds a shell and a Claude session, when the Developer clicks its add button, then they choose a Claude session or a shell', async () => {
+  const { app, page } = await launch()
+  await ready(page)
+  // Each pane adds a tab under the same sign, whatever it holds.
+  for (const [title, name] of [
+    ['Claude', 'New Claude session'],
+    ['Shell', 'New shell'],
+  ] as const) {
+    await expect(groupWith(page, title).getByRole('button', { name }).locator('svg.lucide-plus')).toHaveCount(
+      1,
+    )
+  }
+  const target = await box(groupWith(page, 'Claude').locator('.dv-content-container'))
+  await dropTab(page, 'Shell', target.x + target.width / 2, target.y + target.height / 2)
+  const both = groupWith(page, 'Claude')
+  expect(await tabTitles(both)).toEqual(['Claude', 'Shell'])
+  // One add button, not two alike.
+  await expect(both.locator('.dv-right-actions-container svg.lucide-plus')).toHaveCount(1)
+  await both.getByRole('button', { name: 'New tab' }).click()
+  await expect(page.getByRole('menuitem', { name: 'New Claude session' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'New shell' }).click()
+  await expect.poll(() => tabTitles(both)).toEqual(['Claude', 'Shell', 'Shell 2'])
+  await expect.poll(() => probeText(page, 'shell-2')).toContain('fake-shell ready')
+  await app.close()
+})
