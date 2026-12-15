@@ -290,6 +290,9 @@ export class FolderWindow implements IpcRoutes {
       case 'toggle-sidebar':
         this.setSidebar(!this.sidebar)
         return
+      case 'palette':
+        this.hosts.shown?.runtime.openPalette()
+        return
       case 'show-folder': {
         const host = this.hosts.entries[action.index]
         if (host) this.show(host.id)

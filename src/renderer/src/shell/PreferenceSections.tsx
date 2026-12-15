@@ -4,13 +4,7 @@ import { TEXT_SIZES } from '../../../shared/preferences'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-
-const SIZE_LABEL: Record<TextSize, string> = {
-  smaller: 'Smaller',
-  default: 'Default',
-  larger: 'Larger',
-  largest: 'Largest',
-}
+import { SIZE_LABEL } from './labels'
 
 const heading = 'text-bp-head'
 const note = 'text-[12px] text-bp-muted'

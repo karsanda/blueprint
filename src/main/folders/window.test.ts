@@ -44,6 +44,7 @@ const fakes = vi.hoisted(() => {
     hooks: [] as [string, string][],
     refreshed: [] as string[],
     focused: [] as [string, string][],
+    palettes: [] as string[],
   }
 })
 
@@ -95,6 +96,9 @@ vi.mock('./runtime', () => ({
           },
           focusTab: (tabId: string) => {
             fakes.focused.push([folder, tabId])
+          },
+          openPalette: () => {
+            fakes.palettes.push(folder)
           },
         }),
   ),
@@ -151,6 +155,7 @@ beforeEach(() => {
   vi.mocked(openRuntime).mockClear()
   fakes.views.length = 0
   fakes.failing.clear()
+  fakes.palettes.length = 0
   fakes.hooks.length = 0
   fakes.refreshed.length = 0
   fakes.focused.length = 0
@@ -242,6 +247,15 @@ describe('FolderWindow', () => {
     fakes.views[0]?.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
     folders.runKey({ kind: 'next-needs-you', from: null }, page)
     expect(fakes.focused).toEqual([])
+  })
+
+  it('opens the palette in the shown Folder, for a key from the shell page', async () => {
+    const folders = folderWindow()
+    folders.runKey({ kind: 'palette' }, new BrowserWindow().webContents)
+    await folders.add('/a')
+    await folders.add('/b')
+    folders.runKey({ kind: 'palette' }, new BrowserWindow().webContents)
+    expect(fakes.palettes).toEqual(['/b'])
   })
 
   it('ignores a status from a page that is no Folder page', async () => {

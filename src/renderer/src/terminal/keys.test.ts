@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { folderKeyAction, terminalKeyAction, workspaceKeyAction } from './keys'
+import { folderKeyAction, paletteKey, terminalKeyAction, workspaceKeyAction } from './keys'
 
 const codeOf = (k: string): string =>
   /^[a-z]$/i.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : k
@@ -48,6 +48,15 @@ test('Cmd+F finds on macOS only', () => {
   expect(terminalKeyAction(key('f', { meta: true }), true)).toBe('find')
   expect(terminalKeyAction(key('f', { meta: true }))).toBeNull()
   expect(terminalKeyAction(key('f', { meta: true, shift: true }), true)).toBeNull()
+})
+
+test('Ctrl+Shift+P opens the palette, and Cmd+Shift+P on macOS', () => {
+  expect(paletteKey(key('P', cs))).toBe(true)
+  expect(paletteKey(key('p', { ctrl: true }))).toBe(false)
+  expect(paletteKey(key('P', csa))).toBe(false)
+  expect(paletteKey(key('P', { meta: true, shift: true }), true)).toBe(true)
+  expect(paletteKey(key('P', { meta: true, shift: true }))).toBe(false)
+  expect(paletteKey(key('P', cs, 'keyup'))).toBe(false)
 })
 
 test('only keydown acts', () => {

@@ -1,8 +1,10 @@
 import { Settings as SettingsIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FoldersState } from '../../../shared/api'
-import { folderKeyAction } from '../terminal/keys'
+import { folderKeyAction, paletteKey } from '../terminal/keys'
+import { paletteEntries, runAppAction } from './actions'
 import { OpenFolder } from './OpenFolder'
+import { Palette } from './Palette'
 import { Settings } from './Settings'
 import { Sidebar } from './Sidebar'
 
@@ -21,22 +23,33 @@ export function Shell() {
   }, [])
 
   const settingsOpen = state?.settings ?? false
+  const folderShows = !settingsOpen && (state?.shown ?? null) !== null
+  const [palette, setPalette] = useState(false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (settingsOpen && e.key === 'Escape' && !e.isComposing) {
+      const overlay = document.querySelector('[role="dialog"], [role="menu"]')
+      if (settingsOpen && e.key === 'Escape' && !e.isComposing && !overlay) {
         e.preventDefault()
         closeSettings()
         return
       }
+      if (paletteKey(e, window.blueprint.platform === 'darwin') && !overlay) {
+        e.preventDefault()
+        e.stopPropagation()
+        // A shown Folder's page lies over this one, so the palette opens there.
+        if (folderShows) window.blueprint.runFolderKey({ kind: 'palette' })
+        else setPalette(true)
+        return
+      }
       const action = folderKeyAction(e)
-      if (!action || document.querySelector('[role="dialog"], [role="menu"]')) return
+      if (!action || overlay) return
       e.preventDefault()
       e.stopPropagation()
       window.blueprint.runFolderKey(action)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [settingsOpen])
+  }, [settingsOpen, folderShows])
 
   useEffect(() => {
     const el = area.current
@@ -84,6 +97,17 @@ export function Shell() {
           )}
         </main>
       </div>
+      <Palette
+        open={palette}
+        entries={paletteEntries({
+          platform: window.blueprint.platform,
+          inFolder: false,
+          terminal: false,
+          folders: state?.open ?? [],
+        })}
+        onClose={() => setPalette(false)}
+        onRun={(id) => runAppAction(id, null)}
+      />
     </div>
   )
 }

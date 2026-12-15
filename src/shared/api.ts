@@ -56,6 +56,8 @@ export type FolderKeyAction =
   | { kind: 'show-folder'; index: number }
   /** From the tab with the keyboard, or null where none has it, such as the sidebar. */
   | { kind: 'next-needs-you'; from: string | null }
+  /** From the shell page while a Folder shows: the palette opens in that Folder's page, which lies over it. */
+  | { kind: 'palette' }
 
 /** A Claude tab that shows Needs you, since when, in milliseconds since the epoch. */
 export interface WaitingTab {
@@ -204,6 +206,7 @@ export interface BlueprintApi {
   readClipboard(): Promise<string>
   notify(tabId: string, tabTitle: string): void
   onFocusTab(cb: (tabId: string) => void): () => void
+  onPalette(cb: () => void): () => void
   onReviewUpdate(cb: (state: ReviewState) => void): () => void
   onOverlaps(cb: (overlaps: Overlap[]) => void): () => void
   onConversation(cb: (tabId: string, conversation: SavedConversation | null) => void): () => void

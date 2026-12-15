@@ -1,8 +1,15 @@
 import type { DockviewApi, DockviewGroupPanel } from 'dockview-react'
 import { focusTab } from '../status/notify'
-import { type Direction, folderKeyAction, type WorkspaceAction, workspaceKeyAction } from '../terminal/keys'
+import {
+  type Direction,
+  folderKeyAction,
+  paletteKey,
+  type WorkspaceAction,
+  workspaceKeyAction,
+} from '../terminal/keys'
 import { findSession } from '../terminal/session'
 import { tabKind } from '../terminal/tab'
+import { openPalette } from './palette'
 import { openTab } from './sessions'
 
 /**
@@ -107,6 +114,12 @@ export function installKeys(api: DockviewApi): () => void {
     const onKey = (e: KeyboardEvent): void => {
       if (win.document.activeElement?.classList.contains('bp-tab-name')) return
       if (overlayOpen(api)) return
+      if (paletteKey(e, window.blueprint.platform === 'darwin')) {
+        e.preventDefault()
+        e.stopPropagation()
+        openPalette(api, win)
+        return
+      }
       const folderAction = folderKeyAction(e)
       if (folderAction) {
         e.preventDefault()
@@ -141,9 +154,14 @@ export function installKeys(api: DockviewApi): () => void {
       offs.delete(p.id)
     }),
   ]
+  // The key pressed in the shell page while this Folder shows: the palette opens over the main window.
+  const offPalette = window.blueprint.onPalette(() => {
+    if (!overlayOpen(api)) openPalette(api, window)
+  })
   return () => {
     for (const sub of subs) sub.dispose()
     offMain()
+    offPalette()
     for (const off of offs.values()) off()
     offs.clear()
   }
