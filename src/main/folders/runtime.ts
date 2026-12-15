@@ -5,6 +5,7 @@ import type { Push } from '../../shared/channels'
 import type { IpcDeps } from '../ipc'
 import { holdFolder, lockFile, releaseFolder } from '../layout/lock'
 import { folderKey } from '../layout/store'
+import { log } from '../log'
 import { NeedsYouNotifier } from '../notify'
 import { keptReviewDir } from '../review/kept'
 import { ReviewService } from '../review/service'
@@ -52,10 +53,14 @@ export async function openRuntime(folder: string, shared: RuntimeShared, send: P
     if (holdsFolder) releaseFolder(lock, process.pid)
     throw err
   }
-  const manager = new TerminalManager({
-    data: (tabId, data) => send('onData', tabId, data),
-    exit: (tabId, exit) => send('onExit', tabId, exit),
-  })
+  const manager = new TerminalManager(
+    {
+      data: (tabId, data) => send('onData', tabId, data),
+      exit: (tabId, exit) => send('onExit', tabId, exit),
+    },
+    folder,
+  )
+  log('info', `${folder}: opened`)
   const notifier = new NeedsYouNotifier(
     shared.win,
     () => basename(folder),
@@ -92,6 +97,7 @@ export async function openRuntime(folder: string, shared: RuntimeShared, send: P
     dispose(): void {
       if (disposed) return
       disposed = true
+      log('info', `${folder}: closed`)
       manager.close()
       starts.close()
       review.close()

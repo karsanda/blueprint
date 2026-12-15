@@ -6,6 +6,8 @@ declare global {
   var shown: Electron.Notification[] | undefined
   var closedNotifications: number | undefined
   var windowCalls: string[] | undefined
+  /** Paths Blueprint asked the desktop to show in their folder. */
+  var shownItems: string[] | undefined
   var openDialogCalls: number | undefined
   var folderClosingSince: number | undefined
   var popoutHidden: boolean | undefined

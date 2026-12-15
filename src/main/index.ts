@@ -1,8 +1,19 @@
-import { userInfo } from 'node:os'
+import { arch, release, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, Menu, nativeTheme, net, protocol, screen, webContents } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  Menu,
+  nativeTheme,
+  net,
+  protocol,
+  screen,
+  shell,
+  webContents,
+} from 'electron'
 import type { WindowBounds } from '../shared/api'
 import {
   AppearanceService,
@@ -12,7 +23,8 @@ import {
   writeThemeChoice,
 } from './appearance'
 import { ZOOM } from '../shared/preferences'
-import { about, sourceVersion } from './about'
+import { about, sourceVersion, systemName } from './about'
+import { captureConsole, log, logPath, openLog } from './log'
 import { PreferencesService, readPreferences, writePreferences } from './preferences'
 import { detachedArgs, devUserData, shouldDetach, takeDetachMarker } from './detach'
 import { e2eLog } from './e2e'
@@ -110,6 +122,8 @@ app.on('second-instance', (_event, argv, workingDirectory) => {
 
 void app.whenReady().then(async () => {
   if (!firstBlueprint) return
+  const version = app.isPackaged ? app.getVersion() : (sourceVersion(__dirname) ?? app.getVersion())
+  startLog(app.getPath('userData'), version)
   const rendererDir = join(__dirname, '../renderer')
   protocol.handle('blueprint', (request) => {
     const file = rendererFile(rendererDir, request.url)
@@ -120,6 +134,15 @@ void app.whenReady().then(async () => {
     const login = await loginEnvironment(process.env['SHELL'] || userInfo().shell || '/bin/sh')
     if (login) process.env = mergeEnvironment(process.env, login)
   }
+  // With the login shell's environment, as Claude's tabs find it.
+  void about(version, process.env).then((found) =>
+    log(
+      'info',
+      found.claude
+        ? `Claude Code ${found.claude.version ?? 'version unknown'}, at ${found.claude.path}`
+        : 'Claude Code not found',
+    ),
+  )
   const folder = resolveFolder(process.argv, { packaged: app.isPackaged, cwd: process.cwd() })
   const userData = app.getPath('userData')
   const savedFolders = readFoldersFile(foldersFile(userData))
@@ -230,8 +253,11 @@ void app.whenReady().then(async () => {
   registerIpc(folderWindow, userData, appearance, {
     get: () => preferences.get(),
     set: (patch) => preferences.set(patch),
-    about: () =>
-      about(app.isPackaged ? app.getVersion() : (sourceVersion(__dirname) ?? app.getVersion()), process.env),
+    about: async () => ({ ...(await about(version, process.env)), log: logPath() ?? null }),
+    showLog: () => {
+      const path = logPath()
+      if (path) shell.showItemInFolder(path)
+    },
   })
   // The shell page loads once the Folders' runtimes are open, so it never shows the start screen for a Folder
   // that is opening.
@@ -293,6 +319,32 @@ void app.whenReady().then(async () => {
     cleanUp()
   })
 })
+
+/** This launch's log: the versions, and every warning and error from main and the pages (#121). */
+function startLog(userData: string, version: string): void {
+  // Under the user data on every system, so each e2e launch keeps its own.
+  openLog(join(userData, 'logs'))
+  captureConsole()
+  const { electron, chrome, node } = process.versions
+  log('info', `Blueprint ${version}, Electron ${electron}, Chromium ${chrome}, Node ${node}`)
+  log('info', systemName(process.platform, release(), arch()))
+  process.on('uncaughtExceptionMonitor', (error) => log('error', 'Uncaught in main:', error))
+  process.on('unhandledRejection', (reason) => console.error('Unhandled rejection in main:', reason))
+  app.on('web-contents-created', (_, contents) => {
+    // Pages print no terminal text: their warnings and errors are Blueprint's own.
+    contents.on('console-message', (event) => {
+      if (event.level === 'warning' || event.level === 'error')
+        log(
+          event.level === 'error' ? 'error' : 'warn',
+          `Page ${contents.getURL()}: ${event.message} (${event.sourceId}:${event.lineNumber})`,
+        )
+    })
+    contents.on('preload-error', (_event, path, error) => log('error', `Preload ${path} failed:`, error))
+    contents.on('render-process-gone', (_event, details) =>
+      log('error', `Page ${contents.getURL()} ended: ${details.reason}, code ${details.exitCode}`),
+    )
+  })
+}
 
 function keepWindowBounds(win: BrowserWindow, userData: string): void {
   let timer: NodeJS.Timeout | undefined

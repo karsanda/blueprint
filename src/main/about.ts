@@ -33,7 +33,11 @@ export function firstLine(output: string): string | null {
   return line ? line : null
 }
 
-export async function about(version: string, env: NodeJS.ProcessEnv, timeoutMs = 5000): Promise<About> {
+export async function about(
+  version: string,
+  env: NodeJS.ProcessEnv,
+  timeoutMs = 5000,
+): Promise<Omit<About, 'log'>> {
   const system = systemName(process.platform, release(), arch())
   const path = findExecutable('claude', env)
   if (!path) return { version, system, claude: null }

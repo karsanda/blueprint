@@ -1,6 +1,7 @@
 import * as pty from 'node-pty'
 import type { ExitInfo } from '../../shared/api'
 import { e2eLog } from '../e2e'
+import { log } from '../log'
 import { foregroundProgram, foregroundProgramMac } from './foreground'
 import type { SpawnSpec } from './spec'
 
@@ -14,7 +15,11 @@ export class TerminalManager {
   private readonly sink: TerminalSink
   private closed = false
 
-  constructor(sink: TerminalSink) {
+  /** `folder` names the terminals' Folder in the log. */
+  constructor(
+    sink: TerminalSink,
+    private readonly folder = '',
+  ) {
     this.sink = sink
   }
 
@@ -36,9 +41,11 @@ export class TerminalManager {
     term.onExit(({ exitCode, signal }) => {
       if (this.terminals.get(tabId) !== term) return
       this.terminals.delete(tabId)
+      log('info', `${this.folder}: ${tabId} exited, code ${exitCode}${signal ? `, signal ${signal}` : ''}`)
       this.sink.exit(tabId, signal ? { exitCode, signal } : { exitCode })
     })
     e2eLog(`terminal ${tabId} started, pid ${term.pid}`)
+    log('info', `${this.folder}: ${tabId} started, ${spec.file}, pid ${term.pid}`)
     return term.pid
   }
 

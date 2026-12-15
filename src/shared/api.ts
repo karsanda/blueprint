@@ -41,6 +41,8 @@ export interface About {
   system: string
   /** Null when Blueprint cannot find Claude Code; a null version when it gave none in time. */
   claude: { path: string; version: string | null } | null
+  /** This launch's log file, or null when Blueprint could not start one. */
+  log: string | null
 }
 export interface Appearance {
   choice: ThemeChoice
@@ -177,6 +179,8 @@ export interface BlueprintApi {
   /** Resolves to why main refused the change, or null once it holds. */
   setPreferences(patch: Partial<Preferences>): Promise<string | null>
   getAbout(): Promise<About>
+  /** Shows this launch's log file in the desktop's file manager. */
+  showLog(): void
   startTerminal(req: StartRequest): Promise<StartResult>
   stopTerminal(tabId: string): void
   foregroundProgram(tabId: string): Promise<string | null>
