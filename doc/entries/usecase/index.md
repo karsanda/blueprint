@@ -66,7 +66,7 @@ flowchart LR
 
 | Use case | Goal | Slices | Work items done | Status |
 | --- | --- | --- | --- | --- |
-| [Review what Claude changed](blueprint/review_what_claude_changed.md) | The Developer sees which files Claude changed in a turn and how, without opening an editor. | 5 | 13 of 13 | draft |
+| [Review what Claude changed](blueprint/review_what_claude_changed.md) | The Developer sees which files Claude changed in a turn and how, without opening an editor. | 6 | 14 of 14 | draft |
 
 ## workspace
 

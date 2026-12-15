@@ -13,7 +13,15 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createReviewDir, GitTimeout, parseChanges, SnapshotStore } from './git'
+import {
+  createReviewDir,
+  GitTimeout,
+  movedPaths,
+  parseChanges,
+  parseTreeDiff,
+  SnapshotStore,
+  writingSpan,
+} from './git'
 
 const dirs: string[] = []
 /** A snapshot returns before its copy into the store ends, so cleanup waits for that. */
@@ -439,6 +447,73 @@ describe('parseChanges', () => {
       { path: 'b c.txt', id: now, kind: 'added', added: 0, removed: 0, binary: true },
       { path: 'gone.txt', id: old, kind: 'deleted', added: 0, removed: 3, binary: false },
     ])
+  })
+})
+
+/** HEAD's reflog, newest first, as `git log -g --format=%H%x09%gs` prints it. */
+const reflog = (...steps: [string, string][]): string => steps.map(([h, s]) => `${h}\t${s}`).join('\n')
+
+describe('writingSpan', () => {
+  it('a move of only commits writes nothing', () => {
+    const log = reflog(['c2', 'commit: two'], ['c1', 'commit (amend): one'], ['c0', 'commit: zero'])
+    expect(writingSpan(log, 'c0', 'c2')).toBe(undefined)
+  })
+
+  it('a pull with rebase spans its steps, less the commit before it', () => {
+    const log = reflog(
+      ['r2', 'pull --rebase (finish): returning to refs/heads/main'],
+      ['r2', 'pull --rebase (pick): mine'],
+      ['u1', 'pull --rebase (start): checkout u1'],
+      ['c1', 'commit: mine'],
+      ['c0', 'clone: from upstream'],
+    )
+    expect(writingSpan(log, 'c0', 'r2')).toEqual({ from: 'c1', to: 'r2' })
+  })
+
+  it('a commit after a checkout stays out of the span', () => {
+    const log = reflog(
+      ['c2', 'commit: after'],
+      ['b1', 'checkout: moving from main to b'],
+      ['c0', 'commit: zero'],
+    )
+    expect(writingSpan(log, 'c0', 'c2')).toEqual({ from: 'c0', to: 'b1' })
+  })
+
+  it("a merge's commit writes files", () => {
+    const log = reflog(['m1', 'commit (merge): Merge b'], ['c0', 'commit: zero'])
+    expect(writingSpan(log, 'c0', 'm1')).toEqual({ from: 'c0', to: 'm1' })
+  })
+
+  it('a reflog that does not reach the old HEAD gives the whole move', () => {
+    expect(writingSpan(reflog(['c2', 'commit: two']), 'c0', 'c2')).toEqual({ from: 'c0', to: 'c2' })
+    expect(writingSpan('', 'c0', 'c2')).toEqual({ from: 'c0', to: 'c2' })
+  })
+})
+
+/** `git diff-tree -r -z --raw` output: path, old mode, new mode, old blob, new blob. */
+const treeDiff = (...rows: [string, string, string, string, string][]): string =>
+  rows.map(([path, m1, m2, b1, b2]) => `:${m1} ${m2} ${b1} ${b2} M\0${path}\0`).join('')
+
+describe('movedPaths', () => {
+  const none = '0'.repeat(40)
+  const [a, b, c] = ['a'.repeat(40), 'b'.repeat(40), 'c'.repeat(40)]
+
+  it('keeps a path whose snapshot went from the old HEAD to the new one, also when it was added', () => {
+    const rows = treeDiff(['x', '100644', '100644', a, b], ['new', '000000', '100644', none, c])
+    expect(movedPaths(parseTreeDiff(rows), parseTreeDiff(rows))).toEqual([
+      { path: 'x', from: { mode: '100644', blob: a }, to: { mode: '100644', blob: b } },
+      { path: 'new', to: { mode: '100644', blob: c } },
+    ])
+  })
+
+  it('leaves a path that was changed before the move, or changed again after it', () => {
+    const snaps = parseTreeDiff(
+      treeDiff(['before', '100644', '100644', c, b], ['after', '100644', '100644', a, c]),
+    )
+    const heads = parseTreeDiff(
+      treeDiff(['before', '100644', '100644', a, b], ['after', '100644', '100644', a, b]),
+    )
+    expect(movedPaths(snaps, heads)).toEqual([])
   })
 })
 

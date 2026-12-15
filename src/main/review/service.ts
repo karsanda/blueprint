@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import type { Change, FileDiff, Overlap, ReviewRange, ReviewState, ReviewView } from '../../shared/api'
 import { type HookInput, isCommandTool } from '../status/hooks'
 import { isClaudeCodesOwnPrompt, pathInFolder, TouchLog } from './attribution'
-import { GitTimeout, SnapshotStore, type GitProblem } from './git'
+import { GitTimeout, type GitProblem, type Snapshot, SnapshotStore } from './git'
 import { forgetKept, type KeptSession, pruneKept, readKept, writeKept } from './kept'
 
 const NO_GIT_MESSAGES: Record<GitProblem, string> = {
@@ -45,6 +45,8 @@ function editedPaths(folder: string, folderReal: string | undefined, file: strin
 
 interface Base {
   tree?: string
+  /** The store's order of the snapshot `tree` stands for: what Git wrote as HEAD moved since is carried in. */
+  seq?: number
   failed: boolean
   late?: boolean
   done: Promise<unknown>
@@ -56,7 +58,7 @@ interface Session {
   turnBase?: Base
   start: number
   prompted: number
-  before: Map<string, Promise<string>>
+  before: Map<string, Promise<Snapshot>>
   conversation?: string
 }
 
@@ -201,7 +203,10 @@ export class ReviewService {
     // Registered at once, so its hooks count while the base is read.
     const session: Session = {
       tabId,
-      base: kept ? { tree: kept.base, failed: false, done: Promise.resolve() } : this.takeBase(startKey),
+      // A kept base comes from an earlier run: everything Git wrote in this one is after it.
+      base: kept
+        ? { tree: kept.base, seq: 0, failed: false, done: Promise.resolve() }
+        : this.takeBase(startKey),
       start,
       prompted: this.log.mark(),
       before: new Map(),
@@ -259,7 +264,8 @@ export class ReviewService {
           try {
             if (store && before && after) {
               const [from, to] = await Promise.all([before, after])
-              const changes = await store.changes(from, to)
+              // A pull in the command wrote files Claude did not change.
+              const changes = await store.changes((await store.carry(from.tree, from.seq)).tree, to.tree)
               this.log.touchAll(
                 changes.map((c) => c.path),
                 session.tabId,
@@ -419,7 +425,8 @@ export class ReviewService {
   async diff(path: string): Promise<FileDiff> {
     try {
       const session = this.shown()
-      const base = session && this.baseOf(session)?.tree
+      const shown = session && this.baseOf(session)
+      const base = session && shown && (await this.carried(session, shown))
       const latest = this.latest
       if (!this.store || !session || !base || !latest) return { kind: 'none' }
       const change = (await this.store.changes(base, latest)).find((c) => c.path === path)
@@ -457,6 +464,20 @@ export class ReviewService {
     return base !== undefined && !base.failed && base.tree === undefined
   }
 
+  /** Carries the base past what Git wrote since it was taken, and keeps a session base that moved. */
+  private async carried(session: Session, base: Base): Promise<string | undefined> {
+    const { tree, seq } = base
+    if (!this.store || tree === undefined) return tree
+    const moved = await this.store.carry(tree, seq ?? 0)
+    // A refill or another carry may have changed the base meanwhile; it then stands.
+    if (base.tree === tree && base.seq === seq) {
+      base.tree = moved.tree
+      base.seq = moved.seq
+      if (moved.tree !== tree && base === session.base) this.persist(session)
+    }
+    return moved.tree
+  }
+
   private takeBase(startKey?: string): Base | undefined {
     const late = startKey !== undefined && this.lateStarts.delete(startKey)
     const store = this.store
@@ -464,8 +485,9 @@ export class ReviewService {
     const done = this.snapshot(store)
     const base: Base = { failed: false, done, late }
     done.then(
-      (tree) => {
+      ({ tree, seq }) => {
         base.tree = tree
+        base.seq = seq
       },
       () => {
         base.failed = true
@@ -475,11 +497,11 @@ export class ReviewService {
   }
 
   /** Snapshots run in order, so a successful one is the latest tree and fills every failed base. */
-  private snapshot(store: SnapshotStore): Promise<string> {
+  private snapshot(store: SnapshotStore): Promise<Snapshot> {
     const epoch = this.folderEpoch
-    const taken = store.snapshot()
+    const taken = store.take()
     taken.then(
-      (tree) => {
+      ({ tree, seq }) => {
         if (epoch !== this.folderEpoch) return
         this.latest = tree
         for (const session of this.sessions.values()) {
@@ -487,6 +509,7 @@ export class ReviewService {
             if (!base?.failed) continue
             base.failed = false
             base.tree = tree
+            base.seq = seq
           }
         }
       },
@@ -533,7 +556,13 @@ export class ReviewService {
     if (base.failed) return { kind: 'waiting', message: GIT_FAILED }
     if (base.tree === undefined) return { kind: 'waiting', message: READING }
     if (!tree) return { kind: 'waiting', message: NOT_STARTED }
-    const changes: Change[] = (await this.store.changes(base.tree, tree)).map((c) => ({
+    // Both, so a reopen keeps This session past a pull the Developer viewed only This turn across.
+    const [, from] = await Promise.all([
+      session.base === base ? undefined : this.carried(session, session.base),
+      this.carried(session, base),
+    ])
+    if (from === undefined) return { kind: 'waiting', message: READING }
+    const changes: Change[] = (await this.store.changes(from, tree)).map((c) => ({
       ...c,
       by: this.log.by(c.path, this.rangeStart(session)),
     }))

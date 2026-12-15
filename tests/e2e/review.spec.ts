@@ -13,7 +13,17 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import type { ReviewState } from '../../src/shared/api'
-import { dropTab, gitFolder, lastReview, launch, probeText, readLog, typeInto, watchReview } from './launch'
+import {
+  dropTab,
+  gitFolder,
+  gitIn,
+  lastReview,
+  launch,
+  probeText,
+  readLog,
+  typeInto,
+  watchReview,
+} from './launch'
 
 function paths(state: ReviewState | undefined): [string, boolean][] | undefined {
   return state?.kind === 'changes'
@@ -151,6 +161,31 @@ test('given a formatter changes a file mid-turn, when the Developer views the li
   const readme = page.locator('[data-tab="changes"] [data-path="README.md"]')
   await expect(readme).toHaveAttribute('data-by', 'outside', { timeout: 5000 })
   await expect(readme.getByRole('img', { name: 'Changed outside Claude' })).toBeVisible()
+  await expect(page.locator('[data-tab="changes"] [data-path="claude-1.txt"]')).toHaveAttribute(
+    'data-by',
+    'claude',
+  )
+})
+
+test('given Claude changed a file, when the Developer pulls commits into the Folder, then the files the pull brought in are not listed', async () => {
+  const folder = gitFolder()
+  const upstream = mkdtempSync(join(tmpdir(), 'blueprint-e2e-upstream-'))
+  gitIn(upstream, 'clone', '-q', folder, '.')
+  const { page } = await launch({ folder })
+  await readyClaude(page)
+  await typeInto(page, 'claude-1', 'pw')
+  await expect.poll(() => rowPaths(page)).toEqual(['claude-1.txt'])
+  // The Developer commits Claude's file, then pulls a teammate's commits with rebase.
+  gitIn(folder, 'add', 'claude-1.txt')
+  gitIn(folder, 'commit', '-q', '-m', 'Claude')
+  writeFileSync(join(upstream, 'notes.txt'), 'notes: from a teammate\n')
+  writeFileSync(join(upstream, 'teammate.txt'), 'new\n')
+  gitIn(upstream, 'add', '-A')
+  gitIn(upstream, 'commit', '-q', '-m', 'Teammate')
+  gitIn(folder, 'pull', '-q', '--rebase', upstream, 'HEAD')
+  // A file written after the pull shows the list is read after it.
+  writeFileSync(join(folder, 'later.txt'), 'later\n')
+  await expect.poll(() => rowPaths(page), { timeout: 10_000 }).toEqual(['claude-1.txt', 'later.txt'])
   await expect(page.locator('[data-tab="changes"] [data-path="claude-1.txt"]')).toHaveAttribute(
     'data-by',
     'claude',
