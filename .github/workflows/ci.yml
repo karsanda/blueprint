@@ -59,6 +59,13 @@ jobs:
         run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" pnpm e2e
       - if: runner.os == 'macOS'
         run: pnpm e2e
+      # What each slow exit was doing before its kill (#74).
+      - if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: quit-samples
+          path: quit-samples/
+          if-no-files-found: ignore
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

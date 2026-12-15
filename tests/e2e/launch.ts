@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { type ChildProcess, execFile, execFileSync, spawn } from 'node:child_process'
 import {
   appendFileSync,
   existsSync,
@@ -71,8 +71,48 @@ function definedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => e[1] !== undefined))
 }
 
-// Most launches end well under a second after their quit; on a busy runner some take far longer.
-const QUIT_GRACE_MS = 3000
+// Most launches end well under a second after their quit; on a busy runner some take far longer. All of
+// Blueprint's own quit has run by then, so a kill loses nothing: 1 s, not 3, saves minutes per macOS run (#74).
+const QUIT_GRACE_MS = 1000
+
+/** Slow exits sampled in this worker. Each costs about 2 s, so only the first few are (#74). */
+const SAMPLE_LIMIT = 3
+let samples = 0
+
+function runTool(cmd: string, args: string[]): Promise<void> {
+  return new Promise<void>((done, fail) => {
+    execFile(cmd, args, { timeout: 15_000 }, (error) => (error ? fail(error) : done()))
+  })
+}
+
+function running(child: ChildProcess): boolean {
+  return child.exitCode === null && child.signalCode === null
+}
+
+/**
+ * Records what each thread of a process still running after its quit is doing, with macOS's `sample`, so a run
+ * shows where Electron's shutdown waits (#74). CI uploads `quit-samples/`.
+ */
+async function sampleSlowExit(pid: number, n: number, record: (line: string) => void): Promise<void> {
+  const dir = join(root, 'quit-samples')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, `worker-${process.pid}-app-${n}.txt`)
+  const args = [String(pid), '1', '-mayDie', '-file', file]
+  try {
+    // A signed Electron may refuse `sample` its task port; CI's runner has passwordless sudo.
+    await runTool('sample', args).catch(() => runTool('sudo', ['-n', 'sample', ...args]))
+    let title = ''
+    try {
+      title = test.info().titlePath.join(' › ')
+    } catch {
+      // Outside a test.
+    }
+    appendFileSync(file, `\n# ${title}\n`)
+    record(`sampled into ${file}`)
+  } catch (error) {
+    record(`could not sample: ${String(error)}`)
+  }
+}
 
 let launches = 0
 
@@ -160,8 +200,8 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
   // Playwright's own close asks the app to quit and then drops its debugger connection mid-quit, which no
   // Developer does. So this quits the app, keeps the connection until the process ends, and only then lets
   // Playwright clean up. Each quit's time goes to the run's summary: whether slow exits remain tells a Playwright
-  // cause from Electron's own. A process still there 3 s after Blueprint's quit is killed, as all of
-  // Blueprint's own quit has run by then.
+  // cause from Electron's own. A process still there 1 s after Blueprint's quit is killed, as all of
+  // Blueprint's own quit has run by then; on macOS the first few are sampled first.
   const close = app.close.bind(app)
   app.close = async () => {
     if (child.exitCode !== null || child.signalCode !== null) return close()
@@ -173,10 +213,17 @@ export async function launch(opts: LaunchOptions = {}): Promise<Launched> {
       if (kill || !chunk.toString().includes('[blueprint] quit, code')) return
       quitAt = Date.now()
       kill = setTimeout(() => {
-        if (child.exitCode !== null || child.signalCode !== null) return
-        killed = true
-        record(`still running ${QUIT_GRACE_MS} ms after its quit: killed (#74)`)
-        child.kill('SIGKILL')
+        void (async () => {
+          if (!running(child)) return
+          if (process.platform === 'darwin' && child.pid !== undefined && samples < SAMPLE_LIMIT) {
+            samples++
+            await sampleSlowExit(child.pid, n, record)
+          }
+          if (!running(child)) return
+          killed = true
+          record(`still running ${QUIT_GRACE_MS} ms after its quit: killed (#74)`)
+          child.kill('SIGKILL')
+        })()
       }, QUIT_GRACE_MS)
     }
     child.stdout?.on('data', quitted)
